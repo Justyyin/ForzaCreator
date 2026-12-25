@@ -136,8 +136,8 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
         let h = xbox::header(header.data)?;
         let format = format_of(h.encoding, h.transcoding, h.profile != 0)?;
         let details = details_of(&bundle, blob.version, h.depth, h.premultiplied, h.encoding, h.transcoding, h.profile, guid_text(&h.guid));
-        let data = xbox::to_rows(&h, format, blob.data)?;
-        return Ok(Texture { width: h.width, height: h.height, mips: h.mips, cube: false, format, details: Some(details), data });
+        let (data, mips) = xbox::to_rows(&h, format, blob.data)?;
+        return Ok(Texture { width: h.width, height: h.height, mips, cube: false, format, details: Some(details), data });
     }
 
     let mut r = Reader::new(header.data);
@@ -313,7 +313,7 @@ pub(crate) fn level_size(format: u32, width: u32, height: u32) -> Option<usize> 
 
 type BlockDecoder = fn(&[u8], usize, usize, &mut [u32]) -> std::result::Result<(), &'static str>;
 
-fn decode(format: u32, data: &[u8], w: usize, h: usize) -> Result<Vec<u8>> {
+pub(crate) fn decode(format: u32, data: &[u8], w: usize, h: usize) -> Result<Vec<u8>> {
     use texture2ddecoder as bc;
     let blocks = |f: BlockDecoder| {
         let mut pixels = vec![0u32; w * h];

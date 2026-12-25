@@ -159,11 +159,11 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
 - Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
 - ZIPs mit Methode 22 lassen sich nicht lesen; das Format hat noch niemand beschrieben.
-- Xbox-Texturen lassen sich lesen, wenn ihre Speicheraufteilung „linear“ oder „1D thin“ ist. Die verbreitete Aufteilung „2D thin“ ist nicht öffentlich beschrieben und lässt sich nicht lesen.
+- Xbox-Texturen: Wie die Konsole die Aufteilung „2D thin“ über ihren Speicher verteilt, ist nicht veröffentlicht. Die App probiert alle möglichen Anordnungen und zeigt ein Bild nur, wenn es eindeutig zusammenpasst. Sehr kleine oder einfarbige Texturen können scheitern, kleinere Mip-Stufen fehlen.
 - Autolackierungen, Animationen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
 - `.gr2`-Animationen mit Grannys erster Kompression („Oodle0“) und gepackte von Konsolen mit vertauschten Bytes lassen sich nicht lesen.
 - Der Save Editor, das Speichern in einen Spielstand, das Mitkopieren von Materialien, gepackte `.gr2` und Xbox-Texturen sind nur mit selbst gebauten Dateien getestet.
-- Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines kopierten Materials im Zielspiel, steht das im Protokoll.
+- Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines Materials im Zielspiel, nimmt es dort das ähnlichste Material und schreibt das ins Protokoll.
 - Die Linux-Pakete wurden auf einem Mac gebaut und liefen noch nie auf einem echten Linux-Rechner.
 - Die Mac-App hat kein Apple-Zertifikat, deshalb fragt macOS vor dem ersten Start nach.
 

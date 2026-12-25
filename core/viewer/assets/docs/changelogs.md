@@ -4,12 +4,12 @@
 - 3D Viewer: tires, factory paints and a split view.
 - Car Editor: tires, suspension, enhanced handling and widebody kits.
 - Save Editor: credits, skill points, wheelspins, settings and garage of a decrypted FH6 save.
-- Conversion Tool: copies missing materials and textures from your other games, and adds vertex data the shaders of the target game read.
+- Conversion Tool: copies missing materials and textures from your other games, and adds vertex data the shaders of the target game read. Materials without their shader are replaced by similar ones.
 - Game Setup: Build Database lists all materials, shaders and textures of a game.
 - Support: creates a bug report as a ZIP. Nothing is sent.
 - Zip Viewer: builds and changes archives with LZX, as the games use them.
 - Animations: opens packed gr2 files and those of older consoles.
-- Swatchbin Editor: opens Xbox textures with the layouts "linear" and "1D thin".
+- Swatchbin Editor: opens Xbox textures, and finds out by itself how the console arranged their tiles.
 - Neon Light: the preview shows the glowing dots.
 
 ## ForzaCreator 0.3.0

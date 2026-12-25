@@ -159,11 +159,11 @@ forzacreator --extract FOLDER FILE.zip      unpack a car archive
 - Encrypted files straight from the game folder cannot be read.
 - Encrypted saves and databases have to be decrypted with the original Forza Mod Tool on Windows first, and encrypted there again.
 - ZIPs with method 22 cannot be read; nobody has described the format.
-- Xbox textures can be read when their memory layout is "linear" or "1D thin". The common layout "2D thin" is not publicly described and cannot be read.
+- Xbox textures: how the console spreads the layout "2D thin" over its memory is not published. The app tries all possible arrangements and only shows a picture that clearly fits together. Very small or plain textures can fail, and smaller mip levels are left out.
 - Car liveries, animations, damage and the lights of own lamp models have only been tested with files made for that purpose, not with files of the game or in the game.
 - `.gr2` animations with Granny's first compression ("Oodle0"), and packed ones of consoles with swapped bytes, cannot be read.
 - The Save Editor, saving into a save of the game, the Conversion Tool's copying of materials, packed `.gr2` files and Xbox textures have only been tested with files made for that purpose.
-- The Conversion Tool cannot convert shaders. A copied material whose shader is missing in the target game is reported.
+- The Conversion Tool cannot convert shaders. A material whose shader is missing in the target game is replaced by the most similar one there, and the log says so.
 - The Linux packages were built on a Mac and have not been started on a real Linux computer yet.
 - The Mac app has no Apple certificate, so macOS asks before the first start.
 

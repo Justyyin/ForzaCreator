@@ -187,6 +187,26 @@ impl Index {
         self.by_name.get(&file_name(path).to_lowercase()).map(|i| self.path(*i))
     }
 
+    /// The material of this game whose name and folder have the most words in common with a path
+    pub fn similar_material(&self, path: &str) -> Option<String> {
+        let words = |path: &str| -> Vec<String> {
+            let path = normal(path);
+            let tail: Vec<&str> = path.rsplit('\\').take(2).collect();
+            let text = tail.join("_").replace(".materialbin", "");
+            text.split(|c: char| !c.is_ascii_alphabetic()).filter(|w| w.len() > 2 && *w != "materials").map(str::to_owned).collect()
+        };
+        let wanted = words(path);
+        let rate = |i: usize| {
+            let own = words(&self.path(i));
+            let shared = wanted.iter().filter(|w| own.contains(w)).map(String::len).sum::<usize>();
+            let all: usize = wanted.iter().chain(&own).map(String::len).sum();
+            (2000 * shared).checked_div(all).unwrap_or(0)
+        };
+        let materials = (0..self.files.len()).filter(|i| self.files[*i].1.to_lowercase().ends_with(".materialbin"));
+        let best = materials.map(|i| (rate(i), i)).max_by_key(|m| (m.0, std::cmp::Reverse(m.1)))?;
+        (best.0 >= 500).then(|| self.path(best.1))
+    }
+
     fn archive(&self, number: usize) -> Option<Arc<Archive>> {
         let mut opened = self.opened.lock().ok()?;
         opened.entry(number).or_insert_with(|| Archive::open(&self.root.join(&self.zips[number])).ok().map(Arc::new)).clone()
@@ -322,6 +342,8 @@ pub struct Fitter {
 pub struct Moved {
     pub found: usize,
     pub copied: usize,
+    /// Materials whose shader the target game does not have, and what was taken instead
+    pub replaced: Vec<(String, String)>,
     pub missing: Vec<String>,
 }
 
@@ -358,6 +380,16 @@ impl Fitter {
             self.known.insert(key, None);
             return None;
         };
+        // A material is useless without its shader, and shaders cannot be converted.
+        let shader = if key.ends_with(".materialbin") { OwnedBundle::parse(&data).ok().and_then(|m| shader_path(&m)) } else { None };
+        if let Some(shader) = shader.filter(|s| !self.target.contains(s) && self.target.same_name(s).is_none()) {
+            if let Some(new) = self.target.similar_material(path) {
+                moved.replaced.push((path.to_owned(), new.clone()));
+                self.known.insert(key, Some(new.clone()));
+                return Some(new);
+            }
+            moved.missing.push(shader);
+        }
         let name = file_name(path);
         let (stem, end) = name.rsplit_once('.').unwrap_or((name, ""));
         let taken = |n: &str| self.files.keys().any(|k| k.eq_ignore_ascii_case(n));
@@ -370,15 +402,10 @@ impl Fitter {
         if end.eq_ignore_ascii_case("materialbin")
             && depth < 8
             && let Ok(mut material) = OwnedBundle::parse(&data)
+            && change_paths(&mut material, &mut |p| self.resolve(p, moved, depth + 1)) == Ok(true)
+            && let Ok(new) = material.write()
         {
-            if let Some(shader) = shader_path(&material).filter(|s| !self.target.contains(s) && self.target.same_name(s).is_none()) {
-                moved.missing.push(shader);
-            }
-            if change_paths(&mut material, &mut |p| self.resolve(p, moved, depth + 1)) == Ok(true)
-                && let Ok(new) = material.write()
-            {
-                data = new;
-            }
+            data = new;
         }
         self.files.insert(name, data);
         Some(new)
@@ -478,6 +505,16 @@ mod tests {
         let path = folder.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         zip_write::create(&path, &list).unwrap();
+    }
+
+    #[test]
+    fn a_material_without_its_shader_is_replaced() {
+        let files = ["paint/carpaint_metallic.materialbin", "glass/glass_window_tint.materialbin", "a/shader.shaderbin"];
+        let index = Index::new("/none".into(), vec!["Media/materials.zip".into()], files.iter().map(|f| (0, f.to_string())).collect());
+        let find = |name: &str| index.similar_material(&format!("Game:\\Media\\materials\\{name}.materialbin"));
+        assert!(find("glass\\glass_window_dark").unwrap().ends_with("glass_window_tint.materialbin"));
+        assert!(find("paint\\carpaint_metallic_02").unwrap().ends_with("carpaint_metallic.materialbin"));
+        assert_eq!(find("leather\\seat_stitch"), None);
     }
 
     #[test]

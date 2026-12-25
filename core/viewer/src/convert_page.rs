@@ -245,6 +245,8 @@ fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits, help: &H
                         if moved.found + moved.copied > 0 {
                             notes.push(format!("{} files found under another path, {} copied", moved.found, moved.copied));
                         }
+                        let short = assets::file_name;
+                        notes.extend(moved.replaced.iter().map(|(old, new)| format!("Warning: {} was replaced by {}, because its shader does not exist in this game", short(old), short(new))));
                         notes.extend(moved.missing.iter().map(|m| format!("Warning: {m} was not found")));
                     }
                     Err(e) => notes.push(format!("Warning: the paths were not changed: {e}")),
@@ -531,7 +533,7 @@ impl ConvertPage {
         kit::heading(ui, "Installed Games");
         ui.checkbox(&mut self.copy, "Path Conversion (copy missing game materials)");
         ui.checkbox(&mut self.fit, "Advanced VLay blob patch");
-        let text = "Both need the folders from the Game Setup. The first looks up every material and texture in the target game and copies what is missing from your other games into the folder \"converted\" of the car. The second adds the vertex data the shaders of the target game read. Shaders themselves cannot be converted.";
+        let text = "Both need the folders from the Game Setup. The first looks up every material and texture in the target game and copies what is missing from your other games into the folder \"converted\" of the car. The second adds the vertex data the shaders of the target game read. Shaders cannot be converted: a material without its shader is replaced by the most similar one of the target game.";
         theme::caption(ui, text, 12.0);
     }
 
