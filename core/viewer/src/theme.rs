@@ -359,11 +359,6 @@ pub fn menu_item(ui: &mut Ui, icon: &str, text: &str) -> Response {
     response
 }
 
-/// Something of the Windows version that this version cannot do yet: visible, but switched off.
-pub fn missing(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> Response) {
-    ui.add_enabled_ui(false, add).inner.on_disabled_hover_text("Not available on Mac and Linux yet");
-}
-
 pub fn separator(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(9.0, 28.0), Sense::hover());
     let color = palette(ui).divider;

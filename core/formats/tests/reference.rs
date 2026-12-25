@@ -359,8 +359,15 @@ fn zip_files_can_be_built_and_replaced() {
         let archive = zip::Archive::open(&path).unwrap();
         let read = |i: usize| archive.extract(&archive.entries[i]).unwrap();
         assert_eq!((read(0), read(1), read(2), read(3)), (big.clone(), b"a longer text".to_vec(), big.clone(), b"dd".to_vec()));
+        zip_write::replace(&path, "c.bin", b"x").unwrap();
+        let archive = zip::Archive::open(&path).unwrap();
+        assert_eq!((archive.entries[2].method, archive.extract(&archive.entries[2]).unwrap()), (21, b"x".to_vec()));
+        assert_eq!(archive.extract(&archive.entries[3]).unwrap(), b"dd");
+        // A method nobody knows stays as it is.
+        let files: [(&str, u16, &[u8]); 1] = [("e.bin", 22, b"ee")];
+        fs::write(&path, build_zip(&files, forza)).unwrap();
         let before = fs::read(&path).unwrap();
-        assert!(zip_write::replace(&path, "c.bin", b"x").is_err());
+        assert!(zip_write::replace(&path, "e.bin", b"x").is_err());
         assert_eq!(fs::read(&path).unwrap(), before);
     }
     assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 3); // no temporary files left

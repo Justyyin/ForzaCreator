@@ -90,6 +90,11 @@ pub fn file() -> PathBuf {
     folder().join("settings.json")
 }
 
+/// List of the materials, shaders and textures of a game
+pub fn list_file(game: &str) -> PathBuf {
+    folder().join("Assets").join(format!("{game}.txt"))
+}
+
 impl Settings {
     /// Unreadable settings start fresh; the old file is kept under another name.
     pub fn load() -> Self {

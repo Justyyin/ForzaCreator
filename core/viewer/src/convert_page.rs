@@ -11,6 +11,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
 use forzacreator_formats::{
+    assets::{self, Fitter, Index},
     builder::Game,
     bundle::OwnedBundle,
     carbin::Scene,
@@ -55,6 +56,8 @@ pub struct ConvertPage {
     target: Game,
     as_zip: bool,
     edits: Edits,
+    copy: bool,
+    fit: bool,
     log: Arc<Mutex<Vec<Line>>>,
     stop: Arc<AtomicBool>,
     job: Option<Job<Result<PathBuf, String>>>,
@@ -70,6 +73,8 @@ impl Default for ConvertPage {
             target: Game::Fh6,
             as_zip: false,
             edits: Edits::default(),
+            copy: false,
+            fit: false,
             log: Arc::default(),
             stop: Arc::default(),
             job: None,
@@ -148,8 +153,78 @@ fn edit_scene(scene: &mut Scene, edits: &Edits) {
     (scene.media_name, scene.ordinal) = (new, edits.ordinal);
 }
 
+/// Help from the installed games for a conversion
+#[derive(Clone, Default)]
+struct Help {
+    copy: bool,
+    fit: bool,
+    /// Games that are set up
+    games: Vec<(Game, PathBuf)>,
+}
+
+/// The name of the car and its game, from the first files that tell it
+fn peek(files: &[PathBuf]) -> (Option<String>, Option<Game>) {
+    let (mut name, mut game) = (None, None);
+    let mut look = |file: &str, data: &dyn Fn() -> Option<Vec<u8>>| {
+        let lower = file.to_lowercase();
+        if name.is_none() && lower.ends_with(".carbin") {
+            name = data().and_then(|d| Scene::parse(&d).ok()).map(|s| s.media_name);
+        } else if game.is_none() && lower.ends_with(".modelbin") {
+            game = data().and_then(|d| OwnedBundle::parse(&d).ok()).and_then(|b| convert::detect(&b));
+        }
+    };
+    for file in files {
+        if kit::has_extension(file, "zip") {
+            let Ok(archive) = Archive::open(file) else { continue };
+            archive.entries.iter().for_each(|e| look(&e.name, &|| archive.extract(e).ok()));
+        } else if let Ok(list) = zip_write::collect(std::slice::from_ref(file)) {
+            list.iter().for_each(|(path, name)| look(name, &|| std::fs::read(path).ok()));
+        }
+    }
+    (name, game)
+}
+
+/// The list of a game's files; made and kept if there is none yet.
+fn index(game: Game, root: &Path, log: &Mutex<Vec<Line>>, stop: &AtomicBool) -> Result<Index, String> {
+    let file = crate::store::list_file(game.id());
+    if let Ok(index) = Index::load(&file, root) {
+        return Ok(index);
+    }
+    let detail = "This is only needed once".to_owned();
+    log.lock().expect("log").push(Line { state: State::Copied, name: format!("Listing the files of {}", game.title()), detail });
+    let index = Index::build(root, &mut |_| !stop.load(Ordering::Relaxed)).map_err(|e| e.0)?;
+    let _ = index.save(&file);
+    Ok(index)
+}
+
+fn fitter(files: &[PathBuf], target: Game, edits: &Edits, help: &Help, log: &Mutex<Vec<Line>>, stop: &AtomicBool) -> Result<Fitter, String> {
+    let Some((_, root)) = help.games.iter().find(|g| g.0 == target) else {
+        return Err(format!("Set the folder of {} in the Game Setup first, or switch off \"Path Conversion\" and \"Advanced VLay blob patch\"", target.title()));
+    };
+    let (old, source) = peek(files);
+    let stem = || files[0].file_stem().map_or("car".into(), |s| s.to_string_lossy().into_owned());
+    let old = old.filter(|n| !n.is_empty()).unwrap_or_else(stem);
+    let index_of_target = index(target, root, log, stop)?;
+    let mut sources = Vec::new();
+    if help.copy {
+        // The game the car comes from first
+        let mut others: Vec<_> = help.games.iter().filter(|g| g.0 != target).collect();
+        others.sort_by_key(|g| Some(g.0) != source);
+        for (game, root) in others {
+            match index(*game, root, log, stop) {
+                Ok(index) => sources.push(index),
+                Err(detail) => log.lock().expect("log").push(Line { state: State::Warning, name: game.title().into(), detail }),
+            }
+        }
+    }
+    let new = Some(edits.name.trim()).filter(|n| edits.on && !n.is_empty()).map_or(old.clone(), str::to_owned);
+    let mut fitter = Fitter::new(index_of_target, sources, new);
+    fitter.old_car = old;
+    Ok(fitter)
+}
+
 /// The new content of a file; files that are the same in all games come back unchanged.
-fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits) -> (Vec<u8>, State, String) {
+fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits, help: &Help, fitter: Option<&mut Fitter>) -> (Vec<u8>, State, String) {
     let lower = name.to_lowercase();
     let failed = |data: Vec<u8>, e: String| (data, State::Failed, format!("{e}. The original file was kept."));
     if lower.ends_with(".modelbin") {
@@ -161,7 +236,28 @@ fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits) -> (Vec<
         if bundle.first(forzacreator_formats::bundle::tag::MESH).is_none() {
             return (data, State::Copied, "no meshes, copied".into());
         }
-        let result = convert::modelbin(&mut bundle, target).and_then(|log| {
+        let mut notes = Vec::new();
+        let mut needed = convert::Requirements::new();
+        if let Some(fitter) = fitter {
+            if help.copy {
+                match fitter.paths(&mut bundle) {
+                    Ok(moved) => {
+                        if moved.found + moved.copied > 0 {
+                            notes.push(format!("{} files found under another path, {} copied", moved.found, moved.copied));
+                        }
+                        notes.extend(moved.missing.iter().map(|m| format!("Warning: {m} was not found")));
+                    }
+                    Err(e) => notes.push(format!("Warning: the paths were not changed: {e}")),
+                }
+            }
+            if help.fit {
+                let (bits, unknown) = fitter.requirements(&bundle);
+                needed = bits;
+                notes.extend(unknown.iter().map(|m| format!("Warning: the shader of {} could not be read", assets::file_name(m))));
+            }
+        }
+        let result = assets::fit_modelbin(&mut bundle, target, &needed).and_then(|mut log| {
+            log.append(&mut notes);
             let new = bundle.write()?;
             forzacreator_formats::model::parse(&new)?;
             Ok((new, log))
@@ -199,17 +295,19 @@ fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits) -> (Vec<
     (data, State::Copied, "copied".into())
 }
 
+#[expect(clippy::too_many_arguments)]
 fn work(
     files: &[PathBuf],
     target: Game,
     edits: &Edits,
+    help: &Help,
     output: &Path,
     as_zip: bool,
     log: &Mutex<Vec<Line>>,
     stop: &AtomicBool,
 ) -> Result<PathBuf, String> {
     let staging = if as_zip { output.with_extension(format!("{}.parts", std::process::id())) } else { output.to_owned() };
-    let mut old_name = None;
+    let mut fitter = if help.copy || help.fit { Some(fitter(files, target, edits, help, log, stop)?) } else { None };
     let mut one = |name: String, data: Result<Vec<u8>, String>| -> Result<(), String> {
         if stop.load(Ordering::Relaxed) {
             return Err("Cancelled. The files written so far are kept.".into());
@@ -222,10 +320,7 @@ fn work(
                 return Ok(());
             }
         };
-        if name.to_lowercase().ends_with(".carbin") && old_name.is_none() {
-            old_name = Scene::parse(&data).ok().map(|s| s.media_name);
-        }
-        let (data, state, detail) = convert_file(&name, data, target, edits);
+        let (data, state, detail) = convert_file(&name, data, target, edits, help, fitter.as_mut());
         let path = target_path(&staging, &name)?;
         std::fs::create_dir_all(path.parent().unwrap_or(&staging)).map_err(|e| e.to_string())?;
         std::fs::write(&path, data).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -249,7 +344,16 @@ fn work(
         }
         Ok(())
     };
-    let result = run();
+    let result = run().and_then(|()| {
+        let Some(fitter) = &fitter else { return Ok(()) };
+        for (name, data) in &fitter.files {
+            let path = target_path(&staging, &format!("converted/{name}"))?;
+            std::fs::create_dir_all(path.parent().unwrap_or(&staging)).map_err(|e| e.to_string())?;
+            std::fs::write(&path, data).map_err(|e| format!("{}: {e}", path.display()))?;
+            log.lock().expect("log").push(Line { state: State::Done, name: format!("converted/{name}"), detail: "copied from another game".into() });
+        }
+        Ok(())
+    });
     if !as_zip {
         return result.map(|()| output.to_owned());
     }
@@ -343,7 +447,7 @@ impl ConvertPage {
             }
             let ready = idle && !self.files.is_empty();
             if command(ui, icon::PLAY, "Convert", "Convert the selected files to the chosen target game", ready) {
-                self.start(ui.ctx());
+                self.start(ui.ctx(), shared);
             }
             if !idle && command(ui, icon::STOP, "Cancel", "Stop after the current file", true) {
                 self.stop.store(true, Ordering::Relaxed);
@@ -365,7 +469,7 @@ impl ConvertPage {
         });
     }
 
-    fn start(&mut self, ctx: &egui::Context) {
+    fn start(&mut self, ctx: &egui::Context, shared: &Shared) {
         let output = if self.as_zip {
             let stem = self.files[0].file_stem().map_or("car".into(), |s| s.to_string_lossy().into_owned());
             kit::pick_save(&format!("{stem}_{}.zip", self.target.id()), "ZIP Archive", "zip")
@@ -381,8 +485,13 @@ impl ConvertPage {
         self.stop.store(false, Ordering::Relaxed);
         self.message = "Converting…".into();
         let (files, target, edits, as_zip) = (self.files.clone(), self.target, self.edits.clone(), self.as_zip);
+        let games = TARGETS.into_iter().filter_map(|g| {
+            let path = shared.settings.game_paths.get(g.id()).filter(|p| !p.is_empty())?;
+            Some((g, crate::store::check_game(g.id(), Path::new(path)).ok()?))
+        });
+        let help = Help { copy: self.copy, fit: self.fit, games: games.collect() };
         let (log, stop) = (self.log.clone(), self.stop.clone());
-        self.job = Some(Job::start(ctx, move || work(&files, target, &edits, &output, as_zip, &log, &stop)));
+        self.job = Some(Job::start(ctx, move || work(&files, target, &edits, &help, &output, as_zip, &log, &stop)));
     }
 
     fn settings(&mut self, ui: &mut Ui) {
@@ -419,9 +528,10 @@ impl ConvertPage {
             theme::caption(ui, "IDs matching the original ordinal and paths containing the original name are updated too.", 12.0);
         });
         ui.add_space(6.0);
-        theme::missing(ui, |ui| ui.add_enabled(false, egui::Checkbox::new(&mut false, "Path Conversion (copy missing game materials)")));
-        theme::missing(ui, |ui| ui.add_enabled(false, egui::Checkbox::new(&mut false, "Advanced VLay blob patch")));
-        let text = "Materials keep pointing to their old game paths. Materials that do not exist in the target game have to be assigned anew in the Modelbin Editor.";
+        kit::heading(ui, "Installed Games");
+        ui.checkbox(&mut self.copy, "Path Conversion (copy missing game materials)");
+        ui.checkbox(&mut self.fit, "Advanced VLay blob patch");
+        let text = "Both need the folders from the Game Setup. The first looks up every material and texture in the target game and copies what is missing from your other games into the folder \"converted\" of the car. The second adds the vertex data the shaders of the target game read. Shaders themselves cannot be converted.";
         theme::caption(ui, text, 12.0);
     }
 
@@ -476,17 +586,22 @@ mod tests {
         }
         let edits = Edits { on: true, ordinal: 77, name: "NEW_Car".into() };
         let log = Mutex::default();
-        work(std::slice::from_ref(&source), Game::Fh6, &edits, &output, false, &log, &AtomicBool::new(false)).unwrap();
+        work(std::slice::from_ref(&source), Game::Fh6, &edits, &Help::default(), &output, false, &log, &AtomicBool::new(false)).unwrap();
         assert!(log.lock().unwrap().iter().all(|l| l.state != State::Failed));
         let scene = Scene::parse(&std::fs::read(output.join("car.carbin")).unwrap()).unwrap();
         assert_eq!((scene.game(), scene.ordinal, scene.media_name.as_str()), (6, 77, "NEW_Car"));
         let model = OwnedBundle::parse(&std::fs::read(output.join("scene/body.modelbin")).unwrap()).unwrap();
         assert_eq!(convert::detect(&model), Some(Game::Fh6));
         let zip = base.join("car.zip");
-        work(std::slice::from_ref(&source), Game::Fh6, &edits, &zip, true, &log, &AtomicBool::new(false)).unwrap();
+        work(std::slice::from_ref(&source), Game::Fh6, &edits, &Help::default(), &zip, true, &log, &AtomicBool::new(false)).unwrap();
         assert_eq!(Archive::open(&zip).unwrap().entries.len(), 3);
         assert_eq!(std::fs::read_dir(&base).unwrap().count(), 3);
         assert_eq!(std::fs::read(source.join("car.carbin")).unwrap(), std::fs::read(format!("{data}scene_fh5.carbin")).unwrap());
+        // Help from the games needs their folders.
+        let help = Help { copy: true, fit: true, games: Vec::new() };
+        let without = work(std::slice::from_ref(&source), Game::Fh6, &edits, &help, &base.join("no"), false, &log, &AtomicBool::new(false));
+        assert!(without.unwrap_err().contains("Game Setup"));
+        assert_eq!(peek(std::slice::from_ref(&source)).1, Some(Game::Fh5));
         std::fs::remove_dir_all(base).unwrap();
     }
 }

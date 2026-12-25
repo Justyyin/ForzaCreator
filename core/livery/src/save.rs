@@ -142,7 +142,7 @@ impl Save {
             c.number()?;
             let folder = self.folder.join(file_name(c.take(16)?));
             let list = std::fs::read(folder.join(format!("container.{version}"))).map_err(|e| io(&folder, e))?;
-            let files: Vec<(String, PathBuf)> = list.get(8..).unwrap_or(&[]).chunks_exact(160).map(|e| {
+            let files: Vec<(String, PathBuf)> = list.get(8..).unwrap_or(&[]).as_chunks::<160>().0.iter().map(|e| {
                 let units: Vec<u16> = e[..128].as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).take_while(|u| *u != 0).collect();
                 (String::from_utf16_lossy(&units).to_lowercase(), folder.join(file_name(&e[144..160])))
             }).collect();

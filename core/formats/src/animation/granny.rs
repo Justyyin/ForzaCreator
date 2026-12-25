@@ -1,9 +1,9 @@
-//! gr2 files of older games: self-describing data in sections. Only files without Granny's own compression can be read.
+//! gr2 files of older games: self-describing data in sections, also packed ones and those of consoles with swapped bytes.
 
-use super::{Bone, Clip, Content, Curve, Skeleton, Track, name_hash};
+use super::{Bone, Clip, Content, Curve, Skeleton, Track, name_hash, oodle};
 use crate::{Error, Result, err, reader::Reader};
 use glam::{Mat3, Mat4, Quat, Vec3};
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 const NARROW: [u8; 16] = [0x29, 0xDE, 0x6C, 0xC0, 0xBA, 0xA4, 0x53, 0x2B, 0x25, 0xF5, 0xB7, 0xA5, 0xF6, 0x66, 0xE2, 0xEE];
 const WIDE: [u8; 16] = [0xE5, 0x9B, 0x49, 0x5E, 0x6F, 0x63, 0x1F, 0x14, 0x1E, 0x13, 0xEB, 0xA9, 0x90, 0xBE, 0xED, 0xC4];
@@ -31,9 +31,10 @@ mod kind {
 type Place = (usize, usize);
 
 struct File<'a> {
-    sections: Vec<&'a [u8]>,
+    sections: Vec<Cow<'a, [u8]>>,
     pointers: Vec<HashMap<usize, Place>>,
     pointer: usize,
+    big: bool,
 }
 
 #[derive(Clone)]
@@ -64,22 +65,21 @@ fn swapped(magic: &[u8; 16]) -> bool {
 
 pub fn read(data: &[u8]) -> Result<Content> {
     let magic = data.first_chunk::<16>().ok_or_else(|| Error("The file is too short".into()))?;
-    if swapped(magic) {
-        return err("This animation was made for an older console and cannot be read");
-    }
-    let mut r = Reader::at(data, 20);
+    let big = swapped(magic);
+    let mut r = Reader::at(data, 20).big(big);
     let format = r.u32()?;
     // The older signatures do not tell the size of pointers for sure, so both are tried.
-    let sizes = if *magic == WIDE {
+    let wide = |m: &[u8; 16]| *m == SWAPPED[1] || m.as_chunks::<4>().0.iter().zip(SWAPPED[1].as_chunks::<4>().0).all(|(a, b)| a.iter().eq(b.iter().rev()));
+    let sizes = if *magic == WIDE || wide(magic) {
         vec![8]
-    } else if format & 2 != 0 {
+    } else if big || format & 2 != 0 {
         vec![4, 8]
     } else {
         vec![8, 4]
     };
     let mut last = Content::default();
     for pointer in sizes {
-        last = content(data, pointer)?;
+        last = content(data, pointer, big)?;
         if !last.clips.is_empty() || !last.skeletons.is_empty() {
             break;
         }
@@ -87,9 +87,9 @@ pub fn read(data: &[u8]) -> Result<Content> {
     Ok(last)
 }
 
-fn content(data: &[u8], pointer: usize) -> Result<Content> {
+fn content(data: &[u8], pointer: usize, big: bool) -> Result<Content> {
     const HEADER: usize = 32;
-    let mut r = Reader::at(data, HEADER + 0x0C);
+    let mut r = Reader::at(data, HEADER + 0x0C).big(big);
     let sections = r.u32()? as usize;
     let count = r.u32()? as usize;
     let mut place = || -> Result<Place> { Ok((r.u32()? as usize, r.u32()? as usize)) };
@@ -97,18 +97,22 @@ fn content(data: &[u8], pointer: usize) -> Result<Content> {
     if count == 0 || count > 64 {
         return err("The animation file is damaged");
     }
-    let mut file = File { sections: Vec::new(), pointers: Vec::new(), pointer };
-    let mut r = Reader::at(data, HEADER.saturating_add(sections));
+    let mut file = File { sections: Vec::new(), pointers: Vec::new(), pointer, big };
+    let mut r = Reader::at(data, HEADER.saturating_add(sections)).big(big);
     for _ in 0..count {
         let v: Vec<u32> = (0..11).map(|_| r.u32()).collect::<Result<_>>()?;
         let (packed, start, size, full) = (v[0] & 3, v[1] as usize, v[2] as usize, v[3] as usize);
-        if packed != 0 && size != 0 && size != full {
-            return err("The file is packed with Granny's own compression, which cannot be read. Unpack it with another tool first");
-        }
-        file.sections.push(if size == 0 { &[] } else { Reader::at(data, start).bytes(size)? });
+        let stored = if size == 0 { &[] } else { Reader::at(data, start).bytes(size)? };
+        file.sections.push(match packed {
+            0 => Cow::Borrowed(stored),
+            _ if size == 0 || size == full || full == 0 => Cow::Borrowed(stored),
+            2 if !big => Cow::Owned(oodle::unpack(stored, [v[5] as usize, v[6] as usize, full])?),
+            2 => return err("The animation of an older console is packed as well; how the two go together is not publicly described"),
+            _ => return err("The file is packed with the first version of Granny's compression, which is not publicly described"),
+        });
         let mut pointers = HashMap::new();
         if v[8] > 0 {
-            let mut list = Reader::new(Reader::at(data, v[7] as usize).bytes((v[8] as usize).saturating_mul(12))?);
+            let mut list = Reader::new(Reader::at(data, v[7] as usize).bytes((v[8] as usize).saturating_mul(12))?).big(big);
             for _ in 0..v[8] {
                 pointers.insert(list.u32()? as usize, (list.u32()? as usize, list.u32()? as usize));
             }
@@ -153,10 +157,10 @@ fn content(data: &[u8], pointer: usize) -> Result<Content> {
 
 fn bone(object: &Object, index: usize) -> Bone {
     let name = object.text("Name");
-    let parent = object.find("ParentIndex").and_then(|(_, at)| Reader::at(object.data(), at).i32().ok());
+    let parent = object.find("ParentIndex").and_then(|(_, at)| object.reader(at).i32().ok());
     let parent = parent.and_then(|p| usize::try_from(p).ok()).filter(|p| *p < index);
     let local = object.find("LocalTransform").or_else(|| object.find("Transform")).filter(|m| m.0.kind == kind::TRANSFORM);
-    let local = local.and_then(|(_, at)| transform(&mut Reader::at(object.data(), at)).ok()).unwrap_or(Mat4::IDENTITY);
+    let local = local.and_then(|(_, at)| transform(&mut object.reader(at)).ok()).unwrap_or(Mat4::IDENTITY);
     Bone::new(name.clone(), name_hash(&name), parent, local)
 }
 
@@ -171,6 +175,10 @@ fn transform(r: &mut Reader) -> Result<Mat4> {
 }
 
 impl File<'_> {
+    fn section(&self, number: usize) -> &[u8] {
+        self.sections.get(number).map_or(&[], |s| s)
+    }
+
     fn follow(&self, (section, at): Place) -> Option<Place> {
         self.pointers.get(section)?.get(&at).copied()
     }
@@ -185,15 +193,15 @@ impl File<'_> {
         // Kind, name, type of the content, width, three free numbers, one free pointer
         let size = if self.pointer == 8 { 44 } else { 32 };
         let mut members = Vec::new();
-        let data = self.sections.get(section).copied().unwrap_or_default();
+        let data = self.section(section);
         while members.len() < MOST {
             let start = at + members.len() * size;
-            let mut r = Reader::at(data, start);
+            let mut r = Reader::at(data, start).big(self.big);
             let Ok(kind) = r.u32() else { break };
             if kind == 0 || r.remaining() + 4 < size {
                 break;
             }
-            let width = Reader::at(data, start + 4 + 2 * self.pointer).u32().unwrap_or(0) as usize;
+            let width = Reader::at(data, start + 4 + 2 * self.pointer).big(self.big).u32().unwrap_or(0) as usize;
             members.push(Member {
                 kind,
                 name: self.text((section, start + 4)),
@@ -225,7 +233,10 @@ impl File<'_> {
 
 impl<'a> Object<'a> {
     fn data(&self) -> &'a [u8] {
-        self.file.sections.get(self.at.0).copied().unwrap_or_default()
+        self.file.section(self.at.0)
+    }
+    fn reader(&self, at: usize) -> Reader<'a> {
+        Reader::at(self.data(), at).big(self.file.big)
     }
 
     fn find(&self, name: &str) -> Option<(&Member, usize)> {
@@ -240,7 +251,7 @@ impl<'a> Object<'a> {
     }
 
     fn number(&self, name: &str) -> Option<f32> {
-        self.find(name).and_then(|(_, at)| Reader::at(self.data(), at).f32().ok()).filter(|v| v.is_finite())
+        self.find(name).and_then(|(_, at)| self.reader(at).f32().ok()).filter(|v| v.is_finite())
     }
 
     fn text(&self, name: &str) -> String {
@@ -250,7 +261,7 @@ impl<'a> Object<'a> {
     /// Number of elements and where they are
     fn elements(&self, name: &str) -> Option<(&Member, usize, Place)> {
         let (member, at) = self.find(name).filter(|m| matches!(m.0.kind, kind::LIST | kind::LIST_OF_REFERENCES))?;
-        let count = Reader::at(self.data(), at).u32().ok()? as usize;
+        let count = self.reader(at).u32().ok()? as usize;
         let place = self.file.follow((self.at.0, at + 4))?;
         let room = self.file.sections.get(place.0)?.len().saturating_sub(place.1);
         (count > 0 && count <= room).then_some((member, count, place))
@@ -283,7 +294,7 @@ impl<'a> Object<'a> {
                 _ => return Vec::new(),
             },
         };
-        let mut r = Reader::at(self.file.sections.get(section).copied().unwrap_or_default(), at);
+        let mut r = Reader::at(self.file.section(section), at).big(self.file.big);
         let next = |_| match kind {
             11..=14 => r.u8().map(f32::from),
             15..=18 => r.u16().map(f32::from),
@@ -327,7 +338,7 @@ impl<'a> Object<'a> {
 
         let packed = data.values("KnotsControls");
         // Knots are whole numbers. Of their scale sometimes only the upper half is stored.
-        let half = data.find("OneOverKnotScaleTrunc").and_then(|(_, at)| Reader::at(data.data(), at).u16().ok());
+        let half = data.find("OneOverKnotScaleTrunc").and_then(|(_, at)| data.reader(at).u16().ok());
         let scale = half.map(|v| f32::from_bits(u32::from(v) << 16)).or_else(|| data.number("OneOverKnotScale")).unwrap_or(1.0);
         let split = |stored: usize| {
             let count = packed.len() / (stored + 1);
@@ -335,7 +346,7 @@ impl<'a> Object<'a> {
             (knots, &packed[count..count + count * stored])
         };
         if format.starts_with("D4n") {
-            let entries = data.find("ScaleOffsetTableEntries").and_then(|(_, at)| Reader::at(data.data(), at).u16().ok());
+            let entries = data.find("ScaleOffsetTableEntries").and_then(|(_, at)| data.reader(at).u16().ok());
             let (knots, values) = split(3);
             let controls = quaternions(values, entries.unwrap_or(0), if format.contains("K8u") { 7 } else { 15 });
             return Ok(Curve { degree, width: 4, knots, controls });
@@ -411,14 +422,21 @@ mod tests {
     struct Writer {
         data: Vec<u8>,
         pointers: Vec<[u32; 3]>,
+        big: bool,
     }
     impl Writer {
         fn text(&mut self, text: &str) -> usize {
             self.data.extend(text.bytes().chain([0]));
             self.data.len() - text.len() - 1
         }
+        fn word(&self, v: u32) -> [u8; 4] {
+            if self.big { v.to_be_bytes() } else { v.to_le_bytes() }
+        }
         fn u32(&mut self, v: u32) {
-            self.data.extend(v.to_le_bytes());
+            self.data.extend(self.word(v));
+        }
+        fn u16(&mut self, v: u16) {
+            self.data.extend(if self.big { v.to_be_bytes() } else { v.to_le_bytes() });
         }
         fn pointer(&mut self, to: Option<usize>) {
             if let Some(to) = to {
@@ -440,25 +458,28 @@ mod tests {
             start
         }
         fn file(self, types: usize, root: usize, packed: u32) -> Vec<u8> {
-            let mut out = WIDE.to_vec();
+            let mut out = if self.big { SWAPPED[1] } else { WIDE }.to_vec();
             out.extend([0; 16]);
             let start = 32 + 72 + 44;
             for v in [7, 0, 0, 72, 1, 0, types as u32, 0, root as u32] {
-                out.extend(u32::to_le_bytes(v));
+                out.extend(self.word(v));
             }
             out.resize(32 + 72, 0);
-            let size = self.data.len() as u32;
-            for v in [packed, start, size, size + packed, 4, 0, 0, start + size, self.pointers.len() as u32, 0, 0] {
-                out.extend(v.to_le_bytes());
+            let full = self.data.len() as u32;
+            let size = if packed == 2 { oodle::tests::pack(&self.data, [0, self.data.len() / 4 * 4, self.data.len()]).len() as u32 } else { full };
+            let part = if packed == 2 { full / 4 * 4 } else { 0 };
+            for v in [packed, start, size, full + u32::from(packed == 1), 4, 0, part, start + size, self.pointers.len() as u32, 0, 0] {
+                out.extend(self.word(v));
             }
-            out.extend(self.data);
-            out.extend(self.pointers.iter().flatten().flat_map(|v| v.to_le_bytes()));
+            let fixes: Vec<u8> = self.pointers.iter().flatten().flat_map(|v| self.word(*v)).collect();
+            out.extend(if packed == 2 { oodle::tests::pack(&self.data, [0, self.data.len() / 4 * 4, self.data.len()]) } else { self.data });
+            out.extend(fixes);
             out
         }
     }
 
-    fn sample(packed: u32) -> Vec<u8> {
-        let mut w = Writer::default();
+    fn sample(packed: u32, big: bool) -> Vec<u8> {
+        let mut w = Writer { big, ..Writer::default() };
         let byte = w.types(&[(12, "UInt8", None, 0)]);
         let short = w.types(&[(16, "UInt16", None, 0)]);
         let head = w.types(&[(12, "Format", None, 0), (12, "Degree", None, 0)]);
@@ -493,17 +514,17 @@ mod tests {
         let name = w.text("boneDoorLF");
         let move_values = w.data.len();
         for v in [0u16, 100, 0, 0, 0, 1000, 2000, 3000] {
-            w.data.extend(v.to_le_bytes());
+            w.u16(v);
         }
         // No turn, then half a turn around Y. The largest part is left out.
         let turn_values = w.data.len();
         let zero = 16384u16;
         for v in [0u16, 100, zero, zero | 0x8000, zero | 0x8000, zero, zero, zero | 0x8000] {
-            w.data.extend(v.to_le_bytes());
+            w.u16(v);
         }
         let move_data = w.data.len();
         w.data.extend([0, 1]);
-        w.data.extend((50f32.to_bits() >> 16).to_le_bytes()[..2].iter());
+        w.u16((50f32.to_bits() >> 16) as u16);
         [0.001f32, 0.001, 0.001, 1.0, 0.0, 0.0].iter().for_each(|v| w.u32(v.to_bits()));
         w.u32(8);
         w.pointer(Some(move_values));
@@ -555,8 +576,14 @@ mod tests {
 
     #[test]
     fn animations_and_bones_are_read() {
-        let file = sample(0);
-        let content = read(&file).unwrap();
+        check(&sample(0, false));
+        // The same file as an older console stores it
+        check(&sample(0, true));
+        assert!(read(&sample(2, true)).is_err());
+    }
+
+    fn check(file: &[u8]) {
+        let content = read(file).unwrap();
         let bone = &content.skeletons[0].bones[0];
         assert_eq!((bone.name.as_str(), bone.position), ("boneDoorLF", Vec3::new(4.0, 5.0, 6.0)));
         let clip = &content.clips[0];
@@ -574,10 +601,12 @@ mod tests {
             let _ = read(&file[..cut]);
         }
         for at in (32..file.len()).step_by(3) {
-            let mut broken = file.clone();
+            let mut broken = file.to_vec();
             broken[at] ^= 0xFF;
             let _ = read(&broken);
         }
-        assert!(read(&sample(1)).unwrap_err().to_string().contains("compression"));
+        assert!(read(&sample(1, false)).unwrap_err().to_string().contains("compression"));
+        let packed = read(&sample(2, false)).unwrap();
+        assert_eq!((packed.clips.len(), packed.skeletons[0].bones[0].position), (1, bone.position));
     }
 }

@@ -7,14 +7,19 @@ use glam::{Mat4, Vec3, Vec4};
 pub struct Reader<'a> {
     data: &'a [u8],
     pos: usize,
+    /// Numbers of older consoles have their bytes the other way round.
+    big: bool,
 }
 
 impl<'a> Reader<'a> {
     pub fn new(data: &'a [u8]) -> Self {
-        Self { data, pos: 0 }
+        Self { data, pos: 0, big: false }
     }
     pub fn at(data: &'a [u8], pos: usize) -> Self {
-        Self { data, pos }
+        Self { data, pos, big: false }
+    }
+    pub fn big(self, big: bool) -> Self {
+        Self { big, ..self }
     }
     pub fn pos(&self) -> usize {
         self.pos
@@ -40,6 +45,13 @@ impl<'a> Reader<'a> {
         out.copy_from_slice(self.bytes(N)?);
         Ok(out)
     }
+    fn number<const N: usize>(&mut self) -> Result<[u8; N]> {
+        let mut out = self.array()?;
+        if self.big {
+            out.reverse();
+        }
+        Ok(out)
+    }
     pub fn skip(&mut self, len: usize) -> Result<()> {
         self.bytes(len).map(|_| ())
     }
@@ -50,19 +62,19 @@ impl<'a> Reader<'a> {
         Ok(self.u8()? != 0)
     }
     pub fn u16(&mut self) -> Result<u16> {
-        self.array().map(u16::from_le_bytes)
+        self.number().map(u16::from_le_bytes)
     }
     pub fn i16(&mut self) -> Result<i16> {
-        self.array().map(i16::from_le_bytes)
+        self.number().map(i16::from_le_bytes)
     }
     pub fn u32(&mut self) -> Result<u32> {
-        self.array().map(u32::from_le_bytes)
+        self.number().map(u32::from_le_bytes)
     }
     pub fn i32(&mut self) -> Result<i32> {
-        self.array().map(i32::from_le_bytes)
+        self.number().map(i32::from_le_bytes)
     }
     pub fn f32(&mut self) -> Result<f32> {
-        self.array().map(f32::from_le_bytes)
+        self.number().map(f32::from_le_bytes)
     }
     pub fn vec3(&mut self) -> Result<Vec3> {
         Ok(Vec3::new(self.f32()?, self.f32()?, self.f32()?))

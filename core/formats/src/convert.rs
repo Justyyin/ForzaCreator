@@ -95,7 +95,19 @@ struct Plan {
     origins: Vec<Origin>,
 }
 
-fn plan(old: &Layout, game: Game) -> Result<Option<Plan>> {
+/// Bits of the vertex data every layout must have, as the shaders of the game name them
+pub type Requirements = HashMap<i32, u32>;
+
+fn bit(name: &str, index: i16) -> u32 {
+    match name {
+        "TEXCOORD" => 1 << index,
+        "TANGENT" => 1 << (index + 5),
+        "COLOR" => 0x400,
+        _ => 0,
+    }
+}
+
+fn plan(old: &Layout, game: Game, needed: u32) -> Result<Option<Plan>> {
     let (places, old_stride) = offsets(old, 1)?;
     if places.is_empty() {
         return Ok(None);
@@ -117,6 +129,7 @@ fn plan(old: &Layout, game: Game) -> Result<Option<Plan>> {
         let name = full.name_of(element);
         // Parts with fewer channels, such as calipers, keep fewer: only what the target always has is added.
         let wanted = source(name, element.index).is_some()
+            || needed & bit(name, element.index) != 0
             || match (name, element.index) {
                 ("TEXCOORD", 4) => complete_uvs,
                 ("TANGENT", 2) | ("COLOR", 0) => has("TANGENT"),
@@ -149,12 +162,7 @@ fn plan(old: &Layout, game: Game) -> Result<Option<Plan>> {
         });
         plan.layout.elements.push(Element { name: name_index as i16, ..element.clone() });
         plan.layout.packed.push(full.packed[i]);
-        plan.layout.flags |= match name {
-            "TEXCOORD" => 1 << element.index,
-            "TANGENT" => 1 << (element.index + 5),
-            "COLOR" => 0x400,
-            _ => 0,
-        };
+        plan.layout.flags |= bit(name, element.index);
         plan.new_stride += size;
         plan.origins.push(origin);
     }
@@ -200,6 +208,11 @@ pub fn detect(bundle: &OwnedBundle) -> Option<Game> {
 
 /// Changes the bundle in place and reports what was done.
 pub fn modelbin(bundle: &mut OwnedBundle, game: Game) -> Result<Vec<String>> {
+    modelbin_with(bundle, game, &Requirements::new())
+}
+
+/// The same, with vertex data added that the shaders need.
+pub fn modelbin_with(bundle: &mut OwnedBundle, game: Game, needed: &Requirements) -> Result<Vec<String>> {
     if !TARGETS.contains(&game) {
         return err(format!("Modelbins for {} cannot be written", game.title()));
     }
@@ -220,7 +233,12 @@ pub fn modelbin(bundle: &mut OwnedBundle, game: Game) -> Result<Vec<String>> {
             return err(format!("The vertex layout of {} is missing", blob.name().unwrap_or_default()));
         };
         if let std::collections::hash_map::Entry::Vacant(entry) = plans.entry(layout) {
-            entry.insert(plan(&Layout::read(&bundle.blobs[layout])?, game)?);
+            let needed = needed.get(&mesh.layout).copied().unwrap_or(0);
+            let plan = plan(&Layout::read(&bundle.blobs[layout])?, game, needed)?;
+            if let Some(missing) = plan.as_ref().map(|p| needed & !p.layout.flags).filter(|m| *m != 0) {
+                log.push(format!("Warning: the shader wants vertex data that {} models do not have (0x{missing:X})", game.title()));
+            }
+            entry.insert(plan);
         }
         if let Some(plan) = &plans[&layout] {
             for stream in mesh.streams.iter_mut().filter(|s| s.slot == 1) {

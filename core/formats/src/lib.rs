@@ -1,6 +1,7 @@
 //! File formats of the ForzaTech engine, ported from ForzaTech Studio (C#).
 //! No GUI, no GPU and no platform code lives here.
 
+pub mod assets;
 pub mod builder;
 pub mod animation;
 pub mod bundle;
@@ -19,6 +20,7 @@ pub mod inspect;
 pub mod library;
 pub mod lamps;
 pub mod lights;
+pub mod lzx;
 pub mod material;
 pub mod mesh;
 pub mod model;
@@ -41,6 +43,7 @@ pub mod tires;
 pub mod transform;
 pub mod validate;
 pub mod weather;
+pub mod xbox;
 pub mod xml;
 pub mod zip;
 pub mod zip_write;

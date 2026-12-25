@@ -10,7 +10,7 @@ use crate::{
     database_pages::{BrowserPage, CarsPage, MergePage, SavePage, Shop},
     data::{self, NAVIGATION, Nav, Page, SHORTCUTS},
     fxb_page::FxbPage,
-    kit::ToolPage,
+    kit::{Job, ToolPage},
     lights_page::LightsPage,
     livery_page::LiveryPage,
     markdown,
@@ -38,6 +38,7 @@ use egui_phosphor::regular as icon;
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
 };
 
 const TITLE_BAR: f32 = 42.0;
@@ -76,6 +77,9 @@ impl Picture {
 }
 
 /// What all pages share.
+/// The game, the archive that is read now, and the result
+type Listing = (&'static str, Arc<Mutex<String>>, Job<Result<usize, String>>);
+
 pub struct Shared {
     pub platform: Platform,
     pub settings: Settings,
@@ -87,6 +91,14 @@ pub struct Shared {
     pub updater: Updater,
     /// The open car database
     pub shop: Shop,
+    /// The last errors, for a bug report
+    pub errors: Vec<String>,
+    /// A bug report that waits for the picture of the window
+    pub report: Option<crate::report::Waiting>,
+    /// List of game files being made: the game, the archive it reads, and the result
+    pub listing: Option<Listing>,
+    /// Number of files in the lists that exist
+    pub lists: HashMap<&'static str, Option<usize>>,
     /// For 3D views in the pages; missing in tests
     pub gpu: Option<eframe::egui_wgpu::RenderState>,
     /// Page to show next, with a file for it.
@@ -108,6 +120,10 @@ impl Shared {
             updater: Updater::default(),
             gpu: None,
             shop: Shop::default(),
+            errors: Vec::new(),
+            report: None,
+            listing: None,
+            lists: HashMap::new(),
             next: None,
             open: None,
             saved: None,
@@ -148,7 +164,12 @@ impl Shared {
         }
     }
     pub fn error(&mut self, text: impl Into<String>) {
-        self.dialog = Some(Dialog::Error(text.into()));
+        let text = text.into();
+        self.errors.push(format!("{} UTC: {text}", crate::report::time_text()));
+        if self.errors.len() > 200 {
+            self.errors.remove(0);
+        }
+        self.dialog = Some(Dialog::Error(text));
     }
     /// Reports a written file; the status bar offers to show it.
     pub fn saved(&mut self, path: &Path) {
@@ -183,6 +204,7 @@ impl App {
         let gpu = cc.wgpu_render_state.as_ref().ok_or("no graphics device")?.clone();
         #[cfg(target_os = "macos")]
         crate::vibrancy::install(cc);
+        crate::report::remember_crashes();
         let mut app = Self::with(&cc.egui_ctx, platform, Settings::load(), gpu, file);
         app.shared.updater.check_on_start(&cc.egui_ctx, &mut app.shared.settings);
         Ok(app)
@@ -260,6 +282,7 @@ impl App {
 
     /// Carries out what the pages asked for.
     fn requests(&mut self, ctx: &egui::Context) {
+        crate::report::poll(ctx, &mut self.shared);
         if let Some(path) = self.shared.open.take() {
             match data::tools_for(&path) {
                 [] => {

@@ -110,7 +110,7 @@ impl Check<'_> {
             }
         }
         let in_game = self.game.map(|root| {
-            *self.game_known.entry(wanted.clone()).or_insert_with(|| exists_in_game(root, &wanted))
+            *self.game_known.entry(wanted.clone()).or_insert_with(|| crate::assets::exists(root, &wanted))
         });
         if in_game == Some(true) {
             return (Found::InGame, None);
@@ -157,30 +157,6 @@ impl Check<'_> {
         }
         target
     }
-}
-
-fn exists_in_game(root: &Path, path: &str) -> bool {
-    let parts: Vec<&str> = path.split('\\').filter(|p| !p.is_empty()).collect();
-    // Folder names are compared without case, because the game's files come from Windows.
-    let mut at = root.to_owned();
-    for (i, part) in parts.iter().enumerate() {
-        let child = |name: &str| {
-            let list = std::fs::read_dir(&at).ok()?;
-            list.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(name)).map(|e| e.path())
-        };
-        if let Some(zip) = child(&format!("{part}.zip"))
-            && i + 1 < parts.len()
-            && let Ok(archive) = Archive::open(&zip)
-            && archive.find(&parts[i + 1..].join("/")).is_some()
-        {
-            return true;
-        }
-        match child(part) {
-            Some(next) => at = next,
-            None => return false,
-        }
-    }
-    at.is_file()
 }
 
 struct ModelFacts {

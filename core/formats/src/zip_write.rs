@@ -38,11 +38,25 @@ pub fn collect(paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>> {
 
 /// Writes a ZIP. Files are deflated, or stored when that is not smaller, as the Windows version does.
 pub fn create(output: &Path, files: &[(PathBuf, String)]) -> Result<()> {
+    create_with(output, files, Packing::Deflate)
+}
+
+/// How the files of an archive are made smaller
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Packing {
+    /// As in every ZIP program
+    Deflate,
+    /// As in the archives of the games (method 21)
+    Lzx,
+    Store,
+}
+
+pub fn create_with(output: &Path, files: &[(PathBuf, String)], packing: Packing) -> Result<()> {
     let read = |(path, name): &(PathBuf, String)| {
         let context = |e: std::io::Error| Error(format!("{}: {e}", path.display()));
         let data = std::fs::read(path).map_err(context)?;
         let time = std::fs::metadata(path).and_then(|m| m.modified()).map_err(context)?;
-        Ok((name.clone(), data, dos_time(time)))
+        Ok((name.clone(), data, dos_time(time), packing))
     };
     write_all(output, files.len(), files.iter().map(read))
 }
@@ -57,12 +71,12 @@ pub fn rebuild(source: &Path, output: &Path, files: &[(String, Vec<u8>)]) -> Res
     let added: Vec<_> = files.iter().filter(|f| !kept.iter().any(|e| same(&e.name, &f.0))).collect();
     let old = kept.iter().map(|e| {
         let data = new(&e.name).map_or_else(|| archive.extract(e), |f| Ok(f.1.clone()))?;
-        Ok((e.name.clone(), data, now))
+        Ok((e.name.clone(), data, now, if e.method == 21 { Packing::Lzx } else { Packing::Deflate }))
     });
-    write_all(output, kept.len() + added.len(), old.chain(added.iter().map(|f| Ok((f.0.clone(), f.1.clone(), now)))))
+    write_all(output, kept.len() + added.len(), old.chain(added.iter().map(|f| Ok((f.0.clone(), f.1.clone(), now, Packing::Deflate)))))
 }
 
-fn write_all(output: &Path, count: usize, files: impl Iterator<Item = Result<(String, Vec<u8>, (u16, u16))>>) -> Result<()> {
+fn write_all(output: &Path, count: usize, files: impl Iterator<Item = Result<(String, Vec<u8>, (u16, u16), Packing)>>) -> Result<()> {
     if count >= u16::MAX as usize {
         return err("Too many files for one ZIP archive");
     }
@@ -70,10 +84,14 @@ fn write_all(output: &Path, count: usize, files: impl Iterator<Item = Result<(St
         let mut directory = Vec::new();
         let mut offset = 0u32;
         for file in files {
-            let (name, data, (time, date)) = file?;
-            let packed = deflate(&data)?;
+            let (name, data, (time, date), packing) = file?;
+            let (packed, kind) = match packing {
+                Packing::Deflate => (deflate(&data)?, 8u16),
+                Packing::Lzx => (crate::lzx::compress(&data), 21),
+                Packing::Store => (data.clone(), 0),
+            };
             let (method, version, payload) =
-                if packed.len() < data.len() { (8u16, 20u16, &packed) } else { (0, 10, &data) };
+                if packed.len() < data.len() { (kind, 20u16, &packed) } else { (0, 10, &data) };
             let flags: u16 = if name.is_ascii() { 0 } else { 0x0800 };
 
             // The part that local header and central directory have in common.
@@ -117,7 +135,7 @@ pub fn replace(archive_path: &Path, name: &str, data: &[u8]) -> Result<()> {
         return err(format!("Duplicate ZIP entry name cannot be replaced safely: {name}"));
     }
     let method = archive.entries[target].method;
-    if method != 0 && method != 8 {
+    if !matches!(method, 0 | 8 | 21) {
         return err(format!(
             "ZIP compression method {method} cannot be encoded for {name}; the archive was not changed"
         ));
@@ -127,7 +145,11 @@ pub fn replace(archive_path: &Path, name: &str, data: &[u8]) -> Result<()> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     let layout = Layout::read(&bytes)?;
-    let payload = if method == 8 { deflate(data)? } else { data.to_vec() };
+    let payload = match method {
+        8 => deflate(data)?,
+        21 => crate::lzx::compress(data),
+        _ => data.to_vec(),
+    };
 
     write_replacing(archive_path, |out| {
         let mut directory = Vec::new();
@@ -334,4 +356,32 @@ fn dos_time(time: SystemTime) -> (u16, u16) {
     let (year, month, day, hour, minute, second) = civil_time(time);
     let year = (year - 1980).clamp(0, 127) as u32;
     (((hour << 11) | (minute << 5) | (second / 2)) as u16, ((year << 9) | (month << 5) | day) as u16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archives_like_those_of_the_games_are_written_and_changed() {
+        let base = std::env::temp_dir().join(format!("forzacreator-lzx-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let text = b"Game:\\Media\\cars ".repeat(5000);
+        std::fs::write(base.join("a"), &text).unwrap();
+        let (zip, copy) = (base.join("a.zip"), base.join("b.zip"));
+        create_with(&zip, &[(base.join("a"), "x/a.bin".into())], Packing::Lzx).unwrap();
+        let read = |path: &Path, method: u16| {
+            let archive = Archive::open(path).unwrap();
+            assert_eq!(archive.entries[0].method, method);
+            archive.extract(&archive.entries[0]).unwrap()
+        };
+        assert!(read(&zip, 21) == text);
+        rebuild(&zip, &copy, &[("new".into(), vec![1])]).unwrap();
+        assert!(read(&copy, 21) == text);
+        replace(&zip, "x/A.bin", &text[..70_000]).unwrap();
+        assert!(read(&zip, 21) == text[..70_000]);
+        create_with(&zip, &[(base.join("a"), "a".into())], Packing::Store).unwrap();
+        assert!(read(&zip, 0) == text);
+        std::fs::remove_dir_all(base).unwrap();
+    }
 }

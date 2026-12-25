@@ -27,6 +27,7 @@ mod modelbin_page;
 mod pages;
 mod physics_page;
 mod render;
+mod report;
 mod scene_xml_page;
 mod store;
 mod stage;

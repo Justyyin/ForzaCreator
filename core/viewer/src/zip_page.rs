@@ -265,9 +265,14 @@ impl ZipPage {
             return;
         };
         let files = self.new_files.clone();
+        let packing = match self.format.as_str() {
+            "forza" => zip_write::Packing::Store,
+            "lzx" => zip_write::Packing::Lzx,
+            _ => zip_write::Packing::Deflate,
+        };
         self.start(ctx, "Creating Zip...", move || {
             let files = zip_write::collect(&files)?;
-            zip_write::create(&path, &files)?;
+            zip_write::create_with(&path, &files, packing)?;
             Ok(Finished::Message(format!("Zip Created Successfully! {}", path.display())))
         });
     }
@@ -386,7 +391,7 @@ impl ZipPage {
                 ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(284.0).margin(vec2(8.0, 6.0)));
                 ui.add_space(8.0);
                 ui.label("Format:");
-                let formats = [("standard", "Standard Zip (Deflate)"), ("forza", "Forza Zip (Store)")];
+                let formats = [("standard", "Standard Zip (Deflate)"), ("forza", "Forza Zip (Store)"), ("lzx", "Forza Zip (LZX, as in the games)")];
                 theme::combo(ui, "zip-format", 200.0, &mut self.format, &formats);
             });
         });

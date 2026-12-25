@@ -3,10 +3,13 @@
 use crate::{
     app::{Dialog, Shared},
     data::{self, DOCS, GAMES, NAVIGATION, Nav, Page, STEPS, TILES},
+    kit::{self, Job},
     store,
     update::{self, State},
     theme::{self, ACCENTS, Kind, button, caption, card, palette, strong},
 };
+use forzacreator_formats::assets::Index;
+use std::sync::{Arc, Mutex};
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Layout, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui,
     pos2, vec2,
@@ -518,13 +521,57 @@ fn game_card(ui: &mut Ui, shared: &mut Shared, id: &'static str, name: &str) {
                 }
             }
             theme::separator(ui);
-            theme::missing(ui, |ui| button(ui, icon::DATABASE, "Build Database", Kind::Standard));
+            build_list(ui, shared, id, state.as_deref().ok());
         });
         if changed {
             shared.settings.game_paths.insert(id.into(), path.trim().into());
             shared.save();
         }
     });
+}
+
+/// The list of the game's materials, shaders and textures, for the Conversion Tool
+fn build_list(ui: &mut Ui, shared: &mut Shared, id: &'static str, folder: Option<&Path>) {
+    let running = shared.listing.as_ref().is_some_and(|l| l.0 == id);
+    if running && let Some(result) = shared.listing.as_ref().and_then(|l| l.2.poll()) {
+        shared.listing = None;
+        shared.lists.remove(id);
+        match result.and_then(|r| r) {
+            Ok(count) => shared.status = format!("Database of {id}: {count} files"),
+            Err(e) => shared.error(e),
+        }
+    }
+    let hint = "Lists all materials, shaders and textures of this game. The Conversion Tool finds missing files with it.";
+    if kit::command(ui, icon::DATABASE, "Build Database", hint, shared.listing.is_none() && folder.is_some())
+        && let Some(folder) = folder
+    {
+        let (folder, now) = (folder.to_owned(), Arc::new(Mutex::new(String::new())));
+        let shown = now.clone();
+        let job = Job::start(ui.ctx(), move || {
+            let mut progress = |zip: &str| {
+                *shown.lock().expect("text") = zip.to_owned();
+                true
+            };
+            let index = Index::build(&folder, &mut progress).map_err(|e| e.0)?;
+            index.save(&store::list_file(id)).map_err(|e| e.0)?;
+            Ok(index.len())
+        });
+        shared.listing = Some((id, now, job));
+    }
+    if let Some((_, now, _)) = shared.listing.as_ref().filter(|l| l.0 == id) {
+        ui.spinner();
+        let text = now.lock().expect("text").clone();
+        ui.add(egui::Label::new(RichText::new(text).size(12.0)).truncate());
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        return;
+    }
+    let count = shared.lists.entry(id).or_insert_with(|| {
+        let text = std::fs::read_to_string(store::list_file(id)).ok()?;
+        Some(text.lines().skip(2).filter(|l| !l.starts_with('*')).count())
+    });
+    if let Some(count) = count {
+        caption(ui, format!("{count} files listed"), 12.0);
+    }
 }
 
 // ---------------------------------------------------------------- help
@@ -672,7 +719,10 @@ pub fn support(ui: &mut Ui, shared: &mut Shared) {
             ui.label(strong("Report a problem", 18.0));
             caption(ui, "Every file is copied to the backup folder before it is changed for the first time in a session.", 13.0);
             ui.horizontal(|ui| {
-                theme::missing(ui, |ui| button(ui, icon::BUG, "Create bug report", Kind::Accent));
+                let hint = "Saves a ZIP in Downloads with the version, the last errors and a picture of this window. Nothing is sent.";
+                if button(ui, icon::BUG, "Create bug report", Kind::Accent).on_hover_text(hint).clicked() && shared.report.is_none() {
+                    shared.report = Some(crate::report::Waiting::start(ui.ctx()));
+                }
                 if button(ui, icon::FOLDER_OPEN, "Open backups", Kind::Standard).clicked() {
                     let folder = store::folder().join("Backups");
                     let _ = std::fs::create_dir_all(&folder);

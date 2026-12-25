@@ -15,6 +15,9 @@ pub mod tag {
     pub const VERTEX_BUFFER: u32 = 0x5665_7242;
     pub const MATERIAL_INSTANCE: u32 = 0x4D61_7449;
     pub const MATERIAL_RESOURCE: u32 = 0x4D41_5449;
+    pub const MATERIAL_SHADER: u32 = 0x4D41_544C;
+    pub const LIGHT_SCENARIO: u32 = 0x4C53_4345;
+    pub const META_SHADER_INPUTS: u32 = 0x5644_434C;
     pub const MATERIAL_PARAMETERS: u32 = 0x4D54_5052;
     pub const DEFAULT_PARAMETERS: u32 = 0x4446_5052;
 

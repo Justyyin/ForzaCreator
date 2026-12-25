@@ -6,6 +6,7 @@ use crate::{
     err,
     model::half,
     reader::Reader,
+    xbox,
 };
 
 const MAX_SIDE: u32 = 16_384;
@@ -132,7 +133,11 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
         return err("The texture has no header");
     };
     if blob.version == (2, 0) {
-        return err("Xbox texture (tiled memory layout): not supported yet, only PC textures can be shown");
+        let h = xbox::header(header.data)?;
+        let format = format_of(h.encoding, h.transcoding, h.profile != 0)?;
+        let details = details_of(&bundle, blob.version, h.depth, h.premultiplied, h.encoding, h.transcoding, h.profile, guid_text(&h.guid));
+        let data = xbox::to_rows(&h, format, blob.data)?;
+        return Ok(Texture { width: h.width, height: h.height, mips: h.mips, cube: false, format, details: Some(details), data });
     }
 
     let mut r = Reader::new(header.data);
@@ -153,8 +158,14 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
     let slice_offset = r.u32()? as usize;
     let encoding = if slices > 0 && slice_offset != 0 { Reader::at(header.data, slice_offset).i32()? } else { 0 };
 
+    let format = format_of(encoding, transcoding, srgb)?;
+    let details = details_of(&bundle, blob.version, depth, flags & 2 != 0, encoding, transcoding, profile, guid);
+    Ok(Texture { width, height, mips, cube, format, details: Some(details), data: blob.data.to_vec() })
+}
+
+fn format_of(encoding: i32, transcoding: i32, srgb: bool) -> Result<u32> {
     let kind = if transcoding <= 1 { encoding } else { transcoding - 2 };
-    let format = match (kind, srgb) {
+    Ok(match (kind, srgb) {
         (0, false) => 71,
         (0, true) => 72,
         (1, false) => 74,
@@ -180,10 +191,23 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
         (20, _) => 65,
         (21, _) => 49,
         _ => return err(format!("Unknown texture encoding {kind}")),
-    };
-    let details = Details {
+    })
+}
+
+#[expect(clippy::too_many_arguments)]
+fn details_of(
+    bundle: &Bundle,
+    blob_version: (u8, u8),
+    depth: u32,
+    premultiplied: bool,
+    encoding: i32,
+    transcoding: i32,
+    profile: i32,
+    guid: String,
+) -> Details {
+    Details {
         depth,
-        premultiplied: flags & 2 != 0,
+        premultiplied,
         encoding: name_of(&ENCODINGS, encoding),
         transcoding: match transcoding {
             0 => "None",
@@ -193,9 +217,8 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
         color_profile: name_of(&COLOR_PROFILES, profile),
         guid,
         bundle_version: bundle.version,
-        blob_version: blob.version,
-    };
-    Ok(Texture { width, height, mips, cube, format, details: Some(details), data: blob.data.to_vec() })
+        blob_version,
+    }
 }
 
 fn parse_dds(file: &[u8]) -> Result<Texture> {

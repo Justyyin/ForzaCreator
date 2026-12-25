@@ -2,6 +2,7 @@
 
 mod bsi;
 mod granny;
+mod oodle;
 
 use crate::{Result, bundle, err, model};
 use glam::{Mat3, Mat4, Quat, Vec3};
