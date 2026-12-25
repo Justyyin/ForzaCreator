@@ -28,6 +28,7 @@ pub mod neon;
 pub mod obj;
 pub mod params;
 pub mod physics;
+pub mod profile;
 pub mod reader;
 pub mod rim;
 pub mod scene;

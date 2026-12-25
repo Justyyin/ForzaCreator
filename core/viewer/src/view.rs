@@ -550,6 +550,16 @@ impl View {
         }
         lines.extend(&self.marks);
         for neon in self.neon.iter().filter(|n| n.on && !self.quiet) {
+            if neon.dots {
+                // Small stars where the game shows a glowing dot
+                for (at, color) in neon.points() {
+                    let bright = color.lerp(Vec3::ONE, 0.35).extend(1.0).to_array();
+                    for way in [Vec3::X, Vec3::Y, Vec3::Z, Vec3::new(0.7, 0.7, 0.0), Vec3::new(0.7, -0.7, 0.0), Vec3::new(0.0, 0.7, 0.7), Vec3::new(0.0, 0.7, -0.7)] {
+                        push_line(at - way * 0.009, at + way * 0.009, bright, lines);
+                    }
+                }
+                continue;
+            }
             for (i, (a, b)) in neon.lines().into_iter().enumerate() {
                 let c = if neon.colors == Colors::One || i % 2 == 0 { neon.color[0] } else { neon.color[1] };
                 let bright = c.lerp(Vec3::ONE, 0.55).extend(1.0).to_array();

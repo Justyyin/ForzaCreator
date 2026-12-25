@@ -28,6 +28,7 @@ pub enum Page {
     DbCars,
     DbBrowser,
     DbMerge,
+    DbSave,
     Livery,
     Neon,
     Tutorials,
@@ -81,6 +82,7 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::DbCars, "Car Editor", icon::CAR, "Prices, engine swaps, power and wheels in the car database", "gamedb database engine swap autoshow price rims tires slt", true),
     tool(Page::DbBrowser, "DB Browser", icon::DATABASE, "Browse and change the tables of a car database", "sql sqlite gamedb table slt", true),
     tool(Page::DbMerge, "Merge Database", icon::GIT_MERGE, "Keep a database mod after a game update", "update merge gamedb sqlite", true),
+    tool(Page::DbSave, "Save Editor", icon::GAME_CONTROLLER, "Credits, wheelspins, settings and garage of a decrypted FH6 save", "save game profile credits wheelspins skill points garage c_profiledata", true),
     tool(Page::Neon, "Neon Light", icon::LIGHTBULB_FILAMENT, "Underglow, light strips and lamp colors on a car", "neon underglow light strip glow led chroma lamp color", true),
     tool(Page::Livery, "Livery", icon::PAINT_BRUSH_BROAD, "Liveries and vinyl groups: open, draw and export them", "vinyl group livery paint logo design 3so c_group c_livery car sticker", true),
     tool(Page::StringTables, "String Tables", icon::FILE, "Text and names shown in game", "strings text names localization", true),
@@ -119,6 +121,9 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
     let is_livery = |p: &std::path::Path| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("C_livery") || n.eq_ignore_ascii_case("C_group"));
     if is_livery(path) {
         return &[Page::Livery];
+    }
+    if path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("c_profiledata")) {
+        return &[Page::DbSave];
     }
     if path.is_dir() {
         let livery = ["C_livery", "C_group"].iter().any(|n| path.join(n).is_file());
@@ -198,7 +203,7 @@ pub const NAVIGATION: &[Nav] = &[
         title: "Forza Mod Tool",
         icon: icon::WRENCH,
         hint: "The car database: cars, tables and updates",
-        pages: &[Page::DbCars, Page::DbBrowser, Page::DbMerge],
+        pages: &[Page::DbCars, Page::DbBrowser, Page::DbMerge, Page::DbSave],
     },
     Nav::Item(Page::Bxml),
     Nav::Item(Page::CarSceneXml),

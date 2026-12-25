@@ -172,7 +172,7 @@ impl Database {
     }
 
     /// Next free number in the thousand that belongs to a car
-    fn next_id(&self, table: &str, car: i64) -> Result<i64> {
+    pub(crate) fn next_id(&self, table: &str, car: i64) -> Result<i64> {
         let (first, last) = (car * 1000, car * 1000 + 1000);
         let used: BTreeSet<i64> =
             self.list(&format!("SELECT Id FROM main.{} WHERE Id>=? AND Id<?", q(table)), &[&first, &last])?.into_iter().collect();
@@ -510,6 +510,8 @@ impl Database {
                     format!("Id={car}")
                 } else if table == "Data_CarBody" || table == "Data_CarBody_DummyAxle" {
                     format!("Id IN ({bodies})")
+                } else if table == "List_UpgradeTireCompoundFictionModOverride" {
+                    format!("PartId>={0} AND PartId<{0}+1000", car * 1000)
                 } else if !(table.starts_with("List_") || table == "CarPartPositions" || table == "UpgradePresetPackages") {
                     continue;
                 } else if let Some(c) = find("Ordinal") {

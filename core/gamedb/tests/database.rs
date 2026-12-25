@@ -1,6 +1,6 @@
 //! Checks with a small made-up database, and with a real one when FORZACREATOR_TEST_DB names it.
 
-use forzacreator_gamedb::{Database, Request, cars::Fitment, merge::merge, parse_value};
+use forzacreator_gamedb::{Database, Request, cars::Fitment, handling::Suspension, merge::merge, parse_value};
 use rusqlite::{Connection, types::Value};
 use std::path::{Path, PathBuf};
 
@@ -83,6 +83,47 @@ fn cells_filters_and_statements() {
     assert!(Database::open(&folder.join("c.slt")).err().unwrap().0.contains("encrypted"));
     assert_eq!(db.export_csv("Data_Car", &folder.join("c.csv")).unwrap(), 3);
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// Tires, suspension and kits on a real database
+fn handling(db: &mut Database, part: usize) -> (i32, i32) {
+    let one = |db: &mut Database, sql: &str| db.run(sql).unwrap().1[0][0].parse::<f64>().unwrap();
+    let cars: Vec<i64> = db.cars().unwrap().iter().skip(part).step_by(6).map(|c| c.id).collect();
+    assert!(db.can_improve_handling());
+    let (mut kits, mut done) = (0, 0);
+    for car in cars {
+        assert!(db.add_whitewalls(car).unwrap() > 3);
+        assert!(db.add_edition_tires(car).unwrap() > 2);
+        db.add_edition_tires(car).unwrap();
+        assert_eq!(one(db, &format!("SELECT COUNT(*) FROM List_UpgradeTireCompound WHERE Ordinal={car} AND IsStock=1")), 1.0);
+        if let Err(e) = db.lift(car) {
+            assert!(e.0.contains("missing"), "{car}: {e}");
+            continue;
+        }
+        db.lift(car).unwrap();
+        let rally = format!("SELECT p.MaxRideHeight - q.MaxRideHeight FROM List_UpgradeSpringDamper u JOIN List_SpringDamperPhysics p ON p.SpringDamperPhysicsID=u.RearSpringDamperPhysicsID JOIN List_UpgradeSpringDamper s ON s.Ordinal=u.Ordinal AND s.IsStock=1 JOIN List_SpringDamperPhysics q ON q.SpringDamperPhysicsID=s.RearSpringDamperPhysicsID WHERE u.Ordinal={car} AND u.Level=4 AND u.IsStock=0");
+        let rise = one(db, &rally);
+        assert!((rise - 0.508).abs() < 1e-3, "{car}: {rise}");
+        db.remove_height_limit(car, Suspension::Race, None).unwrap();
+        db.remove_height_limit(car, Suspension::Drift, Some(65.0)).unwrap();
+        if let Ok(body) = db.add_widebody(car) {
+            kits += 1;
+            assert_eq!(db.bodies(car).unwrap().last(), Some(&body));
+            assert!(db.remove_widebody(car, car * 1000).is_err());
+            if kits % 2 == 0 {
+                db.remove_widebody(car, body).unwrap();
+            }
+        }
+        if let Err(e) = db.improve_handling(car) {
+            assert!(e.0.contains("comes from"), "{car}: {e}");
+        }
+        done += 1;
+        db.restore(car).unwrap();
+    }
+    for table in ["Data_Car", "List_SpringDamperPhysics", "List_AntiSwayPhysics", "List_UpgradeTireCompound", "List_UpgradeCarBody", "Data_CarBody", "List_UpgradeCarBodyWeight", "List_UpgradeSpringDamper", "List_UpgradeTireCompoundFictionModOverride"] {
+        assert_eq!(one(db, &format!("SELECT COUNT(*) FROM (SELECT * FROM {table} EXCEPT SELECT * FROM stockref.{table})")), 0.0, "{table}");
+    }
+    (done, kits)
 }
 
 #[test]
@@ -185,4 +226,21 @@ fn a_real_database_works_too() {
     assert_eq!(db.fitment(car, body).unwrap(), old);
     let left = db.run("SELECT COUNT(*) FROM (SELECT * FROM List_UpgradeEngine EXCEPT SELECT * FROM stockref.List_UpgradeEngine)").unwrap().1;
     assert_eq!(left, [["0"]]);
+    drop(db);
+    // Several copies at the same time, each with a part of the cars
+    let parts: Vec<(i32, i32)> = std::thread::scope(|scope| {
+        let start = |part| {
+            let file = &file;
+            scope.spawn(move || {
+                let mut db = Database::open(file).unwrap();
+                db.set_reference(file).unwrap();
+                handling(&mut db, part)
+            })
+        };
+        let running: Vec<_> = (0..6).map(start).collect();
+        running.into_iter().map(|r| r.join().unwrap()).collect()
+    });
+    let (done, kits) = parts.iter().fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    println!("{done} cars, {kits} kits");
+    assert!(done > 100 && kits > 50);
 }

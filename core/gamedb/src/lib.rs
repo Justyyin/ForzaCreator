@@ -3,6 +3,7 @@
 //! Encrypted databases have to be decrypted first; this module does not contain a decryption.
 
 pub mod cars;
+pub mod handling;
 pub mod merge;
 
 use fallible_iterator::FallibleIterator;

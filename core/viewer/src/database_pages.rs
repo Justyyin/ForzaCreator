@@ -7,9 +7,11 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
+use forzacreator_formats::profile::{Balance, Profile, Property};
 use forzacreator_gamedb::{
     Column, Database, PAGE_SIZE, Page, Request,
     cars::{Car, Engine, Fitment, Power},
+    handling::Suspension,
     merge::{Report, merge},
     parse_value, show,
 };
@@ -127,6 +129,8 @@ pub struct CarsPage {
     power: Power,
     loaded: Option<(i64, usize, u64)>,
     price: i64,
+    /// Steering angle for drifting, in degrees
+    angle: f64,
 }
 
 const LISTS: [(&str, &str); 8] = [
@@ -146,6 +150,9 @@ fn numbers(text: &str) -> Result<Vec<f64>, String> {
 
 impl CarsPage {
     fn refresh(&mut self, shared: &mut Shared) {
+        if self.angle == 0.0 {
+            self.angle = 50.0;
+        }
         let Some(db) = &shared.shop.database else { return };
         if self.version != shared.shop.version || self.cars.is_empty() {
             self.version = shared.shop.version;
@@ -403,9 +410,53 @@ impl CarsPage {
             });
             theme::line(ui);
             ui.label(strong("Tires and stance", 15.0));
-            for name in ["Whitewalls and vintage set", "Forza Edition tire set", "Remove the suspension limit", "Lift kit", "Enhanced handling", "Add a widebody kit"] {
-                theme::missing(ui, |ui| theme::button(ui, "", name, Kind::Standard));
-            }
+            caption(ui, "Each button changes this car only. Restore puts everything back to the reference.", 11.0);
+            ui.horizontal_wrapped(|ui| {
+                if theme::button(ui, icon::TIRE, "Whitewalls and vintage set", Kind::Standard).on_hover_text("Replaces the tires of this car").clicked()
+                    && let Some(count) = Shop::change(shared, "", |db| db.add_whitewalls(car.id))
+                {
+                    shared.status = format!("The car now has {count} vintage tires to choose from.");
+                }
+                if theme::button(ui, icon::TIRE, "Forza Edition tire set", Kind::Standard).on_hover_text("Adds the tires of the special editions").clicked()
+                    && let Some(count) = Shop::change(shared, "", |db| db.add_edition_tires(car.id))
+                {
+                    shared.status = format!("{count} tires were added.");
+                }
+                if theme::button(ui, icon::ARROW_LINE_UP, "Lift kit", Kind::Standard).on_hover_text("The rally suspension can go 20 inches higher").clicked()
+                    && let Some([front, rear]) = Shop::change(shared, "", |db| db.lift(car.id))
+                {
+                    shared.status = format!("Highest ride height: {front:.2} m in front, {rear:.2} m at the rear.");
+                }
+                if theme::button(ui, icon::GAUGE, "Enhanced handling", Kind::Standard).on_hover_text("Race grip, springs and downforce, scaled to the weight of the car. FH6 only").clicked() {
+                    Shop::change(shared, "The handling was improved.", |db| db.improve_handling(car.id));
+                }
+            });
+            ui.label("Remove the suspension limit");
+            ui.horizontal_wrapped(|ui| {
+                if theme::button(ui, icon::ARROW_LINE_DOWN, "Race", Kind::Standard).on_hover_text("The race suspension can go down to the ground").clicked() {
+                    Shop::change(shared, "The race suspension has no limit now.", |db| db.remove_height_limit(car.id, Suspension::Race, None));
+                }
+                if theme::button(ui, icon::ARROW_LINE_DOWN, "Drift", Kind::Standard).on_hover_text("The same for the drift suspension, with this steering angle").clicked() {
+                    let angle = self.angle;
+                    Shop::change(shared, "The drift suspension has no limit now.", |db| db.remove_height_limit(car.id, Suspension::Drift, Some(angle)));
+                }
+                ui.add(egui::DragValue::new(&mut self.angle).range(20.0..=90.0).speed(0.5).suffix("° steering"));
+            });
+            ui.label("Widebody");
+            ui.horizontal_wrapped(|ui| {
+                if theme::button(ui, icon::PLUS, "Add a widebody kit", Kind::Standard).on_hover_text("A second body with parts of its own, made from the one of the factory. Needs the reference").clicked()
+                    && Shop::change(shared, "The kit was added. Choose it above to set its wheels.", |db| db.add_widebody(car.id)).is_some()
+                {
+                    self.body = self.bodies.len();
+                }
+                let kit = self.bodies.get(self.body).copied().filter(|_| self.body > 0);
+                if kit::command(ui, icon::TRASH, "Remove the chosen kit", "Only kits that were added", kit.is_some())
+                    && let Some(kit) = kit
+                    && Shop::change(shared, "The kit was removed.", |db| db.remove_widebody(car.id, kit)).is_some()
+                {
+                    self.body = 0;
+                }
+            });
         });
     }
 }
@@ -754,5 +805,180 @@ impl ToolPage for MergePage {
         if let Some(free) = self.files.iter_mut().find(|f| f.is_none()) {
             *free = Some(path);
         }
+    }
+}
+
+// ---------------------------------------------------------------- save of the player
+
+#[derive(Default)]
+pub struct SavePage {
+    file: Option<PathBuf>,
+    save: Option<Profile>,
+    filter: String,
+    /// Setting being edited, with its new text
+    edit: Option<(String, String)>,
+    /// The garage is open in the DB Browser
+    lent: bool,
+}
+
+fn settings(list: &[Property], above: &str, filter: &str, out: &mut Vec<(String, String, &'static str, bool)>) {
+    for property in list {
+        let path = if above.is_empty() { property.name.clone() } else { format!("{above}/{}", property.name) };
+        if property.is_group() {
+            settings(&property.children, &path, filter, out);
+        } else if path.to_lowercase().contains(filter) {
+            out.push((path, property.value(), property.kind(), property.can_change()));
+        }
+    }
+}
+
+impl SavePage {
+    fn load(&mut self, shared: &mut Shared, path: PathBuf) {
+        match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| Profile::parse(&d).map_err(|e| e.0)) {
+            Ok(save) => *self = Self { file: Some(path), save: Some(save), ..Self::default() },
+            Err(e) => shared.error(e),
+        }
+    }
+
+    fn values(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        let Some(save) = &mut self.save else { return };
+        ui.label(strong("Everyday values", 15.0));
+        let mut error = None;
+        let credits = save.setting("Main/Credits").and_then(|p| p.value().parse::<u32>().ok());
+        if let Some(mut value) = credits {
+            let changed = kit::row(ui, 150.0, "Credits", |ui| ui.add(egui::DragValue::new(&mut value).range(0..=999_999_999).speed(1000)).changed());
+            if changed && let Some(Err(e)) = save.setting("Main/Credits").map(|p| p.set(&value.to_string())) {
+                error = Some(e);
+            }
+        }
+        let mut known = credits.is_some();
+        for (name, kind) in [("Skill points", Balance::SkillPoints), ("Wheelspins", Balance::Wheelspins), ("Super Wheelspins", Balance::SuperWheelspins)] {
+            let Some(mut value) = save.balance(kind) else { continue };
+            known = true;
+            if kit::row(ui, 150.0, name, |ui| ui.add(egui::DragValue::new(&mut value).range(0..=999_999).speed(1)).changed())
+                && let Err(e) = save.set_balance(kind, value)
+            {
+                error = Some(e);
+            }
+        }
+        if !known {
+            caption(ui, "This save does not store these values in a known way.", 12.0);
+        }
+        theme::line(ui);
+        ui.label(strong("Garage and progress", 15.0));
+        caption(ui, "The save holds a database with cars, parts and more. Open it in the DB Browser, change it there and take it back here.", 12.0);
+        if theme::button(ui, icon::DATABASE, "Open in the DB Browser", Kind::Standard).clicked() {
+            let file = std::env::temp_dir().join(format!("forzacreator-garage-{}.sqlite", std::process::id()));
+            match std::fs::write(&file, save.database()) {
+                Ok(()) => {
+                    open(shared, &file);
+                    let _ = std::fs::remove_file(&file);
+                    self.lent = shared.shop.database.is_some();
+                    shared.status = "The garage is open in the DB Browser.".into();
+                }
+                Err(e) => shared.error(e.to_string()),
+            }
+        }
+        if kit::command(ui, icon::ARROW_LINE_DOWN, "Take over the changes", "Puts the database of the DB Browser into this save", self.lent)
+            && let Some(database) = &mut shared.shop.database
+        {
+            let file = std::env::temp_dir().join(format!("forzacreator-garage-back-{}.sqlite", std::process::id()));
+            let _ = std::fs::remove_file(&file);
+            let result = match database.has("Career_Garage", "Id") || database.tables().is_ok_and(|t| t.iter().any(|t| t.0 == "Career_Garage")) {
+                true => database.export(&file).map_err(|e| e.0),
+                false => Err("The DB Browser shows another database now, not the garage of a save".into()),
+            };
+            match result.and_then(|_| std::fs::read(&file).map_err(|e| e.to_string())).and_then(|d| save.set_database(d).map_err(|e| e.0)) {
+                Ok(()) => shared.status = "The garage was taken over.".into(),
+                Err(e) => shared.error(e),
+            }
+            let _ = std::fs::remove_file(&file);
+        }
+        let career = save.career();
+        if !career.is_empty() {
+            theme::line(ui);
+            ui.label(strong(format!("Career ({} parts, kept as they are)", career.len()), 15.0));
+            ScrollArea::vertical().id_salt("career").auto_shrink(false).show_rows(ui, 20.0, career.len(), |ui, rows| {
+                for (name, size) in &career[rows] {
+                    ui.label(RichText::new(format!("{name}: {size} bytes")).size(12.0));
+                }
+            });
+        }
+        if let Some(e) = error {
+            shared.error(e.0);
+        }
+    }
+
+    fn list(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        kit::search_field(ui, &mut self.filter, "Search a setting");
+        let Some(save) = &mut self.save else { return };
+        let mut rows = Vec::new();
+        settings(save.properties.as_deref().unwrap_or_default(), "", &self.filter.to_lowercase(), &mut rows);
+        if save.properties.is_none() {
+            caption(ui, "The settings of this save have a layout this program does not know. They are kept as they are.", 12.0);
+        }
+        let mut done = None;
+        ScrollArea::vertical().id_salt("settings").auto_shrink(false).show_rows(ui, 28.0, rows.len(), |ui, shown| {
+            for (path, value, kind, can) in &rows[shown] {
+                ui.horizontal(|ui| {
+                    ui.set_height(28.0);
+                    ui.allocate_ui(vec2(ui.available_width() * 0.6, 28.0), |ui| ui.add(egui::Label::new(path).truncate()).on_hover_text(*kind));
+                    let editing = self.edit.as_ref().is_some_and(|e| e.0 == *path);
+                    if editing && let Some((_, text)) = &mut self.edit {
+                        let field = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()));
+                        if field.lost_focus() {
+                            done = Some(ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                        } else {
+                            field.request_focus();
+                        }
+                    } else if ui.add_enabled(*can, egui::Button::selectable(false, value).truncate()).clicked() {
+                        self.edit = Some((path.clone(), value.clone()));
+                    }
+                });
+            }
+        });
+        if let Some(accept) = done
+            && let Some((path, text)) = self.edit.take().filter(|_| accept)
+            && let Some(Err(e)) = save.setting(&path).map(|p| p.set(&text))
+        {
+            shared.error(e.0);
+        }
+    }
+}
+
+impl ToolPage for SavePage {
+    fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        egui::Frame::new().inner_margin(12).show(ui, |ui| {
+            let text = "Change a decrypted save of FH6. Online play with changed saves can lead to a ban; keep a copy of the original.";
+            theme::page_header(ui, "Save Editor", text, |ui| {
+                if theme::button(ui, icon::FOLDER_OPEN, "Open save", Kind::Accent).clicked()
+                    && let Some(path) = rfd::FileDialog::new().add_filter("All files", &["*"]).pick_file()
+                {
+                    self.load(shared, path);
+                }
+                if kit::command(ui, icon::EXPORT, "Save a copy", "Writes a new decrypted save", self.save.is_some())
+                    && let Some(save) = &self.save
+                    && let Some(path) = rfd::FileDialog::new().set_file_name("C_ProfileData.decrypted").save_file()
+                {
+                    if self.file.as_ref() == Some(&path) {
+                        shared.error("Choose another name, so that the original stays");
+                    } else {
+                        match save.write().map_err(|e| e.0).and_then(|d| kit::write_file(&path, &d)) {
+                            Ok(()) => shared.saved(&path),
+                            Err(e) => shared.error(e),
+                        }
+                    }
+                }
+            });
+            if self.save.is_none() {
+                let hint = "Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first, and encrypt the result there again.";
+                let rect = ui.available_rect_before_wrap();
+                return theme::empty_state(ui, rect, icon::GAME_CONTROLLER, "No save open", "Open a decrypted C_ProfileData", hint);
+            }
+            kit::columns(ui, &[1.0, 1.7], |ui, i| if i == 0 { self.values(ui, shared) } else { self.list(ui, shared) });
+        });
+    }
+    fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
+        self.load(shared, path);
     }
 }
