@@ -1,0 +1,26 @@
+[package]
+name = "forzacreator-viewer"
+description = "Window and 3D view of ForzaCreator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+egui-phosphor = "0.15"
+forzacreator-formats.workspace = true
+forzacreator-gamedb.workspace = true
+forzacreator-livery.workspace = true
+glam = "0.30"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "tga", "webp"] }
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSView", "NSVisualEffectView", "NSResponder", "NSGraphics"] }
+objc2-foundation = "0.3"
+raw-window-handle = "0.6"

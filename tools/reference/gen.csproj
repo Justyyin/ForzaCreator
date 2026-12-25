@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks><LangVersion>preview</LangVersion><TreatWarningsAsErrors>false</TreatWarningsAsErrors><NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8619;CS8620;CS8625;CS8632;CS0168;CS0169;CS0219;CS0414;CS1998;CA1416</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" /><PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" /><PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" /><PackageReference Include="SharpCompress" Version="1.0.0" /><PackageReference Include="SharpZipLib" Version="1.4.2" /><PackageReference Include="Syroot.BinaryData" Version="5.2.2" />
+    <ProjectReference Include="../ForzaTools.Bundles/ForzaTools.Bundles.csproj" /><ProjectReference Include="../ForzaTools.Shared/ForzaTools.Shared.csproj" /><ProjectReference Include="../DurangoTypes/DurangoTypes.csproj" />
+    <Compile Include="../ForzaTechStudio/**/*.cs" />
+    <Compile Remove="../ForzaTechStudio/Services/AppearanceService.cs;../ForzaTechStudio/Services/ErrorPresenter.cs;../ForzaTechStudio/Services/FileService.cs;../ForzaTechStudio/Services/GsfParserService.cs;../ForzaTechStudio/Services/LocalizationService.cs;../ForzaTechStudio/Services/MarkdownRenderService.cs;../ForzaTechStudio/Services/MaterialsAndShadersWorkspaceService.cs;../ForzaTechStudio/Services/SwatchbinPreviewService.cs;../ForzaTechStudio/Services/WindowCapture.cs;../ForzaTechStudio/Services/TextureImageExporter.cs" />
+  </ItemGroup>
+</Project>

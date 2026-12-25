@@ -1,0 +1,627 @@
+//! Everything opened by the user: models, their placement and a texture lookup.
+
+use crate::{
+    Error, Result,
+    carbin::{self, CarModel, CarScene},
+    err,
+    inspect::{Kind, inspect},
+    lamps,
+    lights::{Lights, Placement, Presets},
+    geometry::Geometry,
+    material::{Look, Material, Parameter, Value},
+    model::{self, Mesh, Model, bounds},
+    neon,
+    physics::{Definition, Physics},
+    texture::Texture,
+    xml,
+    zip::Archive,
+};
+use glam::{Mat4, Vec2, Vec3};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
+
+/// One modelbin.
+pub struct SceneModel {
+    pub path: String,
+    pub location: Location,
+    pub model: Model,
+}
+
+/// Where a file of the scene is stored.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Location {
+    File(PathBuf),
+    /// Archive and the name inside it
+    Zip(PathBuf, String),
+}
+
+/// Things besides the models that belong to a car.
+#[derive(Default)]
+pub struct Extras {
+    pub lights: Vec<Placement>,
+    /// Lamps of the car by part
+    pub own_lamps: Vec<neon::Own>,
+    /// Lamps whose lights can be copied
+    pub lamps: Vec<lamps::Donor>,
+    /// The light file and the one with its settings
+    pub light_files: [Option<Location>; 2],
+    pub locators: Vec<(String, Mat4)>,
+    pub physics: Vec<Definition>,
+}
+
+/// A model at its place. A wheel, for example, appears four times.
+#[derive(Debug, Clone)]
+pub struct Instance {
+    pub model: usize,
+    pub transform: Mat4,
+    pub part: &'static str,
+    /// Belongs to the car as it leaves the factory, as opposed to an upgrade part.
+    pub stock: bool,
+    /// Shadow or distance model, or not used by the car at all.
+    pub helper: bool,
+    /// Entry in the car's list of models
+    pub entry: Option<usize>,
+    /// Placement as the car file has it, without the estimated size of wheels
+    pub base: Mat4,
+}
+
+enum Source {
+    Zip { archive: usize, entry: usize },
+    File(PathBuf),
+}
+
+#[derive(Default)]
+pub struct Scene {
+    pub title: String,
+    pub models: Vec<SceneModel>,
+    pub instances: Vec<Instance>,
+    pub car: Option<CarScene>,
+    pub car_location: Option<Location>,
+    pub extras: Extras,
+    /// Paths of all textures, sorted.
+    pub textures: Vec<String>,
+    pub warnings: Vec<String>,
+    archives: Vec<(PathBuf, Archive)>,
+    /// By normalized path, with the name as written in the file.
+    sources: HashMap<String, (String, Source)>,
+    base_materials: HashMap<String, Material>,
+}
+
+impl Instance {
+    fn plain(model: usize, helper: bool) -> Self {
+        Self { model, transform: Mat4::IDENTITY, part: "", stock: true, helper, entry: None, base: Mat4::IDENTITY }
+    }
+}
+
+impl Scene {
+    /// Opens a car ZIP, a modelbin, a swatchbin or DDS file, or an unpacked folder.
+    pub fn open(path: &Path, progress: &dyn Fn(&str)) -> Result<Self> {
+        let mut scene = Scene {
+            title: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        if path.is_dir() {
+            scene.add_folder(path, path, 0)?;
+            scene.load_content(progress)?;
+        } else {
+            let mut head = Vec::new();
+            {
+                use std::io::Read;
+                std::fs::File::open(path)?.take(4).read_to_end(&mut head)?;
+            }
+            if has_extension(&scene.title, "zip") || head == b"PK\x03\x04" {
+                scene.add_archive(path, Archive::open(path)?);
+                scene.load_content(progress)?;
+            } else {
+                scene.open_file(path)?;
+            }
+        }
+        if scene.models.is_empty() && scene.textures.is_empty() {
+            let reason = scene.warnings.first().map(|w| format!(" First problem: {w}")).unwrap_or_default();
+            return err(format!("No models or textures found in \"{}\".{reason}", scene.title));
+        }
+        Ok(scene)
+    }
+
+    /// Like [`Scene::open`] for texture tools: models are left out, so large car files open at once.
+    pub fn open_textures(path: &Path) -> Result<Self> {
+        let title = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let mut scene = Scene { title, ..Default::default() };
+        if path.is_dir() {
+            scene.add_folder(path, path, 0)?;
+        } else if has_extension(&scene.title, "zip") {
+            scene.add_archive(path, Archive::open(path)?);
+        } else {
+            let data = std::fs::read(path)?;
+            if inspect(&data) == Kind::MaybeEncrypted {
+                return err(encrypted_message(&scene.title));
+            }
+            Texture::parse(&data)?;
+            let name = scene.title.clone();
+            scene.sources.insert(normalize(&name), (name.clone(), Source::File(path.to_owned())));
+            scene.textures.push(name);
+        }
+        scene.textures.sort();
+        if scene.textures.is_empty() {
+            return err(format!("No textures found in \"{}\"", scene.title));
+        }
+        Ok(scene)
+    }
+
+    /// A scene of plain objects, one model for each. Their materials get a color by name.
+    pub fn from_objects(title: &str, objects: Vec<Geometry>, location: &Path) -> Self {
+        let mut scene = Self { title: title.into(), ..Self::default() };
+        let mut model = Model::default();
+        for (number, g) in objects.into_iter().enumerate() {
+            let known = model.materials.iter().position(|m| m.name == g.material);
+            let material = known.unwrap_or_else(|| {
+                model.materials.push(material_by_name(&g.material));
+                model.materials.len() - 1
+            });
+            let (min, max) = bounds(&g.positions);
+            model.meshes.push(Mesh {
+                number,
+                name: g.name,
+                transparent: model.materials[material].look("", false, None).transparent,
+                material_name: g.material,
+                material: Some(material),
+                lod_flags: 0x7F,
+                shadow: false,
+                bone_name: String::new(),
+                damaged: None,
+                uvs: g.uvs.iter().map(|uv| uv.iter().map(|p| Vec2::new(p.x, 1.0 - p.y)).collect()).collect(),
+                positions: g.positions,
+                normals: g.normals,
+                colors: g.colors,
+                indices: g.indices,
+                min,
+                max,
+            });
+        }
+        scene.models.push(SceneModel { path: title.into(), location: Location::File(location.to_owned()), model });
+        scene.instances.push(Instance::plain(0, false));
+        scene
+    }
+
+    fn open_file(&mut self, path: &Path) -> Result<()> {
+        if ["obj", "fbx", "glb", "gltf"].iter().any(|e| has_extension(&self.title, e)) {
+            *self = Self::from_objects(&self.title, crate::import::load(path)?, path);
+            return Ok(());
+        }
+        let data = std::fs::read(path)?;
+        let name = self.title.clone();
+        match inspect(&data) {
+            Kind::Bundle | Kind::Dds => {}
+            Kind::MaybeEncrypted => return err(encrypted_message(&name)),
+            Kind::Empty => return err(format!("\"{name}\" is empty")),
+            _ => {
+                return err(format!(
+                    "\"{name}\" cannot be opened. Supported: car ZIP, modelbin, swatchbin, DDS and unpacked folders"
+                ));
+            }
+        }
+        if has_extension(&name, "swatchbin") || has_extension(&name, "dds") {
+            Texture::parse(&data)?; // report errors right away
+            self.sources.insert(normalize(&name), (name.clone(), Source::File(path.to_owned())));
+            self.textures.push(name);
+            return Ok(());
+        }
+        let model = model::parse(&data)?;
+        self.push_model(name, Location::File(path.to_owned()), model);
+        self.instances.push(Instance::plain(0, false));
+        // Textures next to the model, as in an unpacked car folder.
+        if let Some(folder) = path.parent() {
+            let _ = self.add_folder(folder, folder, 0);
+        }
+        self.sources.retain(|key, _| !key.ends_with(".modelbin") && !key.ends_with(".carbin"));
+        Ok(())
+    }
+
+    fn add_folder(&mut self, root: &Path, folder: &Path, depth: usize) -> Result<()> {
+        const MAX_DEPTH: usize = 12;
+        const MAX_FILES: usize = 50_000;
+        for entry in std::fs::read_dir(folder)?.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() && depth < MAX_DEPTH {
+                let _ = self.add_folder(root, &path, depth + 1); // unreadable subfolders are left out
+            } else if kind.is_file() {
+                let name = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+                if is_relevant(&name) && self.sources.len() < MAX_FILES {
+                    self.register(name, Source::File(path));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn add_archive(&mut self, path: &Path, archive: Archive) {
+        let index = self.archives.len();
+        let names: Vec<_> = archive.entries.iter().map(|e| e.name.clone()).enumerate().collect();
+        self.archives.push((path.to_owned(), archive));
+        for (entry, name) in names {
+            if is_relevant(&name) {
+                self.register(name, Source::Zip { archive: index, entry });
+            }
+        }
+    }
+
+    fn register(&mut self, name: String, source: Source) {
+        if has_extension(&name, "swatchbin") {
+            self.textures.push(name.clone());
+        }
+        self.sources.insert(normalize(&name), (name, source));
+    }
+
+    fn location(&self, source: &Source) -> Location {
+        match source {
+            Source::File(path) => Location::File(path.clone()),
+            Source::Zip { archive, entry } => {
+                let (path, archive) = &self.archives[*archive];
+                Location::Zip(path.clone(), archive.entries[*entry].name.clone())
+            }
+        }
+    }
+
+    fn read(&self, source: &Source) -> Result<Vec<u8>> {
+        match source {
+            Source::File(path) => Ok(std::fs::read(path)?),
+            Source::Zip { archive, entry } => {
+                let archive = &self.archives[*archive].1;
+                archive.extract(&archive.entries[*entry])
+            }
+        }
+    }
+
+    fn keys(&self, extension: &str) -> Vec<String> {
+        let mut keys: Vec<_> = self.sources.keys().filter(|k| has_extension(k, extension)).cloned().collect();
+        keys.sort();
+        keys
+    }
+
+    fn load_content(&mut self, progress: &dyn Fn(&str)) -> Result<()> {
+        self.textures.sort();
+        let keys = self.keys("modelbin");
+        for (i, key) in keys.iter().enumerate() {
+            progress(&format!("{}/{}  {}", i + 1, keys.len(), file_name(key)));
+            let (name, source) = &self.sources[key];
+            let (name, location) = (name.clone(), self.location(source));
+            let loaded = self.read(source).and_then(|data| match inspect(&data) {
+                Kind::MaybeEncrypted => err(encrypted_message(file_name(key))),
+                _ => model::parse(&data),
+            });
+            match loaded {
+                Ok(model) => self.push_model(name, location, model),
+                Err(e) => self.warnings.push(format!("{}: {e}", file_name(key))),
+            }
+        }
+
+        for key in self.keys("carbin") {
+            match self.read(&self.sources[&key].1).and_then(|data| carbin::parse(&data)) {
+                // Some cars have several scenes (e.g. a low detail one); the largest is the car.
+                Ok(car) if self.car.as_ref().is_none_or(|c| c.models.len() < car.models.len()) => {
+                    self.car_location = Some(self.location(&self.sources[&key].1));
+                    self.car = Some(car);
+                }
+                Ok(_) => {}
+                Err(e) => self.warnings.push(format!("{}: {e}", file_name(&key))),
+            }
+        }
+        self.load_extras();
+        self.place_models();
+        Ok(())
+    }
+
+    /// Lights, locators and collision shapes. A file that cannot be read is only noted.
+    fn load_extras(&mut self) {
+        let mut keys: Vec<_> = self.sources.keys().filter(|k| is_extra(k) && file_name(k) != MASKS).cloned().collect();
+        keys.sort();
+        for key in keys {
+            let result = self.read(&self.sources[&key].1).and_then(|data| {
+                if has_extension(&key, "xml") {
+                    self.extras.locators.extend(locators(&data)?);
+                } else if file_name(&key).contains("physics") {
+                    self.extras.physics.extend(Physics::parse(&data)?.definitions);
+                } else {
+                    let presets = file_name(&key).contains("preset");
+                    self.extras.light_files[usize::from(presets)] = Some(self.location(&self.sources[&key].1));
+                    if presets {
+                        return Ok(());
+                    }
+                    self.extras.lights.extend(Lights::parse(&data)?.lights.iter().map(|l| l.placement));
+                }
+                Ok(())
+            });
+            if let Err(e) = result {
+                self.warnings.push(format!("{}: {e}", file_name(&key)));
+            }
+        }
+        if let [Some(lights), Some(presets)] = &self.extras.light_files {
+            let read = |l: &Location| self.sources.values().find(|s| self.location(&s.1) == *l).and_then(|s| self.read(&s.1).ok());
+            let lights = read(lights).and_then(|d| Lights::parse(&d).ok());
+            if let (Some(lights), Some(presets)) = (lights, read(presets).and_then(|d| Presets::parse(&d).ok())) {
+                self.extras.own_lamps = neon::own_lamps(&lights, &presets);
+                self.extras.lamps = lamps::donors(&lights, &presets);
+            }
+        }
+    }
+
+    fn push_model(&mut self, path: String, location: Location, model: Model) {
+        self.warnings.extend(model.warnings.iter().map(|w| format!("{}: {w}", file_name(&path))));
+        for base in model.materials.iter().filter_map(|m| m.base.clone()) {
+            let key = normalize(&base);
+            if !self.base_materials.contains_key(&key)
+                && let Some(material) =
+                    self.find_source(&base).and_then(|s| self.read(s).ok()).and_then(|d| Material::parse(&d).ok())
+            {
+                self.base_materials.insert(key, material);
+            }
+        }
+        self.models.push(SceneModel { path, location, model });
+    }
+
+    fn place_models(&mut self) {
+        let mut used = vec![false; self.models.len()];
+        if let Some(car) = self.car.take() {
+            let mut missing = 0;
+            for (entry, part) in car.models.iter().enumerate() {
+                let Some(model) = self.find_model(&part.path) else {
+                    missing += 1;
+                    continue;
+                };
+                used[model] = true;
+                let base = self.placement(part, model);
+                let own = part.transform.is_finite() && !part.transform.abs_diff_eq(Mat4::IDENTITY, 1e-4);
+                let transform = if own && !part.on_root_bone() { base * self.wheel_scale(&car, part, model) } else { base };
+                self.instances.push(Instance {
+                    model,
+                    transform,
+                    part: part.part,
+                    stock: part.stock,
+                    helper: part.is_helper() || is_proxy(&part.path),
+                    // Parts on the root bone ignore the placement in the car file.
+                    entry: (!part.on_root_bone()).then_some(entry),
+                    base,
+                });
+            }
+            if missing > 0 {
+                self.warnings.push(format!(
+                    "{missing} parts of the car are not in this file, for example shared parts from the game's library"
+                ));
+            }
+            self.car = Some(car);
+        }
+        let has_car = !self.instances.is_empty();
+        for (model, used) in used.into_iter().enumerate() {
+            if !used {
+                let helper = has_car || is_proxy(&self.models[model].path);
+                self.instances.push(Instance::plain(model, helper));
+            }
+        }
+    }
+
+    /// Same rules as the original viewer: a model's own transform is its full placement in the car;
+    /// models without one sit at the rest pose of their bone.
+    fn placement(&self, part: &CarModel, model: usize) -> Mat4 {
+        if part.on_root_bone() {
+            return Mat4::IDENTITY;
+        }
+        let own = part.transform;
+        if own.is_finite() && !own.abs_diff_eq(Mat4::IDENTITY, 1e-4) {
+            return own;
+        }
+        let own_bones = &self.models[model].model.bones;
+        let bones = if own_bones.is_empty() {
+            self.models.iter().map(|m| &m.model.bones).find(|b| !b.is_empty()).unwrap_or(own_bones)
+        } else {
+            own_bones
+        };
+        let bone = bones
+            .iter()
+            .find(|b| !part.bone_name.trim().is_empty() && b.name.eq_ignore_ascii_case(&part.bone_name))
+            .or_else(|| bones.get(usize::try_from(part.bone_id).ok()?));
+        bone.map(|b| b.world).filter(|m| m.is_finite()).unwrap_or(Mat4::IDENTITY)
+    }
+
+    /// FH6 stores rims 1 m wide for an 11 inch wheel; the real size is in the encrypted car database.
+    /// As in the original viewer it is estimated from the brake rotor behind the rim.
+    fn wheel_scale(&self, car: &CarScene, part: &CarModel, model: usize) -> Mat4 {
+        const NORMALIZED_RADIUS: f32 = 0.1397;
+        const INCH: f32 = 0.0254;
+        if !part.path.to_ascii_lowercase().contains("wheel") || !(0.12..0.16).contains(&self.radius(model)) {
+            return Mat4::IDENTITY;
+        }
+        let rotor = car.models.iter().find(|m| {
+            m.bone_name.eq_ignore_ascii_case(&part.bone_name) && m.path.to_ascii_lowercase().contains("rotor")
+        });
+        let radius = rotor.and_then(|r| self.find_model(&r.path)).map(|m| self.radius(m));
+        let radius = radius.filter(|r| (0.05..0.4).contains(r)).unwrap_or(0.16);
+        let offset = rotor.map(|r| (r.transform.w_axis.x - part.transform.w_axis.x).abs());
+        let offset = offset.filter(|o| (0.02..0.3).contains(o)).unwrap_or(0.11);
+
+        let inches = ((radius + 0.045) * 2.0 / INCH).round().clamp(14.0, 24.0);
+        let radial = inches * INCH / 2.0 / NORMALIZED_RADIUS;
+        Mat4::from_scale(Vec3::new((offset * 2.0).clamp(0.15, 0.40), radial, radial))
+    }
+
+    /// Largest distance from the wheel axis (X).
+    fn radius(&self, model: usize) -> f32 {
+        let points = self.models[model].model.meshes.iter().filter(|m| !m.shadow).flat_map(|m| &m.positions);
+        points.map(|p| p.y.hypot(p.z)).fold(0.0, f32::max)
+    }
+
+    fn find_model(&self, path: &str) -> Option<usize> {
+        let wanted = normalize(path);
+        if wanted.is_empty() {
+            return None;
+        }
+        let same = |m: &SceneModel| paths_match(&normalize(&m.path), &wanted);
+        self.models
+            .iter()
+            .position(same)
+            .or_else(|| self.models.iter().position(|m| file_name(&normalize(&m.path)) == file_name(&wanted)))
+    }
+
+    /// By full path, then by path ending, then by file name alone.
+    fn find_source(&self, path: &str) -> Option<&Source> {
+        let wanted = normalize(path);
+        if let Some((_, source)) = self.sources.get(&wanted) {
+            return Some(source);
+        }
+        let mut keys: Vec<_> = self.sources.keys().filter(|k| file_name(k) == file_name(&wanted)).collect();
+        keys.sort();
+        let best = keys.iter().find(|k| paths_match(k, &wanted)).or(keys.first())?;
+        self.sources.get(*best).map(|(_, source)| source)
+    }
+
+    /// Files with animations and skeletons that come with the car
+    pub fn animations(&self) -> Vec<(String, Location)> {
+        let keys = ["clipd", "skeld", "gr2"].into_iter().flat_map(|e| self.keys(e));
+        keys.map(|k| (self.sources[&k].0.clone(), self.location(&self.sources[&k].1))).collect()
+    }
+
+    /// The file Masks.xml of the car, for liveries
+    pub fn livery_masks(&self) -> Option<Result<xml::Node>> {
+        let data = self.read(self.find_source(MASKS)?);
+        Some(data.and_then(|d| if crate::bxml::is_bxml(&d) { crate::bxml::parse(&d) } else { xml::parse(&xml::decode_text(&d)?) }))
+    }
+
+    pub fn has_texture(&self, path: &str) -> bool {
+        self.find_source(path).is_some()
+    }
+
+    pub fn texture_location(&self, path: &str) -> Option<Location> {
+        self.find_source(path).map(|s| self.location(s))
+    }
+
+    pub fn load_texture(&self, path: &str) -> Result<Texture> {
+        let source = self.find_source(path).ok_or_else(|| Error(format!("Texture not in this file: {path}")))?;
+        let data = self.read(source)?;
+        if inspect(&data) == Kind::MaybeEncrypted {
+            return err(encrypted_message(file_name(path)));
+        }
+        Texture::parse(&data)
+    }
+
+    pub fn look(&self, model: usize, mesh: &Mesh) -> Look {
+        let materials = &self.models[model].model.materials;
+        let fallback = Material { name: mesh.material_name.clone(), ..Default::default() };
+        let material = mesh.material.and_then(|i| materials.get(i)).unwrap_or(&fallback);
+        let base = material.base.as_ref().and_then(|b| self.base_materials.get(&normalize(b)));
+        material.look(&mesh.name, mesh.transparent, base)
+    }
+}
+
+/// Bounds of placed meshes.
+pub fn placed_bounds<'a>(meshes: impl Iterator<Item = (&'a Mesh, Mat4)>) -> Option<(Vec3, Vec3)> {
+    let mut corners = Vec::new();
+    for (mesh, transform) in meshes {
+        for i in 0..8 {
+            let pick = |bit: usize, lo: f32, hi: f32| if i >> bit & 1 == 0 { lo } else { hi };
+            corners.push(transform.transform_point3(Vec3::new(
+                pick(0, mesh.min.x, mesh.max.x),
+                pick(1, mesh.min.y, mesh.max.y),
+                pick(2, mesh.min.z, mesh.max.z),
+            )));
+        }
+    }
+    (!corners.is_empty()).then(|| bounds(&corners))
+}
+
+fn encrypted_message(name: &str) -> String {
+    format!(
+        "\"{name}\" appears to be encrypted (TransformIT). Files taken directly from the game folder \
+         must be decrypted with an external tool first"
+    )
+}
+
+fn is_relevant(name: &str) -> bool {
+    ["modelbin", "carbin", "swatchbin", "materialbin", "clipd", "skeld", "gr2"].iter().any(|e| has_extension(name, e)) || is_extra(name)
+}
+
+/// Colors for models from 3D programs, so rubber is black and lamps are bright.
+fn material_by_name(name: &str) -> Material {
+    const COLORS: [(&str, [f32; 3]); 11] = [
+        ("rubber", [0.05; 3]),
+        ("tire", [0.05; 3]),
+        ("tyre", [0.05; 3]),
+        ("taillight", [0.55, 0.02, 0.03]),
+        ("light", [0.92, 0.94, 0.98]),
+        ("chrome", [0.85; 3]),
+        ("rim", [0.52, 0.53, 0.55]),
+        ("wheel", [0.52, 0.53, 0.55]),
+        ("black", [0.03; 3]),
+        ("interior", [0.12; 3]),
+        ("plastic", [0.09; 3]),
+    ];
+    const DIFFUSE_COLOR: u32 = 0x53A9_46B6;
+    let lower = name.to_lowercase();
+    let color = COLORS.iter().find(|c| lower.contains(c.0)).map(|c| Vec3::from(c.1));
+    let color = color.filter(|_| !lower.contains("carpaint"));
+    let parameters = color.map(|c| Parameter { hash: DIFFUSE_COLOR, value: Value::Vector(c.extend(1.0)) });
+    Material { name: name.into(), base: None, parameters: parameters.into_iter().collect() }
+}
+
+/// Where the sides of a livery lie on the car
+const MASKS: &str = "masks.xml";
+
+fn is_extra(name: &str) -> bool {
+    let leaf = file_name(name).to_ascii_lowercase();
+    leaf.ends_with(".bin") && (leaf.contains("light") || leaf.contains("physicsdefinition"))
+        || leaf.ends_with(".xml") && leaf.contains("locator")
+        || leaf == MASKS
+}
+
+/// Names and placements from a locators file. The game writes names such as "<root>" without escaping them.
+fn locators(data: &[u8]) -> Result<Vec<(String, Mat4)>> {
+    let mut quoted = false;
+    let text: String = xml::decode_text(data)?
+        .chars()
+        .map(|c| {
+            quoted ^= c == '"';
+            match c {
+                '<' if quoted => "&lt;".to_owned(),
+                '>' if quoted => "&gt;".to_owned(),
+                c => c.to_string(),
+            }
+        })
+        .collect();
+    let root = xml::parse(&text)?;
+    let mut found = Vec::new();
+    root.walk(&mut |node| {
+        let Some(place) = node.child("SceneTransform") else { return };
+        let number = |r: usize, c: usize| {
+            place.attribute(&format!("value._{}{}", r + 1, c + 1)).and_then(|v| v.trim().parse().ok()).unwrap_or(0.0)
+        };
+        let matrix = Mat4::from_cols_array(&std::array::from_fn(|i| number(i / 4, i % 4)));
+        let name = node.child("Name").and_then(|n| n.attribute("value")).unwrap_or_default();
+        found.push((name.to_owned(), matrix));
+    });
+    Ok(found)
+}
+
+fn is_proxy(path: &str) -> bool {
+    file_name(path).to_ascii_lowercase().contains("proxy")
+}
+
+fn has_extension(name: &str, extension: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, e)| e.eq_ignore_ascii_case(extension))
+}
+
+pub fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// Lower case, forward slashes, without the "game:\" prefix.
+fn normalize(path: &str) -> String {
+    let path = path.trim().replace('\\', "/").to_ascii_lowercase();
+    let path = path.strip_prefix("game:").unwrap_or(&path);
+    path.trim_start_matches('/').to_owned()
+}
+
+fn paths_match(a: &str, b: &str) -> bool {
+    let ends = |long: &str, short: &str| long.strip_suffix(short).is_some_and(|rest| rest.is_empty() || rest.ends_with('/'));
+    !a.is_empty() && !b.is_empty() && (ends(a, b) || ends(b, a))
+}

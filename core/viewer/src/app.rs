@@ -1,0 +1,1081 @@
+//! The window: title bar, navigation, search, status bar and dialogs around the pages.
+
+use crate::{
+    Platform,
+    bxml_page::BxmlPage,
+    carbin_page::CarbinPage,
+    colors_page::ColorsPage,
+    convert_page::ConvertPage,
+    creator_page::CreatorPage,
+    database_pages::{BrowserPage, CarsPage, MergePage, Shop},
+    data::{self, NAVIGATION, Nav, Page, SHORTCUTS},
+    fxb_page::FxbPage,
+    kit::ToolPage,
+    lights_page::LightsPage,
+    livery_page::LiveryPage,
+    markdown,
+    materials_page::{ExtractorPage, ShadersPage},
+    modelbin_page::ModelbinPage,
+    neon_page::NeonPage,
+    pages::{self, keys},
+    physics_page::PhysicsPage,
+    scene_xml_page::SceneXmlPage,
+    store::Settings,
+    strings_page::StringsPage,
+    validator_page::ValidatorPage,
+    wheel_page::WheelPage,
+    swatch_page::SwatchPage,
+    update::Updater,
+    theme::{self, Kind, button, caption, palette, strong},
+    viewer_page::ViewerPage,
+    zip_page::{self, ZipPage},
+};
+use eframe::egui::{
+    self, Align, Align2, Color32, FontId, Id, Key, Layout, Modifiers, Rect, RichText, ScrollArea, Sense, Stroke, Ui,
+    UiBuilder, pos2, vec2,
+};
+use egui_phosphor::regular as icon;
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
+
+const TITLE_BAR: f32 = 42.0;
+const STATUS_BAR: f32 = 26.0;
+const MENU: f32 = 236.0;
+const MENU_COMPACT: f32 = 48.0;
+/// Below this width the menu shows only icons.
+const NARROW: f32 = 1100.0;
+
+pub enum Dialog {
+    About,
+    Welcome { hide: bool },
+    Changelog,
+    Shortcuts { filter: String },
+    Discord,
+    Credits,
+    Licenses,
+    Update,
+    Error(String),
+    OpenWith { path: PathBuf, info: String, choice: usize },
+}
+
+pub struct Picture(egui::TextureHandle);
+
+impl Picture {
+    fn load(ctx: &egui::Context, name: &str, png: &[u8]) -> Self {
+        let icon = eframe::icon_data::from_png_bytes(png).expect("built-in picture");
+        let size = [icon.width as usize, icon.height as usize];
+        let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+        let options = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..Default::default() };
+        Self(ctx.load_texture(name, image, options))
+    }
+    pub fn paint(&self, ui: &Ui, rect: Rect) {
+        egui::Image::new(&self.0).paint_at(ui, rect);
+    }
+}
+
+/// What all pages share.
+pub struct Shared {
+    pub platform: Platform,
+    pub settings: Settings,
+    pub status: String,
+    pub dialog: Option<Dialog>,
+    pub logo: Picture,
+    pub discord: Picture,
+    pub graphics: String,
+    pub updater: Updater,
+    /// The open car database
+    pub shop: Shop,
+    /// For 3D views in the pages; missing in tests
+    pub gpu: Option<eframe::egui_wgpu::RenderState>,
+    /// Page to show next, with a file for it.
+    next: Option<(Page, Option<PathBuf>)>,
+    open: Option<PathBuf>,
+    saved: Option<PathBuf>,
+}
+
+impl Shared {
+    pub fn new(ctx: &egui::Context, platform: Platform, settings: Settings, graphics: String) -> Self {
+        Self {
+            platform,
+            settings,
+            status: "Ready".into(),
+            dialog: None,
+            logo: Picture::load(ctx, "logo", include_bytes!("../assets/logo.png")),
+            discord: Picture::load(ctx, "discord", include_bytes!("../assets/discord_logo.png")),
+            graphics,
+            updater: Updater::default(),
+            gpu: None,
+            shop: Shop::default(),
+            next: None,
+            open: None,
+            saved: None,
+        }
+    }
+    pub fn go(&mut self, page: Page) {
+        self.next = Some((page, None));
+    }
+    pub fn open_in(&mut self, page: Page, path: PathBuf) {
+        if !path.exists() {
+            self.status = format!("{} no longer exists.", path.display());
+            self.settings.recent.retain(|r| r.path != path);
+            self.save();
+            return;
+        }
+        self.remember(&path, page);
+        self.next = Some((page, Some(path)));
+    }
+    /// Opens a file in the tool that fits; asks when several do.
+    pub fn open_path(&mut self, path: PathBuf) {
+        self.open = Some(path);
+    }
+    pub fn pick_any_file(&mut self) {
+        let dialog = rfd::FileDialog::new()
+            .add_filter("Forza", data::EXTENSIONS)
+            .add_filter("All files", &["*"]);
+        if let Some(file) = dialog.pick_file() {
+            self.open_path(file);
+        }
+    }
+    pub fn remember(&mut self, path: &Path, page: Page) {
+        self.settings.add_recent(path, page);
+        self.save();
+    }
+    pub fn save(&mut self) {
+        if let Err(e) = self.settings.save() {
+            self.status = format!("The settings could not be saved: {e}");
+        }
+    }
+    pub fn error(&mut self, text: impl Into<String>) {
+        self.dialog = Some(Dialog::Error(text.into()));
+    }
+    /// Reports a written file; the status bar offers to show it.
+    pub fn saved(&mut self, path: &Path) {
+        self.status = format!("Saved {}", path.display());
+        self.saved = Some(path.to_owned());
+    }
+    pub fn open_url(&self, url: &str) {
+        (self.platform.open)(url.as_ref());
+    }
+}
+
+pub struct App {
+    shared: Shared,
+    page: Page,
+    history: Vec<Page>,
+    closed_groups: HashSet<&'static str>,
+    pane_open: bool,
+    search: String,
+    focus_search: bool,
+    viewer: ViewerPage,
+    /// Editors, created when they are first used and kept while the app runs
+    tools: HashMap<Page, Box<dyn ToolPage>>,
+    docs: pages::Docs,
+    connected: Option<(&'static str, PathBuf)>,
+    connected_checked: f64,
+    /// A new version was found and is announced as soon as no other window is open.
+    update_waiting: bool,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext, platform: Platform, file: Option<PathBuf>) -> Result<Self, String> {
+        let gpu = cc.wgpu_render_state.as_ref().ok_or("no graphics device")?.clone();
+        #[cfg(target_os = "macos")]
+        crate::vibrancy::install(cc);
+        let mut app = Self::with(&cc.egui_ctx, platform, Settings::load(), gpu, file);
+        app.shared.updater.check_on_start(&cc.egui_ctx, &mut app.shared.settings);
+        Ok(app)
+    }
+
+    /// The app without a window of its own, for pictures of the pages too
+    pub fn with(ctx: &egui::Context, platform: Platform, settings: Settings, gpu: eframe::egui_wgpu::RenderState, file: Option<PathBuf>) -> Self {
+        theme::install_fonts(ctx);
+        theme::apply(ctx, &settings.theme, &settings.accent);
+        let info = gpu.adapter.get_info();
+        let graphics = format!("{:?}, {}", info.backend, info.name);
+        let mut shared = Shared::new(ctx, platform, settings, graphics);
+        shared.gpu = Some(gpu.clone());
+        match file {
+            Some(file) => shared.open = Some(file),
+            None if shared.settings.welcome_hidden_for != env!("CARGO_PKG_VERSION") => shared.dialog = Some(Dialog::About),
+            None => {}
+        }
+        Self {
+            shared,
+            page: Page::Home,
+            history: Vec::new(),
+            closed_groups: NAVIGATION
+                .iter()
+                .filter_map(|n| match n {
+                    Nav::Group { title, .. } => Some(*title),
+                    Nav::Item(_) => None,
+                })
+                .collect(),
+            pane_open: true,
+            search: String::new(),
+            focus_search: false,
+            viewer: ViewerPage::new(gpu),
+            tools: HashMap::new(),
+            docs: Default::default(),
+            connected: None,
+            connected_checked: f64::NEG_INFINITY,
+            update_waiting: false,
+        }
+    }
+
+    /// Starts with a page instead of the welcome window; for pictures.
+    #[cfg(test)]
+    pub fn show_page(&mut self, page: Page, file: Option<PathBuf>) {
+        self.shared.dialog = None;
+        self.shared.next = Some((page, file));
+    }
+
+    /// For pictures: does what a user would do next.
+    #[cfg(test)]
+    pub fn act(&mut self, page: Page, what: &str) {
+        if page == Page::Viewer {
+            self.viewer.demo();
+        }
+        if let Some(tool) = tool(&mut self.tools, page) {
+            tool.demo(what);
+        }
+    }
+
+    fn navigate(&mut self, page: Page) {
+        if page != self.page {
+            self.history.push(self.page);
+            self.page = page;
+        }
+        // The menu shows where the page belongs.
+        for entry in NAVIGATION {
+            if let Nav::Group { title, pages, .. } = entry
+                && pages.contains(&page)
+            {
+                self.closed_groups.remove(title);
+            }
+        }
+        self.connected_checked = f64::NEG_INFINITY;
+    }
+
+    /// Carries out what the pages asked for.
+    fn requests(&mut self, ctx: &egui::Context) {
+        if let Some(path) = self.shared.open.take() {
+            match data::tools_for(&path) {
+                [] => {
+                    self.shared.status = format!(
+                        "No tool opens {} files yet.",
+                        path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default()
+                    );
+                }
+                [page] => self.shared.open_in(*page, path),
+                _ => {
+                    let info = zip_page::describe(&path);
+                    self.shared.dialog = Some(Dialog::OpenWith { path, info, choice: 0 });
+                }
+            }
+        }
+        if let Some((page, file)) = self.shared.next.take() {
+            self.navigate(page);
+            if let Some(file) = file {
+                match page {
+                    Page::Viewer => self.viewer.open(ctx, file),
+                    page => {
+                        if let Some(tool) = tool(&mut self.tools, page) {
+                            tool.open(ctx, &mut self.shared, file);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn drop_files(&mut self, ctx: &egui::Context) {
+        let files: Vec<PathBuf> =
+            ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        for file in files {
+            let fits = data::tools_for(&file).contains(&self.page);
+            match self.page {
+                // Files dropped on the Zip Viewer may also be meant for a new archive.
+                Page::Zip => {
+                    if let Some(tool) = tool(&mut self.tools, Page::Zip) {
+                        tool.open(ctx, &mut self.shared, file);
+                    }
+                }
+                page if fits => self.shared.open_in(page, file),
+                _ => self.shared.open_path(file),
+            }
+        }
+        if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::unique("drop")));
+            let screen = ctx.content_rect();
+            painter.rect_filled(screen, 0.0, Color32::from_black_alpha(100));
+            let panel = Rect::from_center_size(screen.center(), vec2(320.0, 130.0));
+            let accent = Color32::from_rgb(0x5C, 0xC8, 0xFF);
+            painter.rect(panel, 8.0, Color32::from_gray(0x2C), Stroke::new(2.0, accent), egui::StrokeKind::Inside);
+            let c = panel.center();
+            painter.text(c - vec2(0.0, 22.0), Align2::CENTER_CENTER, icon::DOWNLOAD_SIMPLE, FontId::proportional(34.0), Color32::WHITE);
+            let text = "Drop to open in the right tool";
+            painter.text(c + vec2(0.0, 26.0), Align2::CENTER_CENTER, text, FontId::new(16.0, theme::semibold()), Color32::WHITE);
+        }
+    }
+
+    // ------------------------------------------------------------ title bar
+
+    fn title_panel(&mut self, ui: &mut Ui, color: Color32) {
+        let top = egui::Panel::top("title").exact_size(TITLE_BAR).resizable(false).show_separator_line(false);
+        top.frame(egui::Frame::new().fill(color)).show(ui, |ui| self.title_bar(ui));
+    }
+
+    fn title_bar(&mut self, ui: &mut Ui) {
+        let p = palette(ui);
+        let bar = ui.max_rect();
+        // The Mac's window buttons lie inside this bar unless the sidebar reaches up to the top.
+        let mac = window_buttons(ui) && bar.left() < 80.0;
+        drag_window(ui, bar, "title-bar");
+        ui.horizontal_centered(|ui| {
+            ui.add_space(if mac { 80.0 } else { 6.0 });
+            ui.add_enabled_ui(!self.history.is_empty(), |ui| {
+                if theme::sized_button(ui, icon::ARROW_LEFT, "", Kind::Ghost, vec2(40.0, 32.0)).on_hover_text("Back").clicked()
+                    && let Some(page) = self.history.pop()
+                {
+                    self.page = page;
+                }
+            });
+            self.game_status(ui);
+            ui.label(RichText::new(self.page.tool().title).font(FontId::new(13.0, theme::semibold())).color(p.text));
+            if self.page == Page::Viewer {
+                ui.add_space(12.0);
+                self.viewer.commands(ui, &mut self.shared);
+            }
+        });
+    }
+
+    fn game_status(&mut self, ui: &mut Ui) {
+        let mode = self.shared.settings.status_display.clone();
+        if mode == "Hidden" {
+            return;
+        }
+        let now = ui.input(|i| i.time);
+        if now - self.connected_checked > 30.0 {
+            self.connected = self.shared.settings.connected_game();
+            self.connected_checked = now;
+        }
+        let p = palette(ui);
+        let (text, color) = match &self.connected {
+            Some((id, path)) if mode == "Full" => {
+                let name = data::GAMES.iter().find(|g| g.0 == *id).map_or(*id, |g| g.1);
+                (format!("Connected: {name} ({})", path.display()), p.success)
+            }
+            Some((id, _)) => (format!("Connected: {id}"), p.success),
+            None => ("Not connected".into(), p.critical),
+        };
+        let galley = ui.painter().layout_no_wrap(text, FontId::proportional(11.0), color);
+        let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 26.0, 24.0), Sense::click());
+        ui.painter().circle_filled(rect.left_center() + vec2(9.0, 0.0), 3.5, color);
+        ui.painter().galley(pos2(rect.left() + 18.0, rect.center().y - galley.size().y / 2.0), galley, color);
+        if response.on_hover_text("Show which games are set up").clicked() {
+            self.shared.go(Page::Setup);
+        }
+    }
+
+    // ------------------------------------------------------------ navigation
+
+    fn compact(&self, width: f32) -> bool {
+        self.shared.settings.navigation == "Compact" || width < NARROW || !self.pane_open
+    }
+
+    fn navigation(&mut self, ui: &mut Ui, compact: bool) {
+        let p = palette(ui);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if ui.max_rect().top() < 1.0 && window_buttons(ui) {
+            let bar = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), 30.0));
+            drag_window(ui, bar, "sidebar-top");
+            ui.add_space(26.0);
+        }
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.set_height(40.0);
+            ui.add_space(4.0);
+            if theme::sized_button(ui, icon::LIST, "", Kind::Ghost, vec2(40.0, 36.0)).clicked() {
+                self.pane_open = !self.pane_open;
+                if self.pane_open && self.shared.settings.navigation == "Compact" {
+                    self.shared.settings.navigation = "Expanded".into();
+                    self.shared.save();
+                }
+            }
+            if !compact {
+                let (rect, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
+                self.shared.logo.paint(ui, rect);
+                let at = pos2(rect.right() + 10.0, rect.center().y);
+                theme::brand(ui, at, 14.0, p.text, p.accent_text, true);
+            }
+        });
+        ui.add_space(4.0);
+        self.search_box(ui, compact);
+        ui.add_space(6.0);
+
+        let footer = 4.0 * NAV_ROW + 13.0;
+        let height = ui.available_height() - footer;
+        ScrollArea::vertical().max_height(height).auto_shrink(false).show(ui, |ui| {
+            for entry in NAVIGATION {
+                match entry {
+                    Nav::Item(page) => self.page_item(ui, *page, 0, compact),
+                    Nav::Group { title, icon: symbol, hint, pages } => {
+                        let inside = pages.contains(&self.page);
+                        let open = !self.closed_groups.contains(title);
+                        let response = nav_item(ui, symbol, title, 0, compact, compact && inside, Some(open));
+                        let response = response.on_hover_text(*hint);
+                        if compact {
+                            egui::Popup::menu(&response).align(egui::RectAlign::RIGHT_START).show(|ui| {
+                                for page in *pages {
+                                    let tool = page.tool();
+                                    if theme::menu_item(ui, tool.icon, tool.title).clicked() {
+                                        self.shared.go(*page);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                            continue;
+                        }
+                        if response.clicked() && !self.closed_groups.remove(title) {
+                            self.closed_groups.insert(title);
+                        }
+                        if open {
+                            pages.iter().for_each(|page| self.page_item(ui, *page, 1, compact));
+                        }
+                    }
+                }
+            }
+        });
+
+        theme::line(ui);
+        ui.add_space(4.0);
+        if nav_item(ui, icon::DISCORD_LOGO, "Discord", 0, compact, false, None).clicked() {
+            self.shared.dialog = Some(Dialog::Discord);
+        }
+        if nav_item(ui, icon::CLOCK_COUNTER_CLOCKWISE, "Change Logs", 0, compact, false, None).clicked() {
+            self.shared.dialog = Some(Dialog::Changelog);
+        }
+        if nav_item(ui, icon::ARROW_SQUARE_OUT, "Credits", 0, compact, false, None).clicked() {
+            self.shared.dialog = Some(Dialog::Credits);
+        }
+        let selected = matches!(self.page, Page::Settings | Page::Setup);
+        let response = nav_item(ui, icon::GEAR, "Settings", 0, compact, selected, None);
+        if !compact {
+            let at = response.rect.right_center() - vec2(12.0, 0.0);
+            let version = format!("v{} (BETA)", env!("CARGO_PKG_VERSION"));
+            ui.painter().text(at, Align2::RIGHT_CENTER, version, FontId::proportional(10.0), p.secondary);
+        }
+        if response.clicked() {
+            self.shared.go(Page::Settings);
+        }
+    }
+
+    fn page_item(&mut self, ui: &mut Ui, page: Page, level: usize, compact: bool) {
+        let tool = page.tool();
+        let response = nav_item(ui, tool.icon, tool.title, level, compact, self.page == page, None);
+        if response.clicked() {
+            self.shared.go(page);
+        }
+        response.context_menu(|ui| {
+            let pinned = self.shared.settings.favourites.contains(&page);
+            let label = if pinned { "Remove from favourites" } else { "Pin to favourites" };
+            if theme::menu_item(ui, icon::STAR, label).clicked() {
+                self.shared.settings.toggle_favourite(page);
+                self.shared.save();
+                ui.close();
+            }
+        });
+    }
+
+    fn top_navigation(&mut self, ui: &mut Ui) {
+        ScrollArea::horizontal().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.set_height(40.0);
+                for entry in NAVIGATION {
+                    match entry {
+                        Nav::Item(page) => {
+                            let tool = page.tool();
+                            let kind = if *page == self.page { Kind::Standard } else { Kind::Ghost };
+                            if button(ui, tool.icon, tool.title, kind).clicked() {
+                                self.shared.go(*page);
+                            }
+                        }
+                        Nav::Group { title, icon: symbol, pages, .. } => {
+                            theme::menu(ui, symbol, title, 32.0, |ui| {
+                                for page in *pages {
+                                    let tool = page.tool();
+                                    if theme::menu_item(ui, tool.icon, tool.title).clicked() {
+                                        self.shared.go(*page);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        }
+                    }
+                }
+                if button(ui, icon::GEAR, "Settings", Kind::Ghost).clicked() {
+                    self.shared.go(Page::Settings);
+                }
+            });
+        });
+    }
+
+    fn search_box(&mut self, ui: &mut Ui, compact: bool) {
+        if compact {
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                let response = theme::sized_button(ui, icon::MAGNIFYING_GLASS, "", Kind::Ghost, vec2(40.0, 36.0));
+                if response.on_hover_text("Search tools and files").clicked() || self.focus_search {
+                    // The list needs room for text.
+                    self.pane_open = true;
+                    self.focus_search = true;
+                    if self.shared.settings.navigation == "Compact" {
+                        self.shared.settings.navigation = "Expanded".into();
+                    }
+                }
+            });
+            return;
+        }
+        let hint = keys("Search tools and files (Ctrl+K)");
+        let response = ui
+            .horizontal(|ui| {
+                ui.add_space(12.0);
+                let edit = egui::TextEdit::singleline(&mut self.search).hint_text(hint).margin(vec2(10.0, 7.0));
+                ui.add(edit.desired_width(MENU - 24.0).id(Id::unique("search")))
+            })
+            .inner;
+        if std::mem::take(&mut self.focus_search) {
+            response.request_focus();
+        }
+        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        let popup = egui::Popup::from_response(&response)
+            .open(response.has_focus() || entered)
+            .close_behavior(egui::PopupCloseBehavior::IgnoreClicks)
+            .width(380.0);
+        let mut chosen: Option<Found> = None;
+        let found = self.find();
+        popup.show(|ui| {
+            ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for item in &found {
+                    if search_row(ui, item).clicked() {
+                        chosen = Some(item.clone());
+                    }
+                }
+                if found.is_empty() {
+                    ui.label("Nothing found");
+                }
+            });
+        });
+        // A click on a row takes the focus away first; the popup of the last frame still delivers it.
+        if entered {
+            chosen = found.into_iter().next();
+        }
+        if let Some(item) = chosen {
+            self.search.clear();
+            response.surrender_focus();
+            match item.target {
+                Target::Page(page) => self.shared.go(page),
+                Target::Recent(path, page) => self.shared.open_in(page, path),
+                Target::OpenFile => self.shared.pick_any_file(),
+                Target::Shortcuts => self.shared.dialog = Some(Dialog::Shortcuts { filter: String::new() }),
+                Target::Changelog => self.shared.dialog = Some(Dialog::Changelog),
+            }
+        }
+    }
+
+    fn find(&self) -> Vec<Found> {
+        let query = self.search.to_lowercase();
+        let matches = |text: &str| {
+            let text = text.to_lowercase();
+            query.split_whitespace().all(|w| text.contains(w))
+        };
+        let commands = [
+            ("Open a file...", "Pick any file; it opens in the tool that fits it", icon::FILE_ARROW_UP, Target::OpenFile),
+            ("Keyboard shortcuts", "Every shortcut on one page (F1)", icon::KEYBOARD, Target::Shortcuts),
+            ("Change log", "What changed in every version", icon::CLOCK_COUNTER_CLOCKWISE, Target::Changelog),
+        ];
+        let mut found: Vec<Found> = commands
+            .into_iter()
+            .filter(|c| matches(&format!("{} {}", c.0, c.1)))
+            .map(|(title, detail, icon, target)| Found { title: title.into(), detail: detail.into(), icon, target })
+            .collect();
+        let mut tools = data::search(&query);
+        tools.sort_by_key(|t| !self.shared.settings.favourites.contains(&t.page));
+        found.extend(tools.into_iter().map(|t| {
+            let favourite = if self.shared.settings.favourites.contains(&t.page) { "  (favourite)" } else { "" };
+            Found { title: format!("{}{favourite}", t.title), detail: t.description.into(), icon: t.icon, target: Target::Page(t.page) }
+        }));
+        let limit = if query.is_empty() { 5 } else { 8 };
+        let recent = self.shared.settings.recent.iter().filter(|r| matches(&r.path.to_string_lossy())).take(limit);
+        let recent: Vec<Found> = recent
+            .map(|r| Found {
+                title: r.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                detail: format!("Recent  ·  {}  ·  {}", r.page.tool().title, r.path.parent().unwrap_or(Path::new("")).display()),
+                icon: icon::CLOCK_COUNTER_CLOCKWISE,
+                target: Target::Recent(r.path.clone(), r.page),
+            })
+            .collect();
+        found.truncate(16);
+        found.extend(recent);
+        found
+    }
+
+    fn status_bar(&mut self, ui: &mut Ui) {
+        let p = palette(ui);
+        ui.horizontal_centered(|ui| {
+            ui.add_space(12.0);
+            let tool = self.page.tool();
+            let title = if self.page == Page::Setup { "Game folders" } else { tool.title };
+            ui.label(RichText::new(tool.icon).size(12.0));
+            ui.label(strong(title, 11.0));
+            ui.add_space(8.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(12.0);
+                let hint = keys("Ctrl+K search  ·  F1 shortcuts  ·  drop a file anywhere to open it");
+                ui.label(RichText::new(hint).size(11.0).color(p.tertiary));
+                if let Some(path) = &self.shared.saved
+                    && theme::link(ui, self.shared.platform.reveal_label, 11.0).clicked()
+                {
+                    (self.shared.platform.reveal)(path);
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add(egui::Label::new(RichText::new(&self.shared.status).size(11.0).color(p.secondary)).truncate());
+                });
+            });
+        });
+    }
+
+    // ------------------------------------------------------------ dialogs
+
+    fn dialogs(&mut self, ctx: &egui::Context) {
+        let Some(mut dialog) = self.shared.dialog.take() else { return };
+        let wide = matches!(dialog, Dialog::About | Dialog::Welcome { .. });
+        let id = Id::unique("dialog");
+        let style = ctx.style_of(ctx.theme());
+        let mut frame = egui::Frame::popup(&style).corner_radius(12).inner_margin(if wide { 0 } else { 24 });
+        frame.shadow = egui::Shadow { offset: [0, 8], blur: 32, spread: 0, color: Color32::from_black_alpha(100) };
+        let shared = &mut self.shared;
+        let mut keep = true;
+        let modal = egui::Modal::new(id).frame(frame).show(ctx, |ui| match &mut dialog {
+            Dialog::About => keep = !about(ui, shared),
+            Dialog::Welcome { hide } => keep = !welcome(ui, shared, hide),
+            Dialog::Changelog => {
+                keep = !window(ui, "Change Logs", 640.0, |ui| {
+                    ScrollArea::vertical().max_height(ui.ctx().content_rect().height() * 0.6).show(ui, |ui| {
+                        caption(ui, "First ForzaCreator, then the versions of ForzaTech Studio EXT for Windows it is based on.", 12.0);
+                        markdown::show(ui, data::CHANGELOG);
+                    });
+                });
+            }
+            Dialog::Shortcuts { filter } => keep = !window(ui, "Keyboard shortcuts", 560.0, |ui| shortcuts(ui, filter)),
+            Dialog::Discord => {
+                keep = !window(ui, "Discord", 360.0, |ui| {
+                    let (label, url) = ("Paris Club — discord.gg/fh5", "https://discord.gg/fh5");
+                    let size = vec2(ui.available_width(), 32.0);
+                    if theme::sized_button(ui, icon::DISCORD_LOGO, label, Kind::Standard, size).clicked() {
+                        shared.open_url(url);
+                    }
+                });
+            }
+            Dialog::Update => {
+                ui.set_width(480.0);
+                ui.label(strong("Update", 20.0));
+                ui.add_space(4.0);
+                keep = !pages::update_actions(ui, shared);
+            }
+            Dialog::Licenses => keep = !window(ui, "Third-party licenses", 640.0, licenses),
+            Dialog::Credits => keep = !window(ui, "Credits", 400.0, |ui| credits(ui, shared)),
+            Dialog::Error(text) => {
+                keep = !window(ui, "This did not work", 460.0, |ui| {
+                    ui.add(egui::Label::new(text.as_str()).wrap().selectable(true));
+                });
+            }
+            Dialog::OpenWith { path, info, choice } => {
+                ui.set_width(440.0);
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                ui.label(strong(format!("Open {name} with"), 20.0));
+                caption(ui, info.as_str(), 12.0);
+                ui.add_space(6.0);
+                let tools = data::tools_for(path);
+                for (i, page) in tools.iter().enumerate() {
+                    let tool = page.tool();
+                    ui.radio_value(choice, i, format!("{}  -  {}", tool.title, tool.description));
+                }
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    let half = vec2((ui.available_width() - 8.0) / 2.0, 32.0);
+                    let enter = ui.input(|i| i.key_pressed(Key::Enter));
+                    if theme::sized_button(ui, "", "Open", Kind::Accent, half).clicked() || enter {
+                        shared.open_in(tools[*choice], path.clone());
+                        keep = false;
+                    }
+                    keep &= !theme::sized_button(ui, "", "Cancel", Kind::Standard, half).clicked();
+                });
+            }
+        });
+        let closed = modal.should_close() || !keep;
+        if closed {
+            // The start window is followed by the news of this version.
+            if matches!(dialog, Dialog::About) {
+                self.shared.dialog = Some(Dialog::Welcome { hide: false });
+            }
+        } else if self.shared.dialog.is_none() {
+            self.shared.dialog = Some(dialog);
+        }
+    }
+}
+
+/// The editor of a page; None while it only exists in the Windows version.
+pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<&mut Box<dyn ToolPage>> {
+    use std::collections::hash_map::Entry;
+    Some(match tools.entry(page) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => entry.insert(match page {
+            Page::Zip => Box::<ZipPage>::default(),
+            Page::Swatchbin => Box::<SwatchPage>::default(),
+            Page::Bxml => Box::<BxmlPage>::default(),
+            Page::CarSceneXml => Box::<SceneXmlPage>::default(),
+            Page::StringTables => Box::<StringsPage>::default(),
+            Page::ManufacturerColors => Box::<ColorsPage>::default(),
+            Page::Carbin => Box::<CarbinPage>::default(),
+            Page::Physics => Box::<PhysicsPage>::default(),
+            Page::Lights => Box::<LightsPage>::default(),
+            Page::ModelbinEditor => Box::<ModelbinPage>::default(),
+            Page::ModelbinCreator => Box::<CreatorPage>::default(),
+            Page::Conversion => Box::<ConvertPage>::default(),
+            Page::MaterialExtractor => Box::<ExtractorPage>::default(),
+            Page::MaterialsShaders => Box::<ShadersPage>::default(),
+            Page::DbCars => Box::<CarsPage>::default(),
+            Page::DbBrowser => Box::<BrowserPage>::default(),
+            Page::DbMerge => Box::<MergePage>::default(),
+            Page::Neon => Box::<NeonPage>::default(),
+            Page::Livery => Box::<LiveryPage>::default(),
+            Page::WheelMaker => Box::<WheelPage>::default(),
+            Page::Fxb => Box::<FxbPage>::default(),
+            Page::ModValidator => Box::<ValidatorPage>::default(),
+            _ => return None,
+        }),
+    })
+}
+
+/// Whether the Mac's window buttons are on top of the app.
+fn window_buttons(ui: &Ui) -> bool {
+    cfg!(target_os = "macos") && !ui.input(|i| i.viewport().fullscreen.unwrap_or(false))
+}
+
+/// Lets an area move the window, as the title bar would.
+fn drag_window(ui: &Ui, area: Rect, id: &str) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let drag = ui.interact(area, Id::unique(id), Sense::click_and_drag());
+    if drag.drag_started_by(egui::PointerButton::Primary) {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if drag.double_clicked() {
+        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+}
+
+#[derive(Clone)]
+enum Target {
+    Page(Page),
+    Recent(PathBuf, Page),
+    OpenFile,
+    Shortcuts,
+    Changelog,
+}
+
+#[derive(Clone)]
+struct Found {
+    title: String,
+    detail: String,
+    icon: &'static str,
+    target: Target,
+}
+
+fn search_row(ui: &mut Ui, item: &Found) -> egui::Response {
+    let p = palette(ui);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+    if response.hovered() {
+        ui.painter().rect_filled(rect, theme::RADIUS, p.subtle);
+    }
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    painter.text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, item.icon, FontId::proportional(16.0), p.text);
+    let x = rect.left() + 38.0;
+    painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_CENTER, &item.title, FontId::proportional(14.0), p.text);
+    painter.text(pos2(x, rect.top() + 31.0), Align2::LEFT_CENTER, &item.detail, FontId::proportional(11.0), p.secondary);
+    response
+}
+
+/// Menu entry. `group` tells whether a group is open; None for pages.
+fn nav_item(ui: &mut Ui, symbol: &str, title: &str, level: usize, compact: bool, selected: bool, group: Option<bool>) -> egui::Response {
+    let p = palette(ui);
+    let (space, response) = ui.allocate_exact_size(vec2(ui.available_width(), NAV_ROW), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, title));
+    let rect = space.shrink2(vec2(8.0, 1.0));
+    if selected {
+        ui.painter().rect_filled(rect, theme::RADIUS, p.accent);
+    } else if response.hovered() {
+        ui.painter().rect_filled(rect, theme::RADIUS, p.subtle);
+    }
+    let text = if selected { p.on_accent } else { p.text };
+    let indent = if compact { 0.0 } else { level as f32 * 18.0 };
+    let at = pos2(rect.left() + 16.0 + indent, rect.center().y);
+    ui.painter().text(at, Align2::CENTER_CENTER, symbol, FontId::proportional(16.0), if selected { text } else { p.accent });
+    if compact {
+        return response.on_hover_text(title);
+    }
+    let x = rect.left() + 32.0 + indent;
+    ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, title, FontId::proportional(13.0), text);
+    if let Some(open) = group {
+        let caret = if open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
+        ui.painter().text(rect.right_center() - vec2(12.0, 0.0), Align2::CENTER_CENTER, caret, FontId::proportional(11.0), p.secondary);
+    }
+    response
+}
+
+/// Height of a line in the sidebar.
+const NAV_ROW: f32 = 30.0;
+
+/// Plain dialog with a title and one button. Returns true when it was closed.
+fn window(ui: &mut Ui, title: &str, width: f32, content: impl FnOnce(&mut Ui)) -> bool {
+    ui.set_width(width);
+    ui.label(strong(title, 20.0));
+    ui.add_space(4.0);
+    content(ui);
+    ui.add_space(12.0);
+    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+        theme::sized_button(ui, "", "Close", Kind::Accent, vec2(120.0, 32.0)).clicked()
+    })
+    .inner
+}
+
+/// Colored side of the start windows.
+fn brand_side(ui: &mut Ui, shared: &Shared, rect: Rect, logo: f32, text: &str) {
+    let p = palette(ui);
+    theme::hero(ui, rect, egui::CornerRadius { nw: 16, sw: 16, ne: 0, se: 0 });
+    let c = rect.center();
+    let picture = Rect::from_center_size(c - vec2(0.0, 70.0), vec2(logo, logo));
+    shared.logo.paint(ui, picture);
+    let painter = ui.painter();
+    let y = picture.bottom() + 40.0;
+    let width = theme::brand(ui, pos2(0.0, 0.0), 28.0, Color32::WHITE, p.hero_highlight, false);
+    theme::brand(ui, pos2(c.x - width / 2.0, y), 28.0, Color32::WHITE, p.hero_highlight, true);
+    let grey = Color32::from_white_alpha(0xDD);
+    painter.text(pos2(c.x, y + 36.0), Align2::CENTER_CENTER, text, FontId::proportional(13.0), grey);
+}
+
+fn split_dialog(ui: &mut Ui, shared: &mut Shared, side: f32, size: egui::Vec2, text: &str, content: impl FnOnce(&mut Ui, &mut Shared)) {
+    let screen = ui.ctx().content_rect().size();
+    let size = size.min(screen - vec2(40.0, 40.0));
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let left = Rect::from_min_size(rect.min, vec2(side, size.y));
+    brand_side(ui, shared, left, side / 2.1, text);
+    let right = Rect::from_min_max(left.right_top(), rect.max).shrink2(vec2(36.0, 24.0));
+    ui.scope_builder(UiBuilder::new().max_rect(right), |ui| content(ui, shared));
+}
+
+fn about(ui: &mut Ui, shared: &mut Shared) -> bool {
+    let mut close = false;
+    split_dialog(ui, shared, 260.0, vec2(820.0, 680.0), "Free, open source project", |ui, shared| {
+        let height = ui.available_height() - 52.0;
+        ScrollArea::vertical().max_height(height).auto_shrink(false).show(ui, |ui| {
+            pages::copyright_text(ui, shared);
+            theme::line(ui);
+            ui.label(strong("Welcome", 28.0));
+            for text in data::ABOUT {
+                ui.add(egui::Label::new(text).wrap());
+            }
+            caption(ui, "Justyn, developer", 12.0);
+            theme::line(ui);
+            ui.label(strong("Contact", 14.0));
+            ScrollArea::horizontal().show(ui, |ui| pages::contact_row(ui, shared, false));
+            ui.collapsing("Legal information", pages::legal);
+        });
+        ui.add_space(12.0);
+        let size = vec2(ui.available_width(), 32.0);
+        close = theme::sized_button(ui, "", "Continue", Kind::Accent, size).clicked() || ui.input(|i| i.key_pressed(Key::Enter));
+    });
+    close
+}
+
+fn welcome(ui: &mut Ui, shared: &mut Shared, hide: &mut bool) -> bool {
+    let mut close = false;
+    split_dialog(ui, shared, 280.0, vec2(800.0, 440.0), "Multi Forza asset tools", |ui, shared| {
+        let p = palette(ui);
+        ui.horizontal(|ui| {
+            let galley = ui.painter().layout_no_wrap(format!("v{}", env!("CARGO_PKG_VERSION")), FontId::new(13.0, theme::semibold()), Color32::WHITE);
+            let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(20.0, 10.0), Sense::hover());
+            ui.painter().rect_filled(rect, 6.0, p.control);
+            ui.painter().galley(rect.min + vec2(10.0, 5.0), galley, Color32::WHITE);
+            ui.label(strong("What's New", 28.0));
+        });
+        ui.add_space(20.0);
+        let ready: Vec<&str> =
+            pages::all_pages().filter(|p| p.tool().ready && !matches!(p, Page::Home | Page::Support)).map(|p| p.tool().title).collect();
+        let bullets = [
+            "New: Neon Light, Livery, a winter landscape for the 3D views and updates from inside the app. Bugs may still be present.".to_owned(),
+            format!("Tools: {}.", ready.join(", ")),
+            "Check out the Paris Club Discord for support and suggestions.".to_owned(),
+        ];
+        for text in bullets {
+            ui.horizontal_top(|ui| {
+                let (rect, _) = ui.allocate_exact_size(vec2(14.0, 18.0), Sense::hover());
+                ui.painter().circle_filled(rect.center(), 4.0, p.accent);
+                ui.add(egui::Label::new(RichText::new(text).color(p.secondary)).wrap());
+            });
+            ui.add_space(4.0);
+        }
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            let size = vec2(ui.available_width(), 32.0);
+            close = theme::sized_button(ui, "", "OK", Kind::Accent, size).clicked() || ui.input(|i| i.key_pressed(Key::Enter));
+            ui.checkbox(hide, "Don't show this again");
+        });
+        if close && *hide {
+            shared.settings.welcome_hidden_for = env!("CARGO_PKG_VERSION").into();
+            shared.save();
+        }
+    });
+    close
+}
+
+fn shortcuts(ui: &mut Ui, filter: &mut String) {
+    let p = palette(ui);
+    let hint = "Search keys or actions, for example open or hide";
+    ui.add(egui::TextEdit::singleline(filter).hint_text(hint).desired_width(f32::INFINITY).margin(vec2(10.0, 7.0)));
+    let query = filter.to_lowercase();
+    ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut area = "";
+        for (group, shortcut, action) in SHORTCUTS {
+            let shortcut = keys(shortcut);
+            let text = format!("{group} {shortcut} {action}").to_lowercase();
+            if !query.split_whitespace().all(|w| text.contains(w)) {
+                continue;
+            }
+            if area != group {
+                ui.add_space(8.0);
+                ui.label(strong(group, 14.0));
+                area = group;
+            }
+            ui.horizontal(|ui| {
+                let galley = ui.painter().layout_no_wrap(shortcut, FontId::monospace(12.0), p.text);
+                let (rect, _) = ui.allocate_exact_size(vec2(190.0, 26.0), Sense::hover());
+                let key = Rect::from_min_size(rect.min + vec2(0.0, 2.0), galley.size() + vec2(16.0, 7.0));
+                ui.painter().rect(key, 4.0, p.subtle, Stroke::new(1.0, p.card_stroke), egui::StrokeKind::Inside);
+                ui.painter().galley(key.min + vec2(8.0, 3.5), galley, p.text);
+                ui.label(action);
+            });
+        }
+    });
+}
+
+fn credits(ui: &mut Ui, shared: &mut Shared) {
+    ui.label(strong("Justyn", 20.0));
+    ui.label("Developer of ForzaCreator");
+    for url in ["https://github.com/Justyyin", data::WEBSITE] {
+        if theme::link(ui, url, 14.0).clicked() {
+            shared.open_url(url);
+        }
+    }
+    ui.add_space(8.0);
+    if theme::link(ui, "Third-party licenses", 12.0).clicked() {
+        shared.dialog = Some(Dialog::Licenses);
+    }
+}
+
+fn licenses(ui: &mut Ui) {
+    ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.add(egui::Label::new(egui::RichText::new(data::LICENSES).size(12.0)).wrap().selectable(true));
+    });
+}
+
+impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0; 4]
+    }
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl App {
+    pub fn draw(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        theme::apply(&ctx, &self.shared.settings.theme, &self.shared.settings.accent);
+        self.viewer.receive(&mut self.shared);
+        if self.shared.updater.poll(&self.shared.settings.skipped_version) {
+            self.update_waiting = true;
+        }
+        // Not on top of another window
+        if self.update_waiting && self.shared.dialog.is_none() {
+            self.update_waiting = false;
+            self.shared.dialog = Some(Dialog::Update);
+        }
+        self.drop_files(&ctx);
+        self.requests(&ctx);
+        if self.shared.dialog.is_none() {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
+                self.focus_search = true;
+            }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
+                self.shared.dialog = Some(Dialog::Shortcuts { filter: String::new() });
+            }
+        }
+
+        let p = palette(ui);
+        let plain = |color| egui::Frame::new().fill(color);
+                theme::backdrop(ui, ui.max_rect(), 1.0 - self.shared.settings.transparency.clamp(0.0, 0.9));
+        let compact = self.compact(ctx.content_rect().width());
+        // As in Mac apps the sidebar reaches up to the top; a narrow one has no room for the window buttons.
+        let tall = cfg!(target_os = "macos") && !compact && self.shared.settings.navigation != "Top";
+        if !tall {
+            self.title_panel(ui, p.window);
+        }
+        if self.shared.settings.navigation == "Top" {
+            let bar = egui::Panel::top("navigation-top").resizable(false).frame(plain(p.window).inner_margin(4));
+            bar.show(ui, |ui| self.top_navigation(ui));
+        } else {
+            let side = egui::Panel::left(if compact { "navigation-compact" } else { "navigation" });
+            side.exact_size(if compact { MENU_COMPACT } else { MENU })
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(plain(p.window))
+                .show(ui, |ui| self.navigation(ui, compact));
+        }
+        if tall {
+            self.title_panel(ui, Color32::TRANSPARENT);
+        }
+        let bottom = egui::Panel::bottom("status").exact_size(STATUS_BAR).resizable(false);
+        bottom.frame(plain(Color32::TRANSPARENT)).show(ui, |ui| self.status_bar(ui));
+
+        egui::CentralPanel::no_frame().show(ui, |ui| {
+            let shared = &mut self.shared;
+            match self.page {
+                Page::Home => pages::home(ui, shared),
+                Page::FirstModGuide => pages::guide(ui, shared),
+                Page::Viewer => self.viewer.show(ui, shared),
+                Page::Tutorials => pages::docs(ui, shared, &mut self.docs),
+                Page::Update => pages::update(ui, shared),
+                Page::Support => pages::support(ui, shared),
+                Page::Setup => pages::setup(ui, shared),
+                Page::Settings => pages::settings(ui, shared),
+                page => match tool(&mut self.tools, page) {
+                    Some(tool) => tool.show(ui, shared),
+                    None => pages::not_ready(ui, page),
+                },
+            }
+        });
+        self.dialogs(&ctx);
+        // Page changes take effect in the next frame.
+        if self.shared.next.is_some() || self.shared.open.is_some() {
+            ctx.request_repaint();
+        }
+    }
+}

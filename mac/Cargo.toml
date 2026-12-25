@@ -1,0 +1,13 @@
+[package]
+name = "forzacreator-mac"
+description = "ForzaCreator for mac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forzacreator"
+path = "src/main.rs"
+
+[dependencies]
+forzacreator-viewer.workspace = true

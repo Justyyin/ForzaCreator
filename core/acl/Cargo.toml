@@ -1,0 +1,13 @@
+[package]
+name = "forzacreator-acl"
+description = "Reads animations packed with the Animation Compression Library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Packing, for tests
+encode = []
+
+[build-dependencies]
+cc = "1"

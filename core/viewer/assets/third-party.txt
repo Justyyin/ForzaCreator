@@ -1,0 +1,19 @@
+ForzaCreator contains work by other people. Their notices have to stay with every copy.
+
+ForzaTech Studio by D3FEKT: the original program that ForzaTech Studio EXT and ForzaCreator are based on.
+ForzaTools by Nenkai: file formats. MIT License, Copyright (c) 2023 Nenkai.
+Hash list and research into ForzaTech file formats by Doliman100.
+DYXiCZ: beta tests of ForzaTech Studio EXT.
+Forza Mod Tool by JXRDN and Draff (https://github.com/HTTPJXRDN/Forza-Mod-Tool): car database functions and merge,
+ported with permission of the author.
+Forza Livery Studio 2.0.1 by Arstz (https://github.com/Arstz/ForzaLiveryStudio): vinyl groups and the Livery page,
+ported to Rust. GNU Affero General Public License 3.0, see core/livery/LICENSE. Because of this part, the finished
+program as a whole is passed on under the AGPL-3.0; its source code is in the repository.
+Animation Compression Library and Realtime Math by Nicholas Frechette (https://github.com/nfrechette/acl): reads
+animations. MIT License, see core/acl/vendor.
+SQLite: public domain.
+Phosphor Icons: MIT License, Copyright (c) 2023 Phosphor Icons.
+Inter typeface: SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors. Only in the Linux version.
+Rust libraries: listed in Cargo.lock, each under its own license (mostly MIT or Apache 2.0).
+
+The text of the MIT License follows.

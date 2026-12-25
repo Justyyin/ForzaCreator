@@ -1,0 +1,13 @@
+[package]
+name = "forzacreator-linux"
+description = "ForzaCreator for linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forzacreator"
+path = "src/main.rs"
+
+[dependencies]
+forzacreator-viewer.workspace = true

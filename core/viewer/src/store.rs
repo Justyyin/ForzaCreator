@@ -1,0 +1,245 @@
+//! Settings, recent files, favourites and guide progress, kept between starts.
+
+use crate::data::{GAMES, Page};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
+
+const MAX_RECENT: usize = 12;
+
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct Recent {
+    pub path: PathBuf,
+    pub page: Page,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Settings {
+    pub theme: String,
+    pub accent: String,
+    /// How much of the desktop shines through the window, 0 to 1
+    pub transparency: f32,
+    /// "Expanded", "Compact" or "Top"
+    pub navigation: String,
+    /// "Compact", "Full" or "Hidden"
+    pub status_display: String,
+    pub advanced: bool,
+    /// How a clicked part is marked: "outline", "fill" or "both"
+    pub highlight: String,
+    pub game_paths: BTreeMap<String, String>,
+    pub default_game: String,
+    /// Folder with the exact shapes for the Livery page
+    pub livery_shapes: String,
+    /// Ask GitHub once a day for a new version
+    pub check_updates: bool,
+    /// Seconds since 1970
+    pub update_checked: u64,
+    pub skipped_version: String,
+    pub recent: Vec<Recent>,
+    pub favourites: Vec<Page>,
+    pub guide_done: Vec<String>,
+    pub welcome_hidden_for: String,
+    /// Raised when the look changes so much that old theme settings no longer fit
+    #[serde(default)]
+    pub look: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: "Dark".into(),
+            accent: "Grey".into(),
+            // Only the Mac blurs what lies behind; without that, text gets hard to read sooner.
+            transparency: if cfg!(target_os = "macos") { 0.35 } else { 0.05 },
+            navigation: "Expanded".into(),
+            status_display: "Compact".into(),
+            advanced: false,
+            highlight: "outline".into(),
+            game_paths: BTreeMap::new(),
+            default_game: String::new(),
+            livery_shapes: String::new(),
+            check_updates: true,
+            update_checked: 0,
+            skipped_version: String::new(),
+            recent: Vec::new(),
+            favourites: Vec::new(),
+            guide_done: Vec::new(),
+            welcome_hidden_for: String::new(),
+            look: 1,
+        }
+    }
+}
+
+/// Folder for settings and backups. FORZACREATOR_DATA_DIR replaces it, for tests.
+pub fn folder() -> PathBuf {
+    if let Some(path) = std::env::var_os("FORZACREATOR_DATA_DIR") {
+        return path.into();
+    }
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    if cfg!(target_os = "macos") {
+        return home.join("Library/Application Support/ForzaCreator");
+    }
+    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    config.unwrap_or_else(|| home.join(".config")).join("ForzaCreator")
+}
+
+pub fn file() -> PathBuf {
+    folder().join("settings.json")
+}
+
+impl Settings {
+    /// Unreadable settings start fresh; the old file is kept under another name.
+    pub fn load() -> Self {
+        let Ok(text) = std::fs::read_to_string(file()) else {
+            return Self::default();
+        };
+        let mut settings: Self = serde_json::from_str(&text).unwrap_or_else(|_| {
+            let _ = std::fs::rename(file(), file().with_extension("broken.json"));
+            Self::default()
+        });
+        // The app became dark; a light theme can be chosen again afterwards.
+        if settings.look < 1 {
+            settings.theme = "Dark".into();
+            settings.look = 1;
+        }
+        settings
+    }
+
+    pub fn save(&self) -> std::io::Result<()> {
+        std::fs::create_dir_all(folder())?;
+        let temporary = file().with_extension("tmp");
+        std::fs::write(&temporary, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(temporary, file())
+    }
+
+    pub fn add_recent(&mut self, path: &Path, page: Page) {
+        self.recent.retain(|r| r.path != path);
+        self.recent.insert(0, Recent { path: path.to_owned(), page });
+        self.recent.truncate(MAX_RECENT);
+    }
+
+    pub fn toggle_favourite(&mut self, page: Page) {
+        match self.favourites.iter().position(|p| *p == page) {
+            Some(i) => {
+                self.favourites.remove(i);
+            }
+            None => self.favourites.push(page),
+        }
+    }
+
+    /// Id and folder of the first game that is set up, newest first.
+    pub fn connected_game(&self) -> Option<(&'static str, PathBuf)> {
+        ["FH6", "FH5", "FH4"].into_iter().find_map(|id| {
+            let path = self.game_paths.get(id).filter(|p| !p.is_empty())?;
+            Some((id, check_game(id, Path::new(path)).ok()?))
+        })
+    }
+}
+
+/// The game folder itself, or the only subfolder that is one.
+pub fn check_game(id: &str, path: &Path) -> Result<PathBuf, String> {
+    if path.as_os_str().is_empty() {
+        return Err("Not configured".into());
+    }
+    if !path.is_dir() {
+        return Err("Folder does not exist".into());
+    }
+    let signature = GAMES.iter().find(|g| g.0 == id).map_or(&[][..], |g| g.2);
+    let valid = |folder: &Path| {
+        std::fs::read_dir(folder).is_ok_and(|entries| {
+            entries.flatten().any(|e| {
+                let name = e.file_name().to_string_lossy().to_lowercase();
+                signature.contains(&name.as_str())
+            })
+        })
+    };
+    if valid(path) {
+        return Ok(path.to_owned());
+    }
+    let mut inside: Vec<PathBuf> = std::fs::read_dir(path)
+        .map(|entries| entries.flatten().map(|e| e.path()).filter(|p| p.is_dir() && valid(p)).collect())
+        .unwrap_or_default();
+    match inside.len() {
+        1 => Ok(inside.remove(0)),
+        _ => Err("Game files not found in this folder".into()),
+    }
+}
+
+/// Folders where Steam, Heroic or Wine usually keep the games.
+pub fn detect_game(id: &str) -> Option<PathBuf> {
+    let names: &[&str] = match id {
+        "FH4" => &["ForzaHorizon4", "Forza Horizon 4"],
+        "FH5" => &["ForzaHorizon5", "Forza Horizon 5"],
+        "FH6" => &["ForzaHorizon6", "Forza Horizon 6"],
+        "FM2023" => &["ForzaMotorsport", "Forza Motorsport"],
+        _ => return None,
+    };
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let mut roots: Vec<PathBuf> = [
+        ".local/share/Steam",
+        ".steam/steam",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        "Library/Application Support/Steam",
+    ]
+    .iter()
+    .map(|p| home.join(p))
+    .collect();
+    // Further Steam libraries, for example on other drives
+    for root in roots.clone() {
+        let text = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+        roots.extend(text.lines().filter_map(|l| {
+            let mut parts = l.split('"').skip(1).step_by(2);
+            (parts.next()? == "path").then(|| parts.next().map(PathBuf::from)).flatten()
+        }));
+    }
+    let folders = roots.into_iter().map(|r| r.join("steamapps/common")).chain([home.join("Games"), home.join("XboxGames")]);
+    folders
+        .flat_map(|f| names.iter().map(move |n| f.join(n)))
+        .find_map(|p| check_game(id, &p).ok())
+}
+
+/// Copy of a file before it is changed for the first time in a session.
+pub fn backup(path: &Path) -> Result<(), String> {
+    use std::{collections::HashSet, sync::Mutex};
+    static DONE: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+    let mut done = DONE.lock().map_err(|e| e.to_string())?;
+    let done = done.get_or_insert_default();
+    if done.contains(path) {
+        return Ok(());
+    }
+    let folder = folder().join("Backups");
+    let seconds = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    std::fs::create_dir_all(&folder)
+        .and_then(|()| std::fs::copy(path, folder.join(format!("{seconds}_{name}"))))
+        .map_err(|e| format!("No backup could be made, so the file was not changed: {e}"))?;
+    done.insert(path.to_owned());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_and_partial_settings_are_read() {
+        let settings: Settings = serde_json::from_str(r#"{"theme":"Dark","unknown":1}"#).unwrap();
+        assert_eq!((settings.theme.as_str(), settings.accent.as_str()), ("Dark", "Grey"));
+    }
+
+    #[test]
+    fn recent_files_are_unique_and_limited() {
+        let mut settings = Settings::default();
+        for i in 0..20 {
+            settings.add_recent(Path::new(&format!("/{}.zip", i % 15)), Page::Viewer);
+        }
+        assert_eq!(settings.recent.len(), MAX_RECENT);
+        assert_eq!(settings.recent[0].path, Path::new("/4.zip"));
+        settings.toggle_favourite(Page::Zip);
+        settings.toggle_favourite(Page::Zip);
+        assert!(settings.favourites.is_empty());
+    }
+}

@@ -1,0 +1,113 @@
+//! Placed meshes of a scene as objects for FBX and GLB files.
+
+use crate::{
+    Error, Result, err,
+    fbx::{self, Surface},
+    geometry::Geometry,
+    gltf,
+    model::normal_matrix,
+    obj::{Item, Summary, clean, unique},
+    scene::{Scene, file_name},
+};
+use glam::{Vec2, Vec3};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Fbx,
+    Glb,
+}
+
+/// Writes the file; an FBX gets its textures as PNG files in a folder next to it, a GLB contains them.
+pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint: [f32; 3]) -> Result<Summary> {
+    if items.is_empty() {
+        return err("Nothing to export: no mesh is visible");
+    }
+    let mut summary = Summary::default();
+    let (mut objects, mut surfaces): (Vec<Geometry>, Vec<Surface>) = (Vec::new(), Vec::new());
+    let mut known: HashMap<String, String> = HashMap::new();
+    let mut names = HashSet::new();
+    let mut object_names = HashSet::new();
+    for item in items {
+        let source = &scene.models[item.model];
+        let mesh = &source.model.meshes[item.mesh];
+        let look = scene.look(item.model, mesh);
+        let key = format!("{}|{look:?}", mesh.material_name);
+        let material = match known.get(&key) {
+            Some(name) => name.clone(),
+            None => {
+                let leaf = file_name(&mesh.material_name);
+                let name = unique(&mut names, clean(leaf.strip_suffix(".materialbin").unwrap_or(leaf)));
+                let color = if look.car_paint { Vec3::from(car_paint) } else { look.color.unwrap_or(Vec3::splat(0.8)) };
+                surfaces.push(Surface { name: name.clone(), color, opacity: look.alpha, texture: look.diffuse_texture.clone() });
+                known.insert(key, name.clone());
+                name
+            }
+        };
+        let normals = normal_matrix(item.transform);
+        let mut indices = mesh.indices.clone();
+        // A mirrored placement turns the triangles inside out.
+        if item.transform.determinant() < 0.0 {
+            indices.as_chunks_mut::<3>().0.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        let model = clean(file_name(&source.path).trim_end_matches(".modelbin"));
+        summary.meshes += 1;
+        summary.vertices += mesh.positions.len();
+        summary.triangles += indices.len() / 3;
+        objects.push(Geometry {
+            name: unique(&mut object_names, format!("{model}_{}", clean(&mesh.name))),
+            material,
+            positions: mesh.positions.iter().map(|p| item.transform.transform_point3(*p)).collect(),
+            normals: mesh.normals.iter().map(|n| (normals * *n).normalize_or(Vec3::Y)).collect(),
+            uvs: mesh
+                .uvs
+                .iter()
+                .filter(|uv| uv.len() == mesh.positions.len())
+                .map(|uv| uv.iter().map(|p| Vec2::new(p.x, 1.0 - p.y)).collect())
+                .collect(),
+            colors: mesh.colors.clone(),
+            indices,
+            ..Geometry::default()
+        });
+    }
+    let mut pictures: HashMap<String, Option<Vec<u8>>> = HashMap::new();
+    for surface in &surfaces {
+        if let Some(texture) = &surface.texture {
+            pictures.entry(texture.to_ascii_lowercase()).or_insert_with(|| {
+                let png = scene.load_texture(texture).and_then(|t| t.decode()).and_then(|i| i.to_png());
+                png.map_err(|e| summary.warnings.push(e.to_string())).ok()
+            });
+        }
+    }
+    summary.textures = pictures.values().flatten().count();
+    let data = match kind {
+        Kind::Glb => {
+            let picture = |path: &str| pictures.get(&path.to_ascii_lowercase()).cloned().flatten();
+            gltf::export(&objects, &surfaces, &picture)?
+        }
+        Kind::Fbx => {
+            let stem = path.file_stem().map_or("model".into(), |s| clean(&s.to_string_lossy()));
+            let directory = format!("{stem}_textures");
+            let folder = path.parent().unwrap_or(Path::new("."));
+            let (mut files, mut used) = (HashMap::new(), HashSet::new());
+            for (texture, png) in &pictures {
+                let Some(png) = png else { continue };
+                fs::create_dir_all(folder.join(&directory)).map_err(|e| Error(format!("{directory}: {e}")))?;
+                let leaf = file_name(texture);
+                let file = format!("{directory}/{}.png", unique(&mut used, clean(leaf.rsplit_once('.').map_or(leaf, |n| n.0))));
+                fs::write(folder.join(&file), png)?;
+                files.insert(texture.clone(), file);
+            }
+            for surface in &mut surfaces {
+                surface.texture = surface.texture.as_ref().and_then(|t| files.get(&t.to_ascii_lowercase()).cloned());
+            }
+            fbx::export(&objects, &surfaces)?
+        }
+    };
+    fs::write(path, data).map_err(|e| Error(format!("{}: {e}", path.display())))?;
+    Ok(summary)
+}

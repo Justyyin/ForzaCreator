@@ -1,0 +1,68 @@
+//! File formats of the ForzaTech engine, ported from ForzaTech Studio (C#).
+//! No GUI, no GPU and no platform code lives here.
+
+pub mod builder;
+pub mod animation;
+pub mod bundle;
+pub mod bxml;
+pub mod carbin;
+pub mod codec;
+pub mod colors;
+pub mod convert;
+pub mod export;
+pub mod fbx;
+pub mod geometry;
+pub mod fxb;
+pub mod gltf;
+pub mod import;
+pub mod inspect;
+pub mod library;
+pub mod lamps;
+pub mod lights;
+pub mod material;
+pub mod mesh;
+pub mod model;
+mod name_table;
+pub mod names;
+pub mod neon;
+pub mod obj;
+pub mod params;
+pub mod physics;
+pub mod reader;
+pub mod rim;
+pub mod scene;
+pub mod stardots;
+pub mod strings;
+pub mod texture;
+pub mod texture_write;
+pub mod minizip;
+pub mod transform;
+pub mod validate;
+pub mod weather;
+pub mod xml;
+pub mod zip;
+pub mod zip_write;
+
+/// A readable error; the text is shown to the user as is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Error {}
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error(e.to_string())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub(crate) fn err<T>(msg: impl Into<String>) -> Result<T> {
+    Err(Error(msg.into()))
+}
+
+pub use glam;

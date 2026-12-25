@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["core/acl", "core/formats", "core/gamedb", "core/livery", "core/viewer", "mac", "linux"]
+default-members = ["core/acl", "core/formats", "core/gamedb", "core/livery", "core/viewer"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+forzacreator-acl = { path = "core/acl" }
+forzacreator-formats = { path = "core/formats" }
+forzacreator-gamedb = { path = "core/gamedb" }
+forzacreator-livery = { path = "core/livery" }
+forzacreator-viewer = { path = "core/viewer" }
+
+[profile.release]
+lto = "thin"
+strip = true

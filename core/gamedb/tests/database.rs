@@ -1,0 +1,188 @@
+//! Checks with a small made-up database, and with a real one when FORZACREATOR_TEST_DB names it.
+
+use forzacreator_gamedb::{Database, Request, cars::Fitment, merge::merge, parse_value};
+use rusqlite::{Connection, types::Value};
+use std::path::{Path, PathBuf};
+
+fn folder(name: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("forzacreator-gamedb-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&path).unwrap();
+    path
+}
+
+fn sample(path: &Path) {
+    let upgrade = "Id INTEGER PRIMARY KEY, Ordinal INT, Level INT, IsStock INT, ManufacturerID INT, Price INT, MassDiff REAL, WeightDistDiff REAL, DragScale REAL, WindInstabilityScale REAL, releaseOrder INT";
+    let body = "Id INTEGER PRIMARY KEY, CarBodyId INT, Level INT, IsStock INT, Price INT, MassDiff REAL";
+    let connection = Connection::open(path).unwrap();
+    connection
+        .execute_batch(&format!(
+            "CREATE TABLE VersionInfo (database_version INTEGER);
+             INSERT INTO VersionInfo VALUES (1);
+             CREATE TABLE Data_Car (Id INTEGER PRIMARY KEY, MediaName TEXT, Year INT, BaseCost INT, NotAvailableInAutoshow INT, PowertrainID INT, NumGears INT, EngineConfigID INT, CylinderID INT, AspirationTypeId INT, Displacement INT);
+             INSERT INTO Data_Car VALUES (10,'AAA_Fast_20',2020,50000,0,2,6,1,8,1,4000),(11,'BBB_Volt_22',2022,90000,1,5,1,6,0,0,0),(12,'CCC_Old_70',1970,9000,0,2,4,3,4,1,2000);
+             CREATE TABLE List_EngineConfig (ConfigID INTEGER PRIMARY KEY, EngineConfig TEXT);
+             INSERT INTO List_EngineConfig VALUES (1,'V'),(3,'I'),(6,'E');
+             CREATE TABLE Data_Engine (EngineID INTEGER PRIMARY KEY, MediaName TEXT, EngineName TEXT, EngineGraphingMaxPower REAL, ConfigID INT, CylinderID INT, \"EngineMass-kg\" REAL);
+             INSERT INTO Data_Engine VALUES (100,'AAA_Fast_20','4.0 V8',400,1,8,200),(101,'CCC_Old_70','2.0 I4',90,3,4,120),(102,'ZZZ_Race','Race V8',900,1,8,150);
+             CREATE TABLE Data_Motor (MotorID INTEGER PRIMARY KEY, MediaName TEXT, MotorName TEXT, MotorGraphingMaxPower REAL);
+             INSERT INTO Data_Motor VALUES (200,'BBB_Volt_22','Dual',500);
+             CREATE TABLE List_UpgradeEngine ({upgrade}, EngineID INT);
+             INSERT INTO List_UpgradeEngine (Id,Ordinal,Level,IsStock,ManufacturerID,EngineID) VALUES (10000,10,0,1,7,100),(12000,12,0,1,8,101);
+             CREATE TABLE List_UpgradeMotor ({upgrade}, MotorID INT);
+             INSERT INTO List_UpgradeMotor (Id,Ordinal,Level,IsStock,ManufacturerID,MotorID) VALUES (11000,11,0,1,9,200);
+             CREATE TABLE List_UpgradeMotorParts (Id INTEGER PRIMARY KEY, MotorID INT, Level INT, IsStock INT, TorqueScale REAL);
+             INSERT INTO List_UpgradeMotorParts VALUES (1,200,0,1,1),(2,200,1,0,1.1),(3,200,2,0,1.2);
+             CREATE TABLE List_UpgradeEngineCamshaft (Id INTEGER PRIMARY KEY, EngineID INT, Level INT, IsStock INT, RedlineRPM REAL, TorqueCurveMaxRPM REAL);
+             INSERT INTO List_UpgradeEngineCamshaft VALUES (1,100,0,1,7000,8000),(2,100,1,0,7500,9000);
+             CREATE TABLE List_UpgradeEngineTurboSingle (Id INTEGER PRIMARY KEY, EngineID INT, Level INT, IsStock INT, TorqueDropOffScale0 REAL, TorqueDropOffScale1 REAL);
+             INSERT INTO List_UpgradeEngineTurboSingle VALUES (1,100,1,0,0.8,0.4);
+             CREATE TABLE Data_Drivetrain (DrivetrainID INTEGER PRIMARY KEY, DrivetypeID INT);
+             INSERT INTO Data_Drivetrain VALUES (1,2),(2,3),(3,1);
+             CREATE TABLE List_UpgradeDrivetrain (Id INTEGER PRIMARY KEY, Ordinal INT, DrivetrainID INT, PowertrainId INT, ManufacturerId INT, MassDiff REAL, WeightDistDiff REAL, Level INT, Price INT, IsStock INT, releaseOrder INT);
+             INSERT INTO List_UpgradeDrivetrain (Id,Ordinal,DrivetrainID,PowertrainId,ManufacturerId,Level,IsStock) VALUES (10000,10,2,2,7,0,1),(11000,11,2,5,9,0,1),(12000,12,1,2,8,0,1),(99000,99,3,1,8,0,1);
+             CREATE TABLE List_UpgradeCarBody (Id INTEGER PRIMARY KEY, Ordinal INT, Level INT, CarBodyID INT, IsStock INT);
+             INSERT INTO List_UpgradeCarBody VALUES (10000,10,0,10000,1),(10001,10,1,10001,0);
+             CREATE TABLE List_UpgradeRimSizeFront ({upgrade}, FrontWheelDiameter INT);
+             INSERT INTO List_UpgradeRimSizeFront (Id,Ordinal,Level,IsStock,FrontWheelDiameter) VALUES (10000,10,0,1,18),(10001,10,1,0,19);
+             CREATE TABLE List_UpgradeCarBodyTireWidthFront ({body}, FrontTireWidth INT);
+             INSERT INTO List_UpgradeCarBodyTireWidthFront (Id,CarBodyId,Level,IsStock,FrontTireWidth) VALUES (10000,10000,0,1,225),(10100,10001,0,1,245);
+             CREATE TABLE List_UpgradeCarBodyTrackSpacingFront ({body}, Spacing REAL);
+             CREATE TABLE List_UpgradeCarBodyWeight (Id INTEGER PRIMARY KEY, CarBodyId INT, Level INT, IsStock INT, CMBackFront REAL);
+             INSERT INTO List_UpgradeCarBodyWeight VALUES (10000,10000,0,1,0.5),(10002,10000,2,0,0.5);
+             CREATE TABLE Notes (Text TEXT);"
+        ))
+        .unwrap();
+}
+
+#[test]
+fn cells_filters_and_statements() {
+    let folder = folder("browse");
+    let file = folder.join("a.sqlite");
+    sample(&file);
+    let before = std::fs::read(&file).unwrap();
+    let mut db = Database::open(&file).unwrap();
+    let request = Request { table: "Data_Car".into(), filters: vec![("Year".into(), ">2000".into())], sort: Some(("Year".into(), true)), ..Request::default() };
+    let page = db.page(&request).unwrap();
+    assert_eq!((page.total, page.rows[0].0, page.editable), (2, 11, true));
+    assert_eq!(db.page(&Request { table: "Data_Car".into(), search: "volt".into(), ..Request::default() }).unwrap().total, 1);
+    db.set_cell("Data_Car", 11, "BaseCost", &parse_value("123", "INT").unwrap()).unwrap();
+    assert!(parse_value("12a", "INT").is_err() && parse_value("0,5", "REAL") == Ok(Value::Real(0.5)));
+    let copy = db.add_row("Data_Car", Some(11)).unwrap();
+    assert_eq!(copy, 13);
+    db.delete_row("Data_Car", 12).unwrap();
+    let (names, rows, changes) = db.run("UPDATE Data_Car SET Year=1; SELECT COUNT(*) AS n FROM Data_Car").unwrap();
+    assert_eq!((names, rows, changes), (vec!["n".to_owned()], vec![vec!["3".to_owned()]], 3));
+    // A mistake undoes the whole run.
+    assert!(db.run("DELETE FROM Data_Car; SELECT nonsense").is_err() && db.run("ATTACH 'x' AS y").is_err());
+    assert_eq!(db.cars().unwrap().len(), 3);
+    assert!(db.export(&file).is_err());
+    db.export(&folder.join("b.sqlite")).unwrap();
+    assert_eq!(Database::open(&folder.join("b.sqlite")).unwrap().cars().unwrap().len(), 3);
+    assert_eq!(std::fs::read(&file).unwrap(), before, "the original was changed");
+    std::fs::write(folder.join("c.slt"), [7; 64]).unwrap();
+    assert!(Database::open(&folder.join("c.slt")).err().unwrap().0.contains("encrypted"));
+    assert_eq!(db.export_csv("Data_Car", &folder.join("c.csv")).unwrap(), 3);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn engines_wheels_and_restoring() {
+    let folder = folder("cars");
+    let file = folder.join("a.sqlite");
+    sample(&file);
+    let mut db = Database::open(&file).unwrap();
+    let cars = db.cars().unwrap();
+    assert_eq!((cars[0].engine.as_str(), cars[1].electric, cars[1].autoshow), ("4.0 V8", true, false));
+    assert_eq!(db.engines().unwrap()[0].kind, "V8");
+    assert_eq!(db.add_swaps(10, false, &[100, 101, 102]).unwrap(), 2);
+    assert!(db.add_swaps(11, false, &[100]).is_err());
+    db.set_stock_engine(10, 102).unwrap();
+    assert_eq!(db.fitted(10, false).unwrap(), [(102, true), (101, false)]);
+    assert!(db.remove_swap(10, false, 102).is_err());
+    db.remove_swap(10, false, 101).unwrap();
+    // Electric to combustion and back
+    db.set_stock_engine(11, 101).unwrap();
+    assert!(!db.cars().unwrap()[1].electric && db.fitted(11, true).unwrap().is_empty());
+    assert!(db.convert_to_electric(12, 200).is_err(), "there is no electric car left to copy from");
+    db.set_reference(&file).unwrap();
+    assert!(db.restore(11).unwrap() >= 3);
+    assert!(db.cars().unwrap()[1].electric && db.fitted(11, true).unwrap() == [(200, true)]);
+    db.convert_to_electric(12, 200).unwrap();
+    assert!(db.cars().unwrap()[2].electric);
+
+    let fitment = Fitment { rims_front: vec![21.0, 18.0, 20.0], width_front: vec![265.0, 285.0], track_front: vec![15.0], ..Fitment::default() };
+    assert_eq!(db.set_fitment(10, 10001, fitment).unwrap(), 3);
+    let now = db.fitment(10, 10001).unwrap();
+    // 18 inches come from the factory and are not offered twice.
+    assert_eq!((now.rims_front, now.width_front, now.track_front), (vec![20.0, 21.0], vec![265.0, 285.0], vec![15.0]));
+    assert!(db.fitment(10, 10000).unwrap().width_front.is_empty());
+    db.add_drive(10, true).unwrap();
+    assert!(db.add_drive(10, true).is_err());
+
+    let mut power = db.power(10, Some(100), None).unwrap();
+    assert_eq!((power.redline, power.boost_drop, power.weight_balance), (Some(7500.0), Some(0.8), Some(0.5)));
+    (power.redline, power.boost_drop) = (Some(8500.0), Some(1.6));
+    db.set_power(10, &power).unwrap();
+    let rows = db.run("SELECT RedlineRPM FROM List_UpgradeEngineCamshaft; SELECT TorqueDropOffScale1 FROM List_UpgradeEngineTurboSingle").unwrap().1;
+    assert_eq!(rows, [["0.8"]]);
+    assert_eq!(db.power(10, Some(100), None).unwrap().redline, Some(8500.0));
+    assert_eq!(db.set_price(None, 1).unwrap(), 3);
+    assert!(db.restore(10).unwrap() > 3);
+    assert_eq!(db.cars().unwrap()[0].price, 50000);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn mods_move_to_a_new_version() {
+    let folder = folder("merge");
+    let [old, new, modded, output] = ["old", "new", "mod", "out"].map(|n| folder.join(format!("{n}.sqlite")));
+    for path in [&old, &new, &modded] {
+        sample(path);
+    }
+    let run = |path: &Path, sql: &str| Connection::open(path).unwrap().execute_batch(sql).unwrap();
+    run(&new, "UPDATE VersionInfo SET database_version=2; INSERT INTO Data_Car (Id,MediaName) VALUES (20,'DDD_New_26'); UPDATE Data_Car SET Year=2021, BaseCost=60000 WHERE Id=10;");
+    run(&modded, "UPDATE Data_Car SET BaseCost=1 WHERE Id=10; UPDATE Data_Car SET NotAvailableInAutoshow=0 WHERE Id=11; DELETE FROM Data_Car WHERE Id=12;
+                  INSERT INTO List_UpgradeEngine (Id,Ordinal,EngineID,IsStock) VALUES (10001,10,102,0); INSERT INTO Notes VALUES ('hello'); CREATE TABLE Extra (Id INTEGER PRIMARY KEY); INSERT INTO Extra VALUES (5);");
+    let report = merge(&new, &modded, Some(&old), &output).unwrap();
+    assert_eq!(report.tables["Data_Car"], [0, 2, 1]);
+    assert_eq!((report.tables["List_UpgradeEngine"], report.tables["Notes"], report.tables["Extra"]), ([1, 0, 0], [1, 0, 0], [1, 0, 0]));
+    assert_eq!(report.conflicts.len(), 1, "{:?}", report.conflicts);
+    let mut db = Database::open(&output).unwrap();
+    let rows = db.run("SELECT Id,Year,BaseCost,NotAvailableInAutoshow FROM Data_Car WHERE Id IN (10,11,20) ORDER BY Id").unwrap().1;
+    assert_eq!(rows, [["10", "2021", "1", "0"], ["11", "2022", "90000", "0"], ["20", "NULL", "NULL", "NULL"]]);
+    assert_eq!(db.run("SELECT * FROM VersionInfo").unwrap().1, [["2"]]);
+    // Without the old version nothing of the update is overwritten.
+    std::fs::remove_file(&output).unwrap();
+    let report = merge(&new, &modded, None, &output).unwrap();
+    assert!(report.conflicts.is_empty() && !report.tables.contains_key("Data_Car"));
+    assert!(merge(&new, &modded, None, &new).is_err());
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_real_database_works_too() {
+    let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) else { return };
+    let mut db = Database::open(&file).unwrap();
+    db.set_reference(&file).unwrap();
+    let cars = db.cars().unwrap();
+    let (car, electric) = (cars.iter().find(|c| !c.electric).unwrap().id, cars.iter().find(|c| c.electric).unwrap().id);
+    let engines: Vec<i64> = db.engines().unwrap().iter().map(|e| e.id).collect();
+    println!("{} cars, {} engines", cars.len(), engines.len());
+    assert!(db.add_swaps(car, false, &engines[..40]).unwrap() >= 39);
+    db.set_stock_engine(electric, engines[5]).unwrap();
+    let motor = db.motors().unwrap()[0].id;
+    db.convert_to_electric(car, motor).unwrap();
+    let body = db.bodies(car).unwrap()[0];
+    let old = db.fitment(car, body).unwrap();
+    let mut new = old.clone();
+    new.lists().into_iter().enumerate().for_each(|(i, l)| l.push(if i < 2 { 27.0 } else if i < 4 { 405.0 } else { 33.0 }));
+    assert_eq!(db.set_fitment(car, body, new.clone()).unwrap(), 8, "{old:?}");
+    assert_eq!(db.fitment(car, body).unwrap().width_rear.last(), Some(&405.0));
+    db.set_price(None, 1).unwrap();
+    for id in [car, electric] {
+        assert!(db.restore(id).unwrap() > 2);
+    }
+    assert_eq!(db.fitment(car, body).unwrap(), old);
+    let left = db.run("SELECT COUNT(*) FROM (SELECT * FROM List_UpgradeEngine EXCEPT SELECT * FROM stockref.List_UpgradeEngine)").unwrap().1;
+    assert_eq!(left, [["0"]]);
+}

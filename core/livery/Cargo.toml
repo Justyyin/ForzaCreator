@@ -1,0 +1,11 @@
+[package]
+name = "forzacreator-livery"
+description = "Vinyl groups of Forza games, ported from Forza Livery Studio"
+version.workspace = true
+edition.workspace = true
+license = "AGPL-3.0-only"
+
+[dependencies]
+flate2 = "1"
+glam = "0.30"
+serde_json = "1"
