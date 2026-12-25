@@ -2,8 +2,9 @@
 
 use crate::{
     Error, Result,
+    bundle::{OwnedBundle, tag},
     carbin::{self, CarModel, CarScene},
-    err,
+    colors, err,
     inspect::{Kind, inspect},
     lamps,
     lights::{Lights, Placement, Presets},
@@ -13,6 +14,7 @@ use crate::{
     neon,
     physics::{Definition, Physics},
     texture::Texture,
+    tires::{self, NORMALIZED_RIM, WheelSize},
     xml,
     zip::Archive,
 };
@@ -49,6 +51,8 @@ pub struct Extras {
     pub light_files: [Option<Location>; 2],
     pub locators: Vec<(String, Mat4)>,
     pub physics: Vec<Definition>,
+    /// Paints the factory offers
+    pub paints: Vec<colors::Group>,
 }
 
 /// A model at its place. A wheel, for example, appears four times.
@@ -65,6 +69,8 @@ pub struct Instance {
     pub entry: Option<usize>,
     /// Placement as the car file has it, without the estimated size of wheels
     pub base: Mat4,
+    /// A tire: the instance of the wheel it sits on
+    pub wheel: Option<usize>,
 }
 
 enum Source {
@@ -87,11 +93,13 @@ pub struct Scene {
     /// By normalized path, with the name as written in the file.
     sources: HashMap<String, (String, Source)>,
     base_materials: HashMap<String, Material>,
+    /// Wheels stored without their real size
+    wheels: Vec<(usize, WheelSize)>,
 }
 
 impl Instance {
     fn plain(model: usize, helper: bool) -> Self {
-        Self { model, transform: Mat4::IDENTITY, part: "", stock: true, helper, entry: None, base: Mat4::IDENTITY }
+        Self { model, transform: Mat4::IDENTITY, part: "", stock: true, helper, entry: None, base: Mat4::IDENTITY, wheel: None }
     }
 }
 
@@ -322,6 +330,11 @@ impl Scene {
             let result = self.read(&self.sources[&key].1).and_then(|data| {
                 if has_extension(&key, "xml") {
                     self.extras.locators.extend(locators(&data)?);
+                } else if file_name(&key) == PAINTS {
+                    let bundle = OwnedBundle::parse(&data)?;
+                    if let Some(blob) = bundle.blobs.iter().find(|b| b.tag == tag::MANUFACTURER_COLORS) {
+                        self.extras.paints = colors::Colors::parse(blob)?.groups;
+                    }
                 } else if file_name(&key).contains("physics") {
                     self.extras.physics.extend(Physics::parse(&data)?.definitions);
                 } else {
@@ -384,7 +397,11 @@ impl Scene {
                     // Parts on the root bone ignore the placement in the car file.
                     entry: (!part.on_root_bone()).then_some(entry),
                     base,
+                    wheel: None,
                 });
+                if let Some(size) = self.wheel_size(&car, part, model) {
+                    self.wheels.push((self.instances.len() - 1, size));
+                }
             }
             if missing > 0 {
                 self.warnings.push(format!(
@@ -427,23 +444,58 @@ impl Scene {
 
     /// FH6 stores rims 1 m wide for an 11 inch wheel; the real size is in the encrypted car database.
     /// As in the original viewer it is estimated from the brake rotor behind the rim.
-    fn wheel_scale(&self, car: &CarScene, part: &CarModel, model: usize) -> Mat4 {
-        const NORMALIZED_RADIUS: f32 = 0.1397;
-        const INCH: f32 = 0.0254;
+    fn wheel_size(&self, car: &CarScene, part: &CarModel, model: usize) -> Option<WheelSize> {
         if !part.path.to_ascii_lowercase().contains("wheel") || !(0.12..0.16).contains(&self.radius(model)) {
-            return Mat4::IDENTITY;
+            return None;
         }
         let rotor = car.models.iter().find(|m| {
             m.bone_name.eq_ignore_ascii_case(&part.bone_name) && m.path.to_ascii_lowercase().contains("rotor")
         });
         let radius = rotor.and_then(|r| self.find_model(&r.path)).map(|m| self.radius(m));
-        let radius = radius.filter(|r| (0.05..0.4).contains(r)).unwrap_or(0.16);
         let offset = rotor.map(|r| (r.transform.w_axis.x - part.transform.w_axis.x).abs());
-        let offset = offset.filter(|o| (0.02..0.3).contains(o)).unwrap_or(0.11);
+        Some(WheelSize::estimate(radius, offset))
+    }
 
-        let inches = ((radius + 0.045) * 2.0 / INCH).round().clamp(14.0, 24.0);
-        let radial = inches * INCH / 2.0 / NORMALIZED_RADIUS;
-        Mat4::from_scale(Vec3::new((offset * 2.0).clamp(0.15, 0.40), radial, radial))
+    fn wheel_scale(&self, car: &CarScene, part: &CarModel, model: usize) -> Mat4 {
+        self.wheel_size(car, part, model).map_or(Mat4::IDENTITY, |size| {
+            let radial = size.rim_radius / NORMALIZED_RIM;
+            Mat4::from_scale(Vec3::new(size.rim_width, radial, radial))
+        })
+    }
+
+    /// Puts tires on the wheels: the model of the game, or a plain one. They are only shown and never saved.
+    pub fn add_tires(&mut self, game: Option<&Path>) {
+        if self.wheels.is_empty() {
+            return;
+        }
+        let shared = game.and_then(tires::find).and_then(|path| match tires::load(&path) {
+            Ok(model) => Some((path, model)),
+            Err(e) => {
+                self.warnings.push(format!("Tires: {e}. A plain tire is shown."));
+                None
+            }
+        });
+        let (path, template) = shared.unwrap_or_else(|| {
+            let mut scene = Self::from_objects("tire", vec![tires::plain()], Path::new("tire"));
+            (PathBuf::from("tire"), scene.models.remove(0).model)
+        });
+        let mut sizes: Vec<(WheelSize, usize)> = Vec::new();
+        for (wheel, size) in std::mem::take(&mut self.wheels) {
+            let known = sizes.iter().find(|s| s.0 == size).map(|s| s.1);
+            let model = known.unwrap_or_else(|| {
+                let mut model = template.clone();
+                for mesh in &mut model.meshes {
+                    mesh.positions.iter_mut().for_each(|p| *p = size.fit(*p));
+                    mesh.damaged = None;
+                    (mesh.min, mesh.max) = bounds(&mesh.positions);
+                }
+                self.models.push(SceneModel { path: "tire".into(), location: Location::File(path.clone()), model });
+                sizes.push((size, self.models.len() - 1));
+                self.models.len() - 1
+            });
+            let (transform, part, stock) = (self.instances[wheel].base, self.instances[wheel].part, self.instances[wheel].stock);
+            self.instances.push(Instance { transform, part, stock, wheel: Some(wheel), ..Instance::plain(model, false) });
+        }
     }
 
     /// Largest distance from the wheel axis (X).
@@ -566,12 +618,14 @@ fn material_by_name(name: &str) -> Material {
 
 /// Where the sides of a livery lie on the car
 const MASKS: &str = "masks.xml";
+const PAINTS: &str = "manufacturercolors.bin";
 
 fn is_extra(name: &str) -> bool {
     let leaf = file_name(name).to_ascii_lowercase();
     leaf.ends_with(".bin") && (leaf.contains("light") || leaf.contains("physicsdefinition"))
         || leaf.ends_with(".xml") && leaf.contains("locator")
         || leaf == MASKS
+        || leaf == PAINTS
 }
 
 /// Names and placements from a locators file. The game writes names such as "<root>" without escaping them.

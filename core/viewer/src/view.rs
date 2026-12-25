@@ -43,6 +43,7 @@ pub struct Options {
     pub color: [f32; 3],
     pub paint: [f32; 3],
     pub opacity: f32,
+    pub tires: bool,
     pub scene_light: bool,
     pub fully_lit: bool,
     /// Degrees, horizontal and vertical
@@ -193,6 +194,7 @@ impl Default for Options {
             color: [0.5; 3],
             paint: [0.62, 0.05, 0.07],
             opacity: 1.0,
+            tires: true,
             scene_light: true,
             fully_lit: false,
             light: SCENES[0].1.light,
@@ -246,6 +248,8 @@ pub struct View {
     /// Exploded view: how far the parts move apart
     pub explode: f32,
     pub history: History<Edits>,
+    /// Paint of the factory, by its place in the list of the car
+    pub factory: Option<usize>,
 }
 
 impl View {
@@ -269,6 +273,7 @@ impl View {
             posed: Vec::new(),
             explode: 0.0,
             history,
+            factory: None,
         };
         // Some files only have lower levels of detail.
         view.options.lod = (0..6).find(|&lod| view.has_lod(lod)).unwrap_or(0);
@@ -289,7 +294,7 @@ impl View {
     }
 
     fn instance_listed(&self, instance: &forzacreator_formats::scene::Instance) -> bool {
-        (instance.stock || self.options.upgrades) && (!instance.helper || self.options.helpers)
+        (instance.wheel.is_none() || self.options.tires) && (instance.stock || self.options.upgrades) && (!instance.helper || self.options.helpers)
     }
 
     fn mesh_listed(&self, mesh: &Mesh) -> bool {
@@ -344,6 +349,7 @@ impl View {
 
     pub fn export_items(&self, only_selected: bool) -> Vec<obj::Item> {
         self.visible()
+            .filter(|id| self.loaded.scene.instances[id.0].wheel.is_none())
             .filter(|&id| !only_selected || self.is_selected(id))
             .map(|id| obj::Item {
                 model: self.loaded.scene.instances[id.0].model,
@@ -391,6 +397,8 @@ impl View {
                 let glass = look.transparent && !options.single_color;
                 let color = if options.single_color {
                     options.color
+                } else if let Some(paint) = self.factory_paint(model, mesh, look.car_paint) {
+                    paint.to_array()
                 } else if look.car_paint {
                     options.paint
                 } else {
@@ -443,6 +451,22 @@ impl View {
             cut: options.cut,
         };
         renderer.draw(&self.camera, size, draws, scenery);
+    }
+
+    fn factory_paint(&self, model: usize, mesh: &Mesh, body: bool) -> Option<Vec3> {
+        let scene = &self.loaded.scene;
+        let group = scene.extras.paints.get(self.factory?)?;
+        let material = mesh.material.and_then(|m| scene.models[model].model.materials.get(m));
+        let base = material.and_then(|m| m.base.as_deref()).unwrap_or("").replace('\\', "/");
+        let text = format!("{} {} {} {base}", mesh.name, mesh.material_name, material.map_or("", |m| &m.name));
+        group.paint(&text.to_lowercase(), mesh.material, body)
+    }
+
+    /// Draws the files as they are saved, without the changes of the user.
+    pub fn draw_original(&mut self, renderer: &mut Renderer, size: [u32; 2]) {
+        let edits = std::mem::take(&mut self.edits);
+        self.draw(renderer, size);
+        self.edits = edits;
     }
 
     fn lamps(&self) -> Vec<Lamp> {
@@ -567,7 +591,7 @@ impl View {
     pub fn pick(&self, point: Vec2, aspect: f32) -> Option<MeshId> {
         let (origin, direction) = self.camera.ray(point, aspect);
         let mut best = (f32::INFINITY, None);
-        for id in self.visible() {
+        for id in self.visible().filter(|id| self.loaded.scene.instances[id.0].wheel.is_none()) {
             let inverse = self.transform(id).inverse();
             if !inverse.is_finite() {
                 continue;

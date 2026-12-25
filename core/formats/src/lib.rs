@@ -36,6 +36,7 @@ pub mod strings;
 pub mod texture;
 pub mod texture_write;
 pub mod minizip;
+pub mod tires;
 pub mod transform;
 pub mod validate;
 pub mod weather;

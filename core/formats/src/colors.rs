@@ -53,6 +53,22 @@ pub struct Entry {
     pub path: String,
 }
 
+impl Group {
+    /// The paint of a surface, or none when this choice leaves it as it is. `text` holds the lower-case names
+    /// of the mesh, its material and the file the material is based on.
+    pub fn paint(&self, text: &str, material: Option<usize>, body: bool) -> Option<Vec3> {
+        let named = |token: &str| {
+            let token = token.trim().replace('\\', "/").to_lowercase();
+            let leaf = token.rsplit('/').next().unwrap_or("");
+            let leaf = leaf.rsplit_once('.').map_or(leaf, |l| l.0);
+            !leaf.is_empty() && text.split([' ', '/', '.']).any(|word| word == leaf)
+        };
+        let masked = |e: &Entry| material.is_some_and(|m| m < 32 && e.mask >> m & 1 == 1);
+        let own = self.entries.iter().find(|e| e.parts.iter().any(|p| named(p)) || masked(e));
+        own.or_else(|| self.entries.first().filter(|_| body)).map(|e| e.color)
+    }
+}
+
 impl Colors {
     pub fn new(major: u8) -> Self {
         Self { version: (major, 0), groups: vec![Group::default()], ..Self::default() }
@@ -150,4 +166,22 @@ fn format(c: &mut Codec, s: &mut Colors) -> Result<()> {
         c.vec3(&mut g.secondary_color)
     })?;
     c.rest(&mut s.trailing)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_paint_finds_its_surfaces() {
+        let entry = |parts: &[&str], mask, color| Entry { parts: parts.iter().map(|p| p.to_string()).collect(), mask, color, path: String::new() };
+        let group = Group {
+            entries: vec![entry(&["carpaint"], 0, Vec3::X), entry(&["carpaint_secondary"], 0, Vec3::Y), entry(&[], 4, Vec3::Z)],
+            ..Group::default()
+        };
+        assert_eq!(group.paint("hood carpaint media/carpaint.materialbin", None, true), Some(Vec3::X));
+        assert_eq!(group.paint("roof carpaint_secondary", None, true), Some(Vec3::Y));
+        assert_eq!(group.paint("trim plastic", Some(2), false), Some(Vec3::Z));
+        assert_eq!(group.paint("trim plastic", Some(1), false), None);
+    }
 }

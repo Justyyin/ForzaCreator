@@ -16,10 +16,13 @@ use forzacreator_livery::{
 };
 use glam::{DAffine2, DVec2};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
     sync::Arc,
 };
+
+mod tools;
+use tools::{NewLivery, SaveDialog, Tool};
 
 /// Place in the tree: numbers of the children from the top
 type Spot = Vec<usize>;
@@ -60,6 +63,12 @@ pub struct LiveryPage {
     page: u16,
     color: [u8; 4],
     tracing: Option<Tracing>,
+    creating: Option<NewLivery>,
+    saving: Option<SaveDialog>,
+    tool: Tool,
+    /// Points of the outline being drawn
+    outline: Vec<DVec2>,
+    logo_textures: HashMap<u32, Option<egui::TextureHandle>>,
 }
 
 impl Default for LiveryPage {
@@ -84,6 +93,11 @@ impl Default for LiveryPage {
             page: 1,
             color: [230, 230, 235, 255],
             tracing: None,
+            creating: None,
+            saving: None,
+            tool: Tool::Select,
+            outline: Vec::new(),
+            logo_textures: HashMap::new(),
         }
     }
 }
@@ -124,23 +138,35 @@ impl LiveryPage {
             Ok(project) => {
                 shared.status = match &project.livery {
                     Some(livery) => {
-                        let note = if livery.0.legacy { ". This game's liveries can be viewed and saved as a project, but not exported" } else { "" };
-                        format!("Livery for car {}: {} layers{note}.", livery.0.car, project.root.count())
+                        format!("{} livery for car {}: {} layers.", livery.0.game(), livery.0.car, project.root.count())
                     }
                     None => format!("{} layers.", project.root.count()),
                 };
-                // The first side with something on it
-                self.side = if project.livery.is_some() { project.root.children().iter().position(|c| c.count() > 0).unwrap_or(0) } else { 0 };
-                self.revision += 1;
-                self.history = History::new(&project);
-                self.project = project;
-                self.file = Some(path.to_owned()).filter(|p| kit::has_extension(p, "3so"));
-                self.selected.clear();
-                self.open.clear();
-                self.fit = true;
+                self.start(project, Some(path));
             }
             Err(e) => shared.error(e),
         }
+    }
+
+    /// Shows another project.
+    fn start(&mut self, project: Project, path: Option<&Path>) {
+        // The first side with something on it
+        self.side = if project.livery.is_some() { project.root.children().iter().position(|c| c.count() > 0).unwrap_or(0) } else { 0 };
+        self.revision += 1;
+        self.history = History::new(&project);
+        self.project = project;
+        self.file = path.filter(|p| kit::has_extension(p, "3so")).map(Path::to_owned);
+        self.selected.clear();
+        self.open.clear();
+        self.outline.clear();
+        self.fit = true;
+        if let Some(livery) = &self.project.livery
+            && self.library.game != livery.0.game()
+        {
+            Arc::make_mut(&mut self.library).game = livery.0.game().into();
+            self.logo_textures.clear();
+        }
+        self.preview_paint();
     }
 
     fn save(&mut self, shared: &mut Shared, elsewhere: bool) {
@@ -332,22 +358,33 @@ impl LiveryPage {
         }
     }
 
-    fn bounds(&self, only_selected: bool) -> Option<(DVec2, DVec2)> {
+    /// Smallest rectangle around the shapes `wanted` chooses
+    fn extent(&self, layer: &Layer, wanted: impl Fn(&[usize]) -> bool) -> Option<(DVec2, DVec2)> {
         let (mut low, mut high) = (DVec2::INFINITY, DVec2::NEG_INFINITY);
-        let selected = &self.selected;
-        self.project.root.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, place, spot| {
-            if !self.is_shown(spot) {
+        layer.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, place, spot| {
+            let Kind::Shape { shape, logo, .. } = &layer.kind else { return };
+            if !wanted(spot) {
                 return;
             }
-            if only_selected && !(1..=spot.len()).any(|n| selected.contains(&spot[..n])) {
-                return;
-            }
-            let Kind::Shape { shape, .. } = &layer.kind else { return };
-            for v in &self.library.outline(*shape).vertices {
-                let p = place.transform_point2(DVec2::new(v[0].into(), v[1].into()));
+            let mut add = |x: f64, y: f64| {
+                let p = place.transform_point2(DVec2::new(x, y));
                 (low, high) = (low.min(p), high.max(p));
+            };
+            if let Some(picture) = logo.and_then(|id| self.library.logo(id)) {
+                let [x, y] = picture.half();
+                [(-x, -y), (x, -y), (x, y), (-x, y)].iter().for_each(|p| add(p.0, p.1));
+            } else {
+                let outline = self.library.outline(if logo.is_some() { 0 } else { *shape });
+                outline.vertices.iter().for_each(|v| add(v[0].into(), v[1].into()));
             }
         });
+        low.is_finite().then_some((low, high))
+    }
+
+    fn bounds(&self, only_selected: bool) -> Option<(DVec2, DVec2)> {
+        let chosen = |spot: &[usize]| !only_selected || (1..=spot.len()).any(|n| self.selected.contains(&spot[..n]));
+        let found = self.extent(&self.project.root, |spot| self.is_shown(spot) && chosen(spot));
+        let (mut low, mut high) = found.unwrap_or((DVec2::INFINITY, DVec2::NEG_INFINITY));
         if !only_selected && self.preview.shown {
             for p in self.preview.outline(self.side).iter().flatten() {
                 (low, high) = (low.min(*p), high.max(*p));
@@ -358,7 +395,7 @@ impl LiveryPage {
 
     // ------------------------------------------------------------ canvas
 
-    fn canvas(&mut self, ui: &mut Ui) {
+    fn canvas(&mut self, ui: &mut Ui, shared: &mut Shared) {
         let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let painter = ui.painter().with_clip_rect(rect);
         painter.rect_filled(rect, 10.0, Color32::from_gray(0x1F));
@@ -401,6 +438,17 @@ impl LiveryPage {
             painter.add(car);
         }
 
+        // Pictures of the logos in use
+        let mut used = BTreeSet::new();
+        self.project.root.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, _, spot| {
+            if let Kind::Shape { logo: Some(id), .. } = &layer.kind
+                && self.is_shown(spot)
+            {
+                used.insert(*id);
+            }
+        });
+        let pictures: HashMap<u32, egui::TextureHandle> = used.into_iter().filter_map(|id| Some((id, self.logo_texture(ui.ctx(), id)?))).collect();
+
         let pointer = response.interact_pointer_pos().map(to_world);
         let mut hit: Option<Spot> = None;
         let mut mesh = egui::Mesh::default();
@@ -408,6 +456,24 @@ impl LiveryPage {
         self.project.root.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, place, spot| {
             let Kind::Shape { shape, logo, color, mask } = &layer.kind else { return };
             if !self.is_shown(spot) {
+                return;
+            }
+            if let Some((texture, picture)) = logo.and_then(|id| Some((pictures.get(&id)?, self.library.logo(id)?))) {
+                painter.add(std::mem::take(&mut mesh));
+                let [x, y] = picture.half();
+                let corners = [(-x, y), (x, y), (x, -y), (-x, -y)].map(|(x, y)| place.transform_point2(DVec2::new(x, y)));
+                let mut image = egui::Mesh::with_texture(texture.id());
+                let tint = if *mask { Color32::from_rgba_unmultiplied(0x1F, 0x1F, 0x1F, color[3]) } else { Color32::from_white_alpha(color[3]) };
+                for (p, uv) in corners.iter().zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]) {
+                    image.vertices.push(egui::epaint::Vertex { pos: to_screen(*p), uv: pos2(uv.0, uv.1), color: tint });
+                }
+                image.add_triangle(0, 1, 2);
+                image.add_triangle(0, 2, 3);
+                painter.add(image);
+                let [a, b, c, d] = corners;
+                if pointer.is_some_and(|p| !layer.locked && (inside(p, [a, b, c]) || inside(p, [a, c, d]))) {
+                    hit = Some(spot.to_vec());
+                }
                 return;
             }
             let outline = self.library.outline(if logo.is_some() { 0 } else { *shape });
@@ -437,6 +503,21 @@ impl LiveryPage {
         painter.add(mesh);
         for (at, text) in logos {
             painter.text(at, egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(11.0), Color32::WHITE);
+        }
+
+        if !self.outline.is_empty() {
+            let line = Stroke::new(1.5, palette(ui).accent_text);
+            let points: Vec<Pos2> = self.outline.iter().map(|p| to_screen(*p)).chain(response.hover_pos()).collect();
+            painter.circle_stroke(points[0], 6.0, line);
+            painter.add(egui::Shape::line(points, line));
+        }
+        if self.tool != Tool::Select {
+            if response.dragged_by(egui::PointerButton::Middle) || response.dragged_by(egui::PointerButton::Secondary) {
+                let delta = response.drag_delta();
+                self.center -= DVec2::new(delta.x.into(), (-delta.y).into()) / zoom;
+            }
+            self.fill_input(ui, &response, shared, to_world, rect);
+            return self.wheel_zoom(ui, &response, zoom, to_world);
         }
 
         // Frame with handles around the selection
@@ -524,6 +605,10 @@ impl LiveryPage {
             // Into the group
             self.open.insert(spot);
         }
+        self.wheel_zoom(ui, &response, zoom, to_world);
+    }
+
+    fn wheel_zoom(&mut self, ui: &Ui, response: &egui::Response, zoom: f64, to_world: impl Fn(Pos2) -> DVec2) {
         if let Some(hover) = response.hover_pos() {
             let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let factor = f64::from((scroll * 0.004).exp() * pinch);
@@ -696,7 +781,11 @@ impl LiveryPage {
                 }
             }
             theme::line(ui);
+            if !some {
+                self.paint(ui);
+            }
             self.shapes(ui, shared);
+            self.logo_list(ui);
         });
     }
 
@@ -712,8 +801,10 @@ impl LiveryPage {
                 && let Some(folder) = rfd::FileDialog::new().pick_folder()
             {
                 match Library::load(&folder) {
-                    Ok(library) => {
+                    Ok(mut library) => {
+                        library.game.clone_from(&self.library.game);
                         self.library = Arc::new(library);
+                        self.logo_textures.clear();
                         self.revision += 1;
                         shared.settings.livery_shapes = folder.display().to_string();
                         shared.save();
@@ -805,14 +896,16 @@ impl ToolPage for LiveryPage {
                 Err(_) => shared.settings.livery_shapes.clear(),
             }
         }
-        self.trace_dialog(&ui.ctx().clone(), shared);
+        let ctx = ui.ctx().clone();
+        self.trace_dialog(&ctx, shared);
+        self.new_dialog(&ctx, shared);
+        self.save_dialog(&ctx, shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             let text = "Vinyl groups and liveries of whole cars: open, change and export them. Based on Forza Livery Studio by Arstz.";
             theme::page_header(ui, "Livery", text, |ui| {
                 let keys = kit::file_keys(ui);
                 if theme::button(ui, icon::FILE_PLUS, "New", Look::Ghost).clicked() || keys.new {
-                    let (library, preview) = (self.library.clone(), std::mem::take(&mut self.preview));
-                    *self = Self { library, preview, searched: self.searched, revision: self.revision + 1, ..Self::default() };
+                    self.ask_new();
                 }
                 if (theme::button(ui, icon::FOLDER_OPEN, "Open", Look::Ghost).on_hover_text("A .3so project, or the file C_group or C_livery of a game").clicked() || keys.open)
                     && let Some(path) = rfd::FileDialog::new().add_filter("All files", &["*"]).add_filter("Livery project", &["3so"]).pick_file()
@@ -833,6 +926,9 @@ impl ToolPage for LiveryPage {
                 if kit::command(ui, icon::EXPORT, "Export for the game", hint, self.project.root.count() > 0) {
                     self.export(shared);
                 }
+                if theme::button(ui, icon::GAME_CONTROLLER, "Save of the game", Look::Ghost).on_hover_text("Opens and adds liveries in the save of the Microsoft Store version").clicked() {
+                    self.ask_save(shared);
+                }
                 theme::separator(ui);
                 if self.history.buttons(ui, &mut self.project) {
                     self.selected.clear();
@@ -843,6 +939,19 @@ impl ToolPage for LiveryPage {
                     && let Some(path) = kit::pick("Pictures", &["png", "jpg", "jpeg", "bmp", "webp", "tga"])
                 {
                     self.tracing = Some(Tracing { path, colors: 8, detail: 64 });
+                }
+                for (tool, symbol, text, hint) in [
+                    (Tool::Outline, icon::PEN_NIB, "Draw and fill", "Click points or draw freely. Enter, a double click or the first point closes the outline"),
+                    (Tool::Bucket, icon::PAINT_BUCKET, "Fill area", "Fills an area enclosed by other shapes with the current color"),
+                ] {
+                    let look = if self.tool == tool { Look::Accent } else { Look::Ghost };
+                    if theme::button(ui, symbol, text, look).on_hover_text(hint).clicked() {
+                        self.tool = if self.tool == tool { Tool::Select } else { tool };
+                        self.outline.clear();
+                    }
+                }
+                if self.tool != Tool::Select {
+                    ui.color_edit_button_srgba_unmultiplied(&mut self.color).on_hover_text("Color of the filling");
                 }
                 if theme::button(ui, icon::CORNERS_OUT, "Fit", Look::Ghost).on_hover_text("Show everything (F)").clicked() {
                     self.fit = true;
@@ -922,9 +1031,9 @@ impl ToolPage for LiveryPage {
                             self.preview = preview;
                             self.fit |= had_car != self.preview.has_car();
                         });
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(below).id_salt("livery-canvas"), |ui| self.canvas(ui));
+                        ui.scope_builder(egui::UiBuilder::new().max_rect(below).id_salt("livery-canvas"), |ui| self.canvas(ui, shared));
                     }
-                    1 => self.canvas(ui),
+                    1 => self.canvas(ui, shared),
                     _ => kit::panel(ui, |ui| {
                         ui.set_height(ui.available_height());
                         if i == 0 { self.tree(ui) } else { self.properties(ui, shared) }
@@ -945,6 +1054,21 @@ impl ToolPage for LiveryPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
+        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("logos") {
+            let library = Library::load(Path::new(&std::env::var("FORZACREATOR_SHAPES").unwrap())).unwrap();
+            self.library = Arc::new(library);
+            self.project.set_paint(0, [Some([30, 60, 140]), None], 3);
+            for (i, id) in self.library.logos.ids("FH6").into_iter().skip(5).take(6).enumerate() {
+                let mut layer = Layer::shape(0, [255; 4]);
+                layer.kind = Kind::Shape { shape: 0, logo: Some(id), color: [255; 4], mask: false };
+                layer.transform.position = DVec2::new(i as f64 * 160.0 - 400.0, 200.0);
+                layer.transform.rotation = i as f64 * 15.0;
+                self.add(layer);
+            }
+            self.selected.clear();
+            self.fit = true;
+            return;
+        }
         if std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("car") {
             return;
         }

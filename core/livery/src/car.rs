@@ -4,7 +4,7 @@
 use crate::{
     Error, Kind, Layer, Project, Result, Transform, err,
     game::{self, Item, LOGO, items, middle},
-    shapes,
+    legacy, paint, shapes,
 };
 use flate2::read::ZlibDecoder;
 use glam::{DAffine2, DVec2};
@@ -24,7 +24,7 @@ const ARTWORK_HEADER: usize = 0x15;
 const BOUNDARY: usize = 17;
 /// Angle in the frame after a side, and in front of an empty one
 const ANGLES: [f32; 11] = [0.0, 0.0, 0.0, 180.0, 90.0, -90.0, 90.0, 0.0, 0.0, 180.0, 0.0];
-const EMPTY_ANGLES: [f32; 11] = [0.0, 0.0, 0.0, 0.0, 180.0, 90.0, -90.0, 90.0, 0.0, 0.0, 180.0];
+pub(crate) const EMPTY_ANGLES: [f32; 11] = [0.0, 0.0, 0.0, 0.0, 180.0, 90.0, -90.0, 90.0, 0.0, 0.0, 180.0];
 
 /// Most layers the games accept on a side
 pub fn most(section: usize) -> usize {
@@ -52,7 +52,7 @@ struct Section {
 pub struct Livery {
     pub raw: Vec<u8>,
     pub car: u32,
-    /// Older games store shapes differently. Such liveries can be looked at, but not written.
+    /// Games up to FH3 and Motorsport 7 store shapes differently.
     pub legacy: bool,
     /// Size of the packed parts in Motorsport
     block: Option<usize>,
@@ -113,7 +113,7 @@ pub fn open(file: &[u8], header: Option<Vec<u8>>) -> Result<Project> {
         Ok((raw, block)) if raw.starts_with(b"vlrc") => {
             let name = header.as_deref().and_then(game::header_name).unwrap_or("Livery".into());
             let livery = Livery::parse(raw, block)?;
-            Ok(Project { name, root: livery.root(), livery: Some(Shared(Arc::new(livery))), header, document: None })
+            Ok(Project { name, root: livery.root(), paint: livery.paint(), livery: Some(Shared(Arc::new(livery))), header, document: None })
         }
         _ => game::read(file, header),
     }
@@ -503,6 +503,35 @@ impl Livery {
         Layer::group("Project", sides.collect())
     }
 
+    pub fn paint(&self) -> Vec<paint::Material> {
+        paint::read(&self.raw, self.body.end)
+    }
+
+    /// Short name of the game
+    pub fn game(&self) -> &'static str {
+        if u32_at(&self.raw, 4) == Some(2) {
+            return if self.raw.get(41..45) == Some(TAG) { "FM2023" } else { "FH6" };
+        }
+        let paints = (self.raw.len() - self.body.end) / 40;
+        match (u32_at(&self.raw, 29), paints) {
+            (Some(..=4), _) => "FM5",
+            (Some(5), ..=25) => "FH2",
+            (Some(5), _) => "FM6",
+            (Some(6), _) => "FH3",
+            (Some(7), _) => "FM7",
+            (Some(8..=17), _) => "FH4",
+            _ => "FH5",
+        }
+    }
+
+    /// The same livery for another account. The games only load their player's own drafts from a save.
+    pub fn with_creator(&self, creator: [u8; 8]) -> Result<Self> {
+        let mut raw = self.raw.clone();
+        let at = if u32_at(&raw, 4) == Some(1) && raw.get(25..29) == Some(TAG) { 33 } else { return err("The creator of this livery cannot be changed") };
+        raw[at..at + 8].copy_from_slice(&creator);
+        Self::parse(raw, self.block)
+    }
+
     /// Number of sides that can carry artwork
     pub fn sides(&self) -> usize {
         self.sections.len()
@@ -516,9 +545,6 @@ impl Livery {
     }
 
     fn payload(&self, project: &Project) -> Result<Vec<u8>> {
-        if self.legacy {
-            return err("Liveries of FH2, FH3 and Motorsport 5 to 7 can be opened, but not written. Save the project instead");
-        }
         let count = self.sections.len();
         let mut sides: Vec<Option<&Layer>> = vec![None; count];
         for child in project.root.children() {
@@ -538,7 +564,9 @@ impl Livery {
         let old: Vec<Vec<Item>> = self.sections.iter().enumerate().map(|(i, s)| items(&s.layers, canvas(i).inverse())).collect();
         let same: Vec<bool> = new.iter().zip(&old).map(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.same(b))).collect();
         if same.iter().all(|s| *s) {
-            return Ok(self.raw.clone());
+            let mut raw = self.raw.clone();
+            paint::write(&mut raw, self.body.end, &project.paint);
+            return Ok(raw);
         }
         for (i, side) in new.iter().enumerate().filter(|(i, _)| !same[*i]) {
             let layers: usize = side.iter().map(Item::count).sum();
@@ -553,6 +581,25 @@ impl Livery {
         let mut counts = Vec::new();
         for (i, side) in new.iter().enumerate() {
             let section = &self.sections[i];
+            if self.legacy {
+                if same[i] {
+                    body.extend(&source[section.artwork.clone()]);
+                } else if side.is_empty() {
+                    body.extend([0; 6]);
+                } else {
+                    legacy::write_side(&mut body, side)?;
+                }
+                counts.push(if same[i] { section.count } else { side.iter().map(Item::count).sum::<usize>() as u32 });
+                if let Some(next) = self.sections.get(i + 1) {
+                    let between = &source[section.artwork.end..next.artwork.start];
+                    if between.len() == BOUNDARY && side.is_empty() == (section.count == 0) {
+                        body.extend(between);
+                    } else {
+                        boundary(&mut body, if side.is_empty() { 0.0 } else { ANGLES[i] });
+                    }
+                }
+                continue;
+            }
             if side.is_empty() {
                 counts.push(0);
                 let kept = &source[section.span.clone()];
@@ -583,7 +630,7 @@ impl Livery {
         }
 
         // Reads it back, so that nothing the game cannot open is written.
-        let check = sections(&body, false, &counts).ok_or_else(|| Error("The artwork could not be written. Nothing was changed".into()))?;
+        let check = sections(&body, self.legacy, &counts).ok_or_else(|| Error("The artwork could not be written. Nothing was changed".into()))?;
         for (i, (a, b)) in check.0.iter().zip(&new).enumerate() {
             let a = items(&a.layers, canvas(i).inverse());
             if !(a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.close(b))) {
@@ -601,6 +648,7 @@ impl Livery {
             let at = moved + self.counters - self.body.end + i * 4;
             out[at..at + 4].copy_from_slice(&count.to_le_bytes());
         }
+        paint::write(&mut out, moved, &project.paint);
         Ok(out)
     }
 
@@ -635,7 +683,7 @@ fn sections(body: &[u8], legacy: bool, counts: &[u32]) -> Option<(Vec<Section>, 
 
 // ---------------------------------------------------------------- writing
 
-fn boundary(out: &mut Vec<u8>, angle: f32) {
+pub(crate) fn boundary(out: &mut Vec<u8>, angle: f32) {
     out.extend([0; 8]);
     out.extend(1f32.to_le_bytes());
     out.extend(angle.to_le_bytes());
@@ -687,6 +735,11 @@ pub fn header(old: &[u8], before: u32, after: u32) -> Vec<u8> {
     let mut out = old.to_vec();
     if let Some(at) = game::header_count(old).filter(|at| u32_at(old, *at) == Some(before)) {
         out[at..at + 4].copy_from_slice(&after.to_le_bytes());
+        // Motorsport 7 repeats it behind the number of the car and its own.
+        let second = at + 32;
+        if u32_at(old, 0) == Some(2) && u32_at(old, second) == Some(before) {
+            out[second..second + 4].copy_from_slice(&after.to_le_bytes());
+        }
     }
     out
 }
@@ -873,7 +926,29 @@ mod tests {
         assert!(livery.legacy);
         let project = Project { root: livery.root(), ..Project::default() };
         assert_eq!(project.root.children()[0].count(), 2);
-        assert!(livery.write(&project).is_err());
+        // Unchanged sides keep their bytes, new ones come back.
+        let mut project = Project { livery: Some(Shared(Arc::new(livery))), ..project };
+        let source = project.livery.clone().unwrap().0;
+        assert_eq!(source.payload(&project).unwrap(), source.raw);
+        let cut = || masked(shape(102, 3.0, 4.0, 0.0, [0, 0, 0, 255]));
+        let inner = Layer::group("inner", vec![shape(103, 0.0, 10.0, 45.0, [1, 2, 3, 128]), cut()]);
+        let deep = Layer::group("outer", vec![inner.clone(), shape(101, -40.0, 0.0, 10.0, [200, 0, 0, 255]), inner.clone()]);
+        put(&mut project, 2, vec![shape(101, 5.0, 6.0, 7.0, [255, 0, 0, 255]), cut(), deep, Layer::group("mask", vec![cut(), cut()])]);
+        put(&mut project, SPOILER, vec![inner, shape(108, 20.0, 0.0, 90.0, [0, 0, 255, 255])]);
+        put(&mut project, 4, vec![shape(101, 48_000.0, 0.0, 0.0, [1, 1, 1, 255])]);
+        let again = Livery::parse(source.payload(&project).unwrap(), None).unwrap();
+        assert!(again.legacy);
+        assert_eq!((again.sections[0].count, again.sections[2].count), (2, 9));
+        let new = Project { root: again.root(), ..Project::default() };
+        for i in 0..BODY {
+            let list = |p: &Project| flat(&Project { root: p.root.children()[i].clone(), ..Project::default() });
+            let (a, b) = (list(&project), list(&new));
+            assert_eq!(a.len(), b.len(), "side {i}");
+            for (a, b) in a.iter().zip(&b) {
+                assert_eq!(a.2, b.2, "side {i}");
+                assert!(a.1.abs_diff_eq(b.1, 0.02), "{a:?} {b:?}");
+            }
+        }
     }
 
     #[test]

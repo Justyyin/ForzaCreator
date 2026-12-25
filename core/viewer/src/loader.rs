@@ -29,7 +29,13 @@ pub struct Loaded {
 }
 
 pub fn load(path: &Path, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
-    let scene = Scene::open(path, &|text| progress(text.to_owned()))?;
+    load_with(path, None, progress)
+}
+
+/// `game` is the folder of the game, for models and textures all cars share.
+pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
+    let mut scene = Scene::open(path, &|text| progress(text.to_owned()))?;
+    scene.add_tires(game);
     let looks: Vec<Vec<Look>> = scene
         .models
         .iter()

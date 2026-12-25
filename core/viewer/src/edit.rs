@@ -93,6 +93,9 @@ impl View {
     /// Placement with the changes, as it is saved and exported.
     pub fn placed(&self, (instance, mesh): MeshId) -> Mat4 {
         let placed = &self.loaded.scene.instances[instance];
+        if let Some(wheel) = placed.wheel {
+            return self.matrix_of(Target::Instance(wheel)) * placed.transform;
+        }
         if self.edits.is_empty() {
             return placed.transform;
         }

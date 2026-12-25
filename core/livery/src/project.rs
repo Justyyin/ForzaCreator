@@ -22,14 +22,27 @@ pub fn read(file: &[u8]) -> Result<Project> {
     // A livery that cannot be read any more does not keep the layers from opening.
     let source = document["livery_source"].as_str().filter(|s| !s.is_empty()).and_then(from_base64);
     let livery = source.and_then(|raw| car::Livery::parse(raw, None).ok()).map(|l| car::Shared(Arc::new(l)));
+    let mut paint = livery.as_ref().map(|l| l.0.paint()).unwrap_or_default();
+    for material in &mut paint {
+        if let Some(saved) = find(&document, material.hash) {
+            material.change(&saved);
+        }
+    }
     let header = document["source_header"].as_str().filter(|s| !s.is_empty()).and_then(from_base64);
     Ok(Project {
         livery,
+        paint,
         name: document["name"].as_str().unwrap_or("Untitled").into(),
         root: Layer::group("Project", children.iter().map(layer).collect()),
         header,
         document: Some(document),
     })
+}
+
+/// Paint as the original program stores it
+fn find(document: &Value, hash: u64) -> Option<Value> {
+    let list = document["livery_paint"]["materials"].as_array()?;
+    list.iter().find(|m| m["material_hash"].as_str().and_then(|h| u64::from_str_radix(h, 16).ok()) == Some(hash)).cloned()
 }
 
 fn layer(v: &Value) -> Layer {
@@ -123,6 +136,11 @@ pub fn write(project: &Project) -> Result<Vec<u8>> {
     if let Some(livery) = &project.livery {
         document.insert("is_livery".into(), json!(true));
         document.insert("car_id".into(), json!(livery.0.car));
+        let paint: Vec<Value> = project.paint.iter().map(crate::paint::Material::entry).collect();
+        let mut state = document.get("livery_paint").and_then(Value::as_object).cloned().unwrap_or_default();
+        state.insert("materials".into(), json!(paint));
+        state.entry("game").or_insert(json!(livery.0.game()));
+        document.insert("livery_paint".into(), Value::Object(state));
         document.insert("livery_source".into(), json!(to_base64(&livery.0.raw)));
     }
     if let Some(header) = &project.header {

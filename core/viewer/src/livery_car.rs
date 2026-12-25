@@ -61,6 +61,13 @@ impl CarPreview {
         }));
     }
 
+    pub fn set_paint(&mut self, color: [u8; 3]) {
+        if self.paint != color {
+            self.paint = color;
+            self.painted = vec![None; COUNT];
+        }
+    }
+
     pub fn has_car(&self) -> bool {
         self.sides.is_some()
     }

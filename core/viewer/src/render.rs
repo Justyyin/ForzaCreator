@@ -196,6 +196,9 @@ pub struct Renderer {
     textures: HashMap<String, wgpu::BindGroup>,
     white: wgpu::BindGroup,
     target: Option<Target>,
+    /// Pictures of the other panes, see [`Renderer::pane`]
+    others: Vec<Option<Target>>,
+    pane: usize,
 }
 
 impl Renderer {
@@ -420,6 +423,8 @@ impl Renderer {
             textures: HashMap::new(),
             white,
             target: None,
+            others: Vec::new(),
+            pane: 0,
         }
     }
 
@@ -756,6 +761,14 @@ impl Renderer {
             mirror_color: view(half, COLOR, SAMPLES, attachment),
             mirror_depth: view(half, DEPTH, SAMPLES, attachment),
         }
+    }
+
+    /// Chooses the picture that is drawn and read next, so several views of a scene can be on screen.
+    pub fn pane(&mut self, pane: usize) {
+        self.others.resize_with(self.others.len().max(pane + 1).max(self.pane + 1), || None);
+        self.others[self.pane] = self.target.take();
+        self.target = self.others[pane].take();
+        self.pane = pane;
     }
 
     pub fn size(&self) -> Option<[u32; 2]> {

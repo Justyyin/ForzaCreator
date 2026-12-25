@@ -56,7 +56,8 @@ struct Tab {
 pub struct ViewerPage {
     gpu: egui_wgpu::RenderState,
     renderer: Renderer,
-    picture: Option<egui::TextureId>,
+    pictures: Vec<egui::TextureId>,
+    split: Split,
     tabs: Vec<Tab>,
     active: usize,
     options: Options,
@@ -81,6 +82,40 @@ pub struct ViewerPage {
     settings_tab: SettingsTab,
     snap: bool,
     neon: NeonPanel,
+    /// Folder of the game, for the tires all cars share
+    game: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Split {
+    Off,
+    /// The saved file next to the changed one
+    Original,
+    /// The model from above, the front and the side next to it
+    Sides,
+}
+
+impl Split {
+    /// Places of the panes. The first one is the main view.
+    fn panes(self, all: Rect) -> Vec<Rect> {
+        const GAP: f32 = 2.0;
+        let part = |x: [f32; 2], y: [f32; 2]| {
+            let at = |t: egui::Vec2| all.min + t * all.size();
+            Rect::from_min_max(at(vec2(x[0], y[0])), at(vec2(x[1], y[1])))
+        };
+        let cut = |mut r: Rect, left: bool, top: bool| {
+            r.min += vec2(if left { GAP } else { 0.0 }, if top { GAP } else { 0.0 });
+            r
+        };
+        match self {
+            Split::Off => vec![all],
+            Split::Original => vec![cut(part([0.5, 1.0], [0.0, 1.0]), true, false), part([0.0, 0.5], [0.0, 1.0])],
+            Split::Sides => {
+                let side = |i: f32| cut(part([0.68, 1.0], [i / 3.0, (i + 1.0) / 3.0]), true, i > 0.0);
+                vec![part([0.0, 0.68], [0.0, 1.0]), side(0.0), side(1.0), side(2.0)]
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -107,7 +142,8 @@ impl ViewerPage {
         Self {
             renderer: Renderer::new(&gpu.device, &gpu.queue),
             gpu,
-            picture: None,
+            pictures: Vec::new(),
+            split: Split::Off,
             tabs: Vec::new(),
             active: 0,
             options: Options::default(),
@@ -131,6 +167,7 @@ impl ViewerPage {
             settings_tab: SettingsTab::Scene,
             snap: false,
             neon: NeonPanel::default(),
+            game: None,
         }
     }
 
@@ -143,7 +180,7 @@ impl ViewerPage {
             return;
         }
         self.loading = Some(path.file_name().unwrap_or_default().to_string_lossy().into_owned());
-        let (sender, ctx) = (self.messages.0.clone(), ctx.clone());
+        let (sender, ctx, game) = (self.messages.0.clone(), ctx.clone(), self.game.clone());
         std::thread::spawn(move || {
             let progress = {
                 let (sender, ctx) = (sender.clone(), ctx.clone());
@@ -153,7 +190,7 @@ impl ViewerPage {
                 }
             };
             // A bug in a file reader must not leave the window waiting forever.
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| loader::load(&path, &progress)));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| loader::load_with(&path, game.as_deref(), &progress)));
             let result = match result {
                 Ok(result) => result.map_err(|e| e.to_string()),
                 Err(_) => Err("The file could not be read because of an internal error".into()),
@@ -164,6 +201,10 @@ impl ViewerPage {
     }
 
     pub fn receive(&mut self, shared: &mut Shared) {
+        let game = shared.settings.game_paths.get("FH6").filter(|p| !p.is_empty()).map(PathBuf::from);
+        if self.game != game {
+            self.game = game;
+        }
         while let Ok(message) = self.messages.1.try_recv() {
             match message {
                 Message::Progress(text) => self.loading = Some(text),
@@ -196,7 +237,8 @@ impl ViewerPage {
 
     fn add(&mut self, shared: &mut Shared, path: PathBuf, loaded: Loaded) {
         let mut tree = Node::default();
-        for (i, model) in loaded.scene.models.iter().enumerate() {
+        let tire = |m: usize| loaded.scene.instances.iter().any(|i| i.model == m && i.wheel.is_some());
+        for (i, model) in loaded.scene.models.iter().enumerate().filter(|(i, _)| !tire(*i)) {
             let mut node = &mut tree;
             for part in model.path.split('/').filter(|p| !p.is_empty()) {
                 node = node.children.entry(part.to_owned()).or_default();
@@ -217,6 +259,7 @@ impl ViewerPage {
         if let Some(old) = old {
             view.camera = old.view.camera;
             view.neon = old.view.neon;
+            view.factory = old.view.factory.filter(|f| *f < view.loaded.scene.extras.paints.len());
             open_nodes = old.open_nodes;
         }
         self.tabs.push(Tab { path, view, tree, open_nodes, motion: MotionPanel::default() });
@@ -488,7 +531,7 @@ impl ViewerPage {
                     });
                 });
                 theme::line(ui);
-                theme::missing(ui, |ui| menu_item(ui, icon::PALETTE, "Manufacturer Colors"));
+                self.factory_paints(ui);
                 ui.checkbox(&mut self.show_uv, "UV Maps").on_hover_text("Texture layout of the selected mesh");
             });
             theme::separator(ui);
@@ -526,6 +569,13 @@ impl ViewerPage {
                 ui.checkbox(&mut self.options.normals, "Normals");
                 ui.checkbox(&mut self.options.boxes, "Bounding Boxes");
                 theme::line(ui);
+                ui.label(RichText::new("Split view").size(12.0).color(palette(ui).secondary));
+                let before = self.split;
+                ui.radio_value(&mut self.split, Split::Off, "Off");
+                ui.radio_value(&mut self.split, Split::Original, "Original and changed").on_hover_text("Left the saved file, right your changes");
+                ui.radio_value(&mut self.split, Split::Sides, "Top, front and side");
+                self.redraw |= before != self.split;
+                theme::line(ui);
                 ui.checkbox(&mut self.show_notes, "Notes");
             });
         });
@@ -534,6 +584,37 @@ impl ViewerPage {
         if sized_button(ui, icon::SLIDERS_HORIZONTAL, text("Settings"), kind, vec2(0.0, COMPACT)).on_hover_text("Scene, camera and light").clicked() {
             self.settings_open = !self.settings_open;
         }
+    }
+
+    /// The paint choices stored with the car.
+    fn factory_paints(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("Manufacturer Colors").size(12.0).color(palette(ui).secondary));
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            ui.label(RichText::new("Open a car first.").size(12.0));
+            return;
+        };
+        let View { loaded, factory, .. } = &mut tab.view;
+        let paints = &loaded.scene.extras.paints;
+        if paints.iter().all(|p| p.entries.is_empty()) {
+            ui.label(RichText::new("The open file contains none.").size(12.0));
+            return;
+        }
+        let before = *factory;
+        egui::ScrollArea::vertical().id_salt("factory paints").max_height(220.0).show(ui, |ui| {
+            ui.radio_value(factory, None, "Own color");
+            for (i, paint) in paints.iter().enumerate().filter(|(_, p)| !p.entries.is_empty()) {
+                ui.horizontal(|ui| {
+                    ui.radio_value(factory, Some(i), format!("Paint {}", i + 1));
+                    for entry in paint.entries.iter().take(6) {
+                        let (rect, response) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                        let [r, g, b] = entry.color.to_array().map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+                        ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(r, g, b));
+                        response.on_hover_text(if entry.parts.is_empty() { "Chosen by material number".into() } else { entry.parts.join(", ") });
+                    }
+                });
+            }
+        });
+        self.redraw |= before != *factory;
     }
 
     fn settings_panel(&mut self, ui: &mut Ui, shared: &mut Shared) {
@@ -769,7 +850,11 @@ impl ViewerPage {
                 color_button(ui, &mut o.paint);
             });
         });
-        theme::missing(ui, |ui| ui.checkbox(&mut false, "Show tires"));
+        ui.checkbox(&mut o.tires, "Show tires").on_hover_text(if self.game.is_some() {
+            "The tire all cars of the game share, sized for each rim. For cars whose rims are stored without a real size (FH6)."
+        } else {
+            "A plain tire, sized for each rim. With the FH6 folder in Game Setup the tire of the game is shown. For cars whose rims are stored without a real size (FH6)."
+        });
         let Some(tab) = self.tabs.get_mut(self.active) else { return };
         theme::line(ui);
         ui.label(strong("Exploded view", 13.0));
@@ -1136,13 +1221,16 @@ impl ViewerPage {
         self.options.outline = shared.settings.highlight != "fill";
         self.options.fill = shared.settings.highlight != "outline";
 
-        let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let (whole, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        let panes = if self.tabs.is_empty() { vec![whole] } else { self.split.panes(whole) };
+        let rect = panes[0];
+        let response = ui.interact(rect, ui.scope_id().with("main view"), Sense::click_and_drag());
         let size = rect.size();
         if size.x < 1.0 || size.y < 1.0 {
             return;
         }
         let [r, g, b] = self.options.background;
-        ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(r, g, b));
+        ui.painter().rect_filled(whole, 0.0, if panes.len() > 1 { Color32::BLACK } else { Color32::from_rgb(r, g, b) });
         let aspect = size.x / size.y;
         let Some(tab) = self.tabs.get_mut(self.active) else {
             if self.loading.is_none() {
@@ -1221,6 +1309,14 @@ impl ViewerPage {
             view.frame_selected(aspect);
             self.redraw = true;
         }
+        for (i, pane) in panes.iter().enumerate().skip(1) {
+            // The original turns together with the changed model.
+            let response = ui.interact(*pane, ui.scope_id().with(("pane", i)), Sense::click_and_drag());
+            if self.split == Split::Original && response.dragged() {
+                view.camera.orbit(vec(response.drag_delta()));
+                self.redraw = true;
+            }
+        }
         if self.options.weather != [0.0; 3] {
             // Swathes, drops and flakes move.
             self.options.time = ui.input(|i| i.time) as f32 % 3600.0;
@@ -1243,23 +1339,50 @@ impl ViewerPage {
         }
         self.aspect = aspect;
 
-        let pixels = size * ui.ctx().pixels_per_point();
-        let pixels = [pixels.x.round() as u32, pixels.y.round() as u32];
-        if self.redraw || self.renderer.size() != Some(pixels) {
-            view.draw(&mut self.renderer, pixels);
+        let scale = ui.ctx().pixels_per_point();
+        let pixels = |r: &Rect| [(r.width() * scale).round() as u32, (r.height() * scale).round() as u32];
+        self.renderer.pane(0);
+        if self.redraw || self.renderer.size() != Some(pixels(&rect)) || self.pictures.len() < panes.len() {
+            for (i, pane) in panes.iter().enumerate().rev() {
+                self.renderer.pane(i);
+                let camera = view.camera.clone();
+                match (self.split, i) {
+                    (Split::Original, 1) => view.draw_original(&mut self.renderer, pixels(pane)),
+                    (Split::Sides, 1..) => {
+                        view.camera.look_from([Vec3::Y, Vec3::Z, Vec3::X][i - 1]);
+                        view.camera.orthographic = true;
+                        view.frame_all(pane.width() / pane.height().max(1.0));
+                        view.draw(&mut self.renderer, pixels(pane));
+                    }
+                    _ => view.draw(&mut self.renderer, pixels(pane)),
+                }
+                view.camera = camera;
+            }
             self.redraw = false;
-            if let Some(result) = self.renderer.result() {
-                let mut painter = self.gpu.renderer.write();
-                let filter = wgpu::FilterMode::Linear;
-                match self.picture {
-                    Some(id) => painter.update_egui_texture_from_wgpu_texture(&self.gpu.device, result, filter, id),
-                    None => self.picture = Some(painter.register_native_texture(&self.gpu.device, result, filter)),
+            let mut painter = self.gpu.renderer.write();
+            let filter = wgpu::FilterMode::Linear;
+            for i in 0..panes.len() {
+                self.renderer.pane(i);
+                let Some(result) = self.renderer.result() else { continue };
+                match self.pictures.get(i) {
+                    Some(id) => painter.update_egui_texture_from_wgpu_texture(&self.gpu.device, result, filter, *id),
+                    None => self.pictures.push(painter.register_native_texture(&self.gpu.device, result, filter)),
                 }
             }
+            self.renderer.pane(0);
         }
-        if let Some(texture) = self.picture {
+        let titles: &[&str] = match self.split {
+            Split::Off => &[],
+            Split::Original => &["Changed", "Original"],
+            Split::Sides => &["", "Top", "Front", "Side"],
+        };
+        for (i, (pane, texture)) in panes.iter().zip(&self.pictures).enumerate() {
             let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-            ui.painter().image(texture, rect, uv, Color32::WHITE);
+            ui.painter().image(*texture, *pane, uv, Color32::WHITE);
+            if let Some(title) = titles.get(i).filter(|t| !t.is_empty()) {
+                let place = pane.center_bottom() - vec2(0.0, 10.0);
+                ui.painter().text(place, egui::Align2::CENTER_BOTTOM, title, egui::FontId::proportional(12.0), Color32::from_gray(210));
+            }
         }
         if let Some(tool) = self.tool {
             let hovered = response.hover_pos().and_then(|p| view.handle_at(rect, tool, p));

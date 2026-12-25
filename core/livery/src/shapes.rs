@@ -1,10 +1,10 @@
 //! Outlines of the shapes. The exact ones belong to the game; they come from the assets of Forza Livery Studio when
 //! the user has it. Without them the simple shapes are calculated and the others appear as frames.
 
-use crate::{Error, Result, err};
+use crate::{Error, Result, err, logos::{Logos, Picture}};
 use flate2::read::GzDecoder;
 use serde_json::Value;
-use std::{collections::HashMap, f64::consts::TAU, io::Read, path::Path};
+use std::{collections::HashMap, f64::consts::TAU, io::Read, path::Path, sync::Arc};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Outline {
@@ -54,6 +54,9 @@ pub struct Library {
     names: HashMap<u16, String>,
     /// The exact shapes are loaded
     pub complete: bool,
+    pub logos: Logos,
+    /// Game whose logos are shown
+    pub game: String,
 }
 
 impl Library {
@@ -123,7 +126,12 @@ impl Library {
             let read = |(id, v): (String, Value)| Some((id.parse().ok()?, v["name"].as_str()?.to_owned()));
             library.names = names.into_iter().filter_map(read).collect();
         }
+        library.logos = Logos::load(folder).unwrap_or_default();
         Ok(library)
+    }
+
+    pub fn logo(&self, id: u32) -> Option<Arc<Picture>> {
+        self.logos.picture(&self.game, id)
     }
 
     /// The outline, or a frame for shapes that are not known here

@@ -1,7 +1,7 @@
 //! Puts the artwork of a livery on the model of a car. Every side is a drawing area of 2048 x 1024 units that is
 //! projected onto the car from outside. Where it goes and what it covers comes from the files LiveryMasks of the car.
 
-use crate::{Kind, Layer, car::SECTIONS, shapes::Library};
+use crate::{Kind, Layer, car::SECTIONS, logos::Picture, shapes::Library};
 use glam::{DAffine2, DMat2, DVec2, DVec3};
 use std::array::from_fn;
 
@@ -460,6 +460,9 @@ fn draw(layer: &Layer, above: DAffine2, library: &Library, cover: &mut Cover, pa
         layer.children().iter().for_each(|c| draw(c, place, library, cover, paint));
         return;
     };
+    if let Some(picture) = logo.and_then(|id| library.logo(id)) {
+        return draw_logo(&layer.kind, &picture, place, cover.size, paint);
+    }
     let outline = library.outline(if logo.is_some() { 0 } else { *shape });
     let points: Vec<DVec2> = outline.vertices.iter().map(|v| place.transform_point2(DVec2::new(v[0].into(), v[1].into()))).collect();
     let mut touched: Option<[usize; 4]> = None;
@@ -479,6 +482,46 @@ fn draw(layer: &Layer, above: DAffine2, library: &Library, cover: &mut Cover, pa
             }
         }
     }
+}
+
+fn draw_logo(kind: &Kind, picture: &Picture, place: DAffine2, size: [usize; 2], paint: Paint) {
+    let Kind::Shape { color, mask, .. } = kind else { return };
+    let half = DVec2::from(picture.half());
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| place.transform_point2(half * DVec2::new(x, y)));
+    let low = corners.into_iter().fold(DVec2::INFINITY, DVec2::min).max(DVec2::ZERO);
+    let high = corners.into_iter().fold(DVec2::NEG_INFINITY, DVec2::max).ceil().min(DVec2::new(size[0] as f64, size[1] as f64));
+    let back = place.inverse();
+    if !back.is_finite() || low.x >= high.x || low.y >= high.y {
+        return;
+    }
+    for y in low.y as usize..high.y as usize {
+        for x in low.x as usize..high.x as usize {
+            let p = back.transform_point2(DVec2::new(x as f64 + 0.5, y as f64 + 0.5)) / half;
+            if p.abs().max_element() < 1.0 {
+                let [r, g, b, a] = picture.at((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0);
+                let kind = Kind::Shape { shape: 0, logo: None, color: [r, g, b, color[3]], mask: *mask };
+                paint((y * size[0] + x, &kind), f32::from(a) / 255.0);
+            }
+        }
+    }
+}
+
+/// Any part of the artwork as a picture: colors with opacity, from the top left
+pub fn view(layers: &[Layer], library: &Library, low: DVec2, high: DVec2, size: [usize; 2], ground: [u8; 4]) -> Vec<u8> {
+    let scale = DVec2::new(size[0] as f64, size[1] as f64) / (high - low);
+    let to_pixels = DAffine2 { matrix2: DMat2::from_diagonal(DVec2::new(scale.x, -scale.y)), translation: DVec2::new(-low.x * scale.x, high.y * scale.y) };
+    let ground = ground.map(f32::from);
+    let mut pixels = vec![ground; size[0] * size[1]];
+    let mut cover = Cover { values: vec![0.0; size[0] * size[1]], size };
+    for layer in layers {
+        draw(layer, to_pixels, library, &mut cover, &mut |at, share| {
+            let Kind::Shape { color, mask, .. } = at.1 else { return };
+            let new = if *mask { ground } else { [f32::from(color[0]), f32::from(color[1]), f32::from(color[2]), 255.0] };
+            let share = share * f32::from(color[3]) / 255.0;
+            (0..4).for_each(|c| pixels[at.0][c] += (new[c] - pixels[at.0][c]) * share);
+        });
+    }
+    pixels.into_iter().flat_map(|p| p.map(|v| v.round() as u8)).collect()
 }
 
 #[cfg(test)]

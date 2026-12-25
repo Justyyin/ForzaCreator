@@ -209,7 +209,7 @@ pub fn read(file: &[u8], header: Option<Vec<u8>>) -> Result<Project> {
         mask_previous(&mut children);
     }
     let name = header.as_deref().and_then(header_name).unwrap_or("Vinyl group".into());
-    Ok(Project { name, root: Layer::group("Project", children), document: None, header, livery: None })
+    Ok(Project { name, root: Layer::group("Project", children), document: None, header, livery: None, paint: Vec::new() })
 }
 
 // ---------------------------------------------------------------- writing, third generation (FH4, FH5, FH6)
@@ -410,10 +410,12 @@ pub(crate) fn header_name(header: &[u8]) -> Option<String> {
     Some(String::from_utf16_lossy(&units)).filter(|n| !n.is_empty())
 }
 
-/// Where the number of layers stands in the file "header" of FH4 and later
+/// Where the number of layers stands in the file "header"
 pub(crate) fn header_count(header: &[u8]) -> Option<usize> {
     let number = |at: usize| Some(u32::from_le_bytes(header.get(at..at.checked_add(4)?)?.try_into().ok()?) as usize);
-    let (marker, category) = match number(0)? {
+    let version = number(0)?;
+    let (marker, category) = match version {
+        0..=2 => (1, 0),
         4 | 6 => (5, 0),
         7 => (9, 0),
         9 => (9, 4),
@@ -424,6 +426,9 @@ pub(crate) fn header_count(header: &[u8]) -> Option<usize> {
     for skip in [0, 0, 4 + 16 + 8] {
         at += skip;
         at = at.checked_add(4)?.checked_add(number(at)?.checked_mul(2)?)?;
+    }
+    if version < 2 {
+        return Some(at + 16 + version).filter(|at| at + 4 <= header.len());
     }
     at += 28;
     (header.get(at) == Some(&1)).then_some(at + marker + category)

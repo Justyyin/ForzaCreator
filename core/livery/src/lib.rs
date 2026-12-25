@@ -2,9 +2,15 @@
 //! (https://github.com/Arstz/ForzaLiveryStudio), GNU Affero General Public License 3.0. See LICENSE in this folder.
 
 pub mod car;
+pub mod create;
+pub mod fill;
 pub mod game;
 pub mod image;
+mod legacy;
+pub mod logos;
+pub mod paint;
 pub mod project;
+pub mod save;
 pub mod shapes;
 pub mod sides;
 
@@ -138,11 +144,13 @@ pub struct Project {
     pub header: Option<Vec<u8>>,
     /// The whole car this artwork belongs to
     pub livery: Option<car::Shared>,
+    /// Paint of that car
+    pub paint: Vec<paint::Material>,
 }
 
 impl Default for Project {
     fn default() -> Self {
-        Self { name: "Untitled".into(), root: Layer::group("Project", Vec::new()), document: None, header: None, livery: None }
+        Self { name: "Untitled".into(), root: Layer::group("Project", Vec::new()), document: None, header: None, livery: None, paint: Vec::new() }
     }
 }
 
