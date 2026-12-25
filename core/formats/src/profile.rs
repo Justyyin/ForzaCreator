@@ -1,7 +1,14 @@
-//! The save of a player (C_ProfileData of FH6), after it was decrypted: settings, progress, career and a database.
+//! The save of a player: C_ProfileData of FH6 after it was decrypted, or the folder of an FH2 save. Both hold settings,
+//! progress, career and a database.
 //! The layout follows the Forza Mod Tool by JXRDN and Draff. This module does not contain a decryption.
 
-use crate::{Result, bxml, err, reader::Reader, xml::Node};
+use crate::{
+    Result, bxml, err,
+    reader::Reader,
+    revision::{self, Revision},
+    xml::Node,
+};
+use std::path::{Path, PathBuf};
 
 const MARKERS: [u32; 4] = [0x4A8B_F2B6, 0xB602_61FC, 0x986C_A5CB, 0xA9F1_F729];
 
@@ -39,6 +46,8 @@ pub struct Profile {
     progress: Option<Node>,
     account: Option<u64>,
     records: Option<Vec<Record>>,
+    /// The files of an FH2 save
+    revision: Option<Revision>,
 }
 
 const KINDS: [&str; 18] = [
@@ -48,13 +57,17 @@ const KINDS: [&str; 18] = [
 const GROUPS: [u32; 2] = [15, 16];
 
 impl Property {
-    fn read(r: &mut Reader, depth: usize) -> Result<Self> {
-        let case = r.u8()?;
-        if depth > 64 || case > 1 || r.u32()? != 32 {
-            return err("The settings of this save have another layout");
-        }
+    /// `early`: FH2, which puts the name first
+    fn read(r: &mut Reader, depth: usize, early: bool) -> Result<Self> {
+        let (mut case, mut bits) = if early { (0, 0) } else { (r.u8()?, r.u32()?) };
         let length = r.u32()? as usize;
         let Ok(name) = String::from_utf8(r.bytes(length)?.to_vec()) else { return err("A setting has no readable name") };
+        if early {
+            (bits, case) = (r.u32()?, r.u8()?);
+        }
+        if depth > 64 || case > 1 || bits != 32 {
+            return err("The settings of this save have another layout");
+        }
         let kind = r.u32()?;
         let mut property = Self { name, case, kind, raw: Vec::new(), children: Vec::new() };
         let size = match kind {
@@ -71,7 +84,7 @@ impl Property {
             }
             15 | 16 => {
                 for _ in 0..r.u32()? {
-                    property.children.push(Self::read(r, depth + 1)?);
+                    property.children.push(Self::read(r, depth + 1, early)?);
                 }
                 return Ok(property);
             }
@@ -81,15 +94,22 @@ impl Property {
         Ok(property)
     }
 
-    fn write(&self, out: &mut Vec<u8>) {
-        out.push(self.case);
-        out.extend(32u32.to_le_bytes());
+    fn write(&self, out: &mut Vec<u8>, early: bool) {
+        let bits = 32u32.to_le_bytes();
+        if !early {
+            out.push(self.case);
+            out.extend(bits);
+        }
         out.extend((self.name.len() as u32).to_le_bytes());
         out.extend(self.name.as_bytes());
+        if early {
+            out.extend(bits);
+            out.push(self.case);
+        }
         out.extend(self.kind.to_le_bytes());
         if self.is_group() {
             out.extend((self.children.len() as u32).to_le_bytes());
-            self.children.iter().for_each(|c| c.write(out));
+            self.children.iter().for_each(|c| c.write(out, early));
         }
         out.extend(&self.raw);
     }
@@ -166,6 +186,24 @@ impl Property {
         };
         Ok(())
     }
+}
+
+/// The settings and what follows them, if this program can write them back the same
+fn read_settings(data: &[u8], early: bool) -> (Option<Vec<Property>>, Vec<u8>) {
+    let read = || -> Result<(Vec<Property>, Vec<u8>)> {
+        let mut r = Reader::new(data);
+        let count = r.u32()?;
+        let list = (0..count).map(|_| Property::read(&mut r, 0, early)).collect::<Result<Vec<_>>>()?;
+        let left = r.remaining();
+        Ok((list, r.bytes(left)?.to_vec()))
+    };
+    let same = |(list, after): &(Vec<Property>, Vec<u8>)| {
+        let mut out = (list.len() as u32).to_le_bytes().to_vec();
+        list.iter().for_each(|p| p.write(&mut out, early));
+        out.extend(after);
+        out == data
+    };
+    read().ok().filter(same).map_or((None, Vec::new()), |(p, a)| (Some(p), a))
 }
 
 /// Number the game gives a name
@@ -255,29 +293,53 @@ impl Profile {
         if r.remaining() > 0 || !sections[3].starts_with(b"SQLite format 3\0") {
             return err("The save has another layout than that of FH6");
         }
-        let settings = || -> Result<(Vec<Property>, Vec<u8>)> {
-            let mut r = Reader::new(&sections[0]);
-            let count = r.u32()?;
-            let list = (0..count).map(|_| Property::read(&mut r, 0)).collect::<Result<Vec<_>>>()?;
-            let left = r.remaining();
-            Ok((list, r.bytes(left)?.to_vec()))
-        };
+        let (properties, after_properties) = read_settings(&sections[0], false);
         // A part is only offered for changes if writing it gives the same bytes.
-        let (properties, after_properties) = settings().map_or((None, Vec::new()), |(p, a)| (Some(p), a));
         let progress = bxml::parse(&sections[1]).ok().filter(|p| bxml::write(p).is_ok_and(|d| d == sections[1]));
         let career = [true, false].into_iter().filter_map(|a| read_records(&sections[2], a).ok()).find(|c| write_records(c.0, &c.1) == sections[2]);
         let (account, records) = career.map_or((None, None), |c| (c.0, Some(c.1)));
-        let mut profile = Self { sections, properties, after_properties, progress, account, records };
-        if profile.settings_section().is_some_and(|s| s != profile.sections[0]) {
-            profile.properties = None;
+        Ok(Self { sections, properties, after_properties, progress, account, records, revision: None })
+    }
+
+    /// Opens a decrypted C_ProfileData, or an FH2 save by its folder or one of its files. Gives the place as well.
+    pub fn open(path: &Path) -> Result<(PathBuf, Self)> {
+        if !Revision::is_revision(path) {
+            if path.is_dir() {
+                return err("Choose the folder of an FH2 save that holds the file commit");
+            }
+            let data = std::fs::read(path).map_err(|e| crate::Error(format!("{}: {e}", path.display())))?;
+            return Ok((path.to_owned(), Self::parse(&data)?));
         }
-        Ok(profile)
+        let (folder, files) = Revision::open(path)?;
+        let sections = files.sections()?;
+        if !sections[3].starts_with(b"SQLite format 3\0") {
+            return err("The save has another layout than that of FH2");
+        }
+        let (properties, after_properties) = read_settings(&sections[0], true);
+        Ok((folder, Self { sections, properties, after_properties, progress: None, account: None, records: None, revision: Some(files) }))
+    }
+
+    /// FH2 saves are folders, those of FH6 single files.
+    pub fn is_folder(&self) -> bool {
+        self.revision.is_some()
+    }
+
+    /// Writes a new save: a folder for FH2, or a decrypted file for FH6.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let Some(files) = &self.revision else {
+            return std::fs::write(path, self.write()?).map_err(|e| crate::Error(format!("{}: {e}", path.display())));
+        };
+        let mut sections = self.sections.clone();
+        if let Some(settings) = self.settings_section() {
+            sections[0] = settings;
+        }
+        files.export(&sections, path)
     }
 
     fn settings_section(&self) -> Option<Vec<u8>> {
         let list = self.properties.as_ref()?;
         let mut out = (list.len() as u32).to_le_bytes().to_vec();
-        list.iter().for_each(|p| p.write(&mut out));
+        list.iter().for_each(|p| p.write(&mut out, self.is_folder()));
         out.extend(&self.after_properties);
         Some(out)
     }
@@ -329,7 +391,21 @@ impl Profile {
         if found.next().is_some() { None } else { Some(record) }
     }
 
+    /// Where the progress of an FH2 save holds a balance
+    fn early_balance(&self, kind: Balance) -> Option<std::ops::Range<usize>> {
+        let state = std::str::from_utf8(&self.sections[1]).ok()?;
+        match kind {
+            Balance::SkillPoints => revision::number(state, "SkillsState", "CurrentSkillTokensTotal"),
+            Balance::Wheelspins => revision::number(state, "TombolaState", "Spins"),
+            Balance::SuperWheelspins => None,
+        }
+    }
+
     pub fn balance(&mut self, kind: Balance) -> Option<i32> {
+        if self.is_folder() {
+            let place = self.early_balance(kind)?;
+            return std::str::from_utf8(&self.sections[1][place]).ok()?.parse().ok().filter(|v| *v >= 0);
+        }
         let value = balance(self.progress.as_mut()?, kind)?.0.attribute("value")?.parse().ok().filter(|v| *v >= 0)?;
         let fits = kind != Balance::SkillPoints || self.skill_record().is_some_and(|r| r.data[12..16] == i32::to_le_bytes(value));
         fits.then_some(value)
@@ -338,6 +414,12 @@ impl Profile {
     pub fn set_balance(&mut self, kind: Balance, value: i32) -> Result<()> {
         if self.balance(kind).is_none() {
             return err("This save does not store the value in a known way");
+        }
+        if self.is_folder()
+            && let Some(place) = self.early_balance(kind)
+        {
+            self.sections[1].splice(place, value.max(0).to_string().into_bytes());
+            return Ok(());
         }
         let Some((node, bought)) = self.progress.as_mut().and_then(|p| balance(p, kind)) else { return err("The value is missing") };
         if value < bought {
@@ -385,7 +467,7 @@ pub(crate) mod tests {
         (perks[0], perks[12]) = (1, 9);
         let record = |name: &str, data: Vec<u8>| Record { name: name.into(), serializer: name.into(), data };
         let mut settings = 1u32.to_le_bytes().to_vec();
-        main.write(&mut settings);
+        main.write(&mut settings, false);
         settings.extend(b"tail");
         let career = write_records(Some(2_533_274_000_000_000), &[record("Other", vec![5; 7]), record("CarPerkSaveState", perks)]);
         let sections = [settings, bxml::write(&root).unwrap(), career, b"SQLite format 3\0rest".to_vec()];
@@ -396,6 +478,40 @@ pub(crate) mod tests {
             out.extend(data);
         }
         out
+    }
+
+    #[test]
+    fn fh2_saves_are_changed() {
+        let leaf = |name: &str, kind: u32, raw: &[u8]| Property { name: name.into(), case: 0, kind, raw: raw.to_vec(), children: Vec::new() };
+        let main = Property { children: vec![leaf("Credits", 3, &[1, 0, 0, 0])], ..leaf("Main", 15, &[]) };
+        let mut settings = 1u32.to_le_bytes().to_vec();
+        main.write(&mut settings, true);
+        let base = std::env::temp_dir().join(format!("forzacreator-fh2-{}", std::process::id()));
+        let folder = base.join("revisions").join("0000000000000012");
+        revision::tests::sample(&folder, &settings);
+        // The newest revision is found from above, from a file and from the folder itself.
+        for path in [base.clone(), folder.clone(), folder.join("commit"), folder.join("data").join("ProfileData")] {
+            assert_eq!(Profile::open(&path).unwrap().0, folder);
+        }
+        let (_, mut save) = Profile::open(&folder).unwrap();
+        let same = base.join("same");
+        save.save(&same).unwrap();
+        for file in ["commit", "data/ProfileData", "data/SaveState", "data/PlayerDatabase"] {
+            assert_eq!(std::fs::read(same.join(file)).unwrap(), std::fs::read(folder.join(file)).unwrap(), "{file}");
+        }
+        assert!(save.save(&same).unwrap_err().to_string().contains("exists"));
+        save.setting("Main/Credits").unwrap().set("5000000").unwrap();
+        save.set_balance(Balance::SkillPoints, 900).unwrap();
+        save.set_balance(Balance::Wheelspins, 1000).unwrap();
+        assert!(save.balance(Balance::SuperWheelspins).is_none());
+        save.save(&base.join("new")).unwrap();
+        let (_, mut again) = Profile::open(&base.join("new")).unwrap();
+        assert_eq!((again.setting("Main/Credits").unwrap().value().as_str(), again.balance(Balance::SkillPoints), again.balance(Balance::Wheelspins)), ("5000000", Some(900), Some(1000)));
+        again.set_database([&b"SQLite format 3\0"[..], &[1; 100]].concat()).unwrap();
+        assert!(again.save(&base.join("big")).unwrap_err().to_string().contains("room"));
+        std::fs::write(folder.join("data/SaveState"), "x").unwrap();
+        assert!(Profile::open(&folder).unwrap_err().to_string().contains("checksums"));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

@@ -73,7 +73,7 @@ Opens and saves vinyl groups (`C_group`), the liveries of whole cars (`C_livery`
 1. Click *Open* and choose the file `C_livery` or `C_group` of the game, or a `.3so` project.
 2. With a whole car, choose the side with *Side*.
 3. Click *3D preview on the car*, then *Open car*. The car shows every change while you draw.
-4. Click *Export for the game* and choose an empty folder, or *Save of the game* to put the livery straight into a save of the Microsoft Store version (FH3, FH4, FH5, FM7). The app keeps a backup of the save index next to it.
+4. Click *Export for the game* and choose an empty folder, or *Save of the game* to put the livery straight into a save of the Microsoft Store version (FH3, FH4, FH5, FM7) or of the Azimuth emulator (FH2, FH3, FM5, FM6). The app keeps a backup of the save index next to it.
 
 Sides you do not change stay byte for byte as they were. Before a file is written, the app reads it back and compares it; if something does not match, nothing is saved. Liveries locked by their creator are not opened.
 
@@ -106,8 +106,13 @@ Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Ho
 | Mod Validator | Finds errors before the game does |
 | Zip Viewer | Opens, unpacks and builds the ZIPs of the game, also with LZX |
 | Car Editor, DB Browser, Merge Database | The car database: prices, engine swaps, power, wheels, tires, suspension, widebody kits, SQL, and carrying mods over to a new game version |
-| Save Editor | Credits, skill points, wheelspins, settings and garage of a decrypted FH6 save |
+| Save Editor | Credits, skill points, wheelspins, settings and garage of a decrypted FH6 save or an FH2 save of Azimuth |
 | BXML Editor, Car Scene XML, String Tables | XML and text files |
+
+### Save Editor
+![Save Editor](docs/pictures/save-editor.png)
+
+Open a decrypted `C_ProfileData` of FH6 or the `User_` folder of an FH2 save, change the values and click *Save a copy*. The original is never changed. Online play with changed saves can lead to a ban.
 
 ### Updates
 Once a day the app asks GitHub for the version number of the latest release. If there is a newer one it asks you, loads the package, checks its SHA-256 and replaces itself. You can switch this off on the Update page. Nothing about you or your files is sent.
@@ -122,7 +127,7 @@ The model formats are tested for Forza Motorsport 5, 6, 7 and 2023 and for Forza
 | `.minizip` | Archives of the open world | yes | no |
 | `.modelbin` | Meshes, materials, bones | yes | yes |
 | `.carbin` | Which parts a car consists of | yes | yes |
-| `.swatchbin`, `.dds` | Textures | yes, PC and some of the Xbox | yes, PC |
+| `.swatchbin`, `.dds` | Textures | yes, PC and Xbox One | yes, PC and Xbox One |
 | `.materialbin`, `.fxb` | Materials and effects | yes | yes |
 | `lights.bin`, `lightpresets.bin` | Lamps of a car | yes | yes |
 | `manufacturercolors.bin` | Factory paints | yes | yes |
@@ -133,6 +138,7 @@ The model formats are tested for Forza Motorsport 5, 6, 7 and 2023 and for Forza
 | `.clipd`, `.skeld`, `.gr2` | Animations | yes, see limits | no |
 | `.slt`, `.sqlite`, `.db` | Car database, decrypted | yes | yes |
 | `C_ProfileData` | Save of FH6, decrypted | yes | yes |
+| `commit` with `data` | Save of FH2 (Azimuth) | yes | yes |
 | `.fbx`, `.obj`, `.glb` | Models of 3D programs | yes | yes |
 
 ## Your files are safe
@@ -159,9 +165,10 @@ forzacreator --extract FOLDER FILE.zip      unpack a car archive
 - Encrypted files straight from the game folder cannot be read.
 - Encrypted saves and databases have to be decrypted with the original Forza Mod Tool on Windows first, and encrypted there again.
 - ZIPs with method 22 cannot be read; nobody has described the format.
-- Xbox textures: how the console spreads the layout "2D thin" over its memory is not published. The app tries all possible arrangements and only shows a picture that clearly fits together. Very small or plain textures can fail, and smaller mip levels are left out.
+- Xbox textures: cube maps, volumes and textures with several layers cannot be read. A new picture needs an existing Xbox texture, whose size and format it takes over.
 - Car liveries, animations, damage and the lights of own lamp models have only been tested with files made for that purpose, not with files of the game or in the game.
-- `.gr2` animations with Granny's first compression ("Oodle0"), and packed ones of consoles with swapped bytes, cannot be read.
+- Liveries can be saved straight into saves of the Microsoft Store version and of Azimuth. The saves of FH6 and of the Steam versions are not publicly described; use *Export for the game* there.
+- For packed `.gr2` files of consoles, the app tries every known byte order. If none gives readable data, it says so.
 - The Save Editor, saving into a save of the game, the Conversion Tool's copying of materials, packed `.gr2` files and Xbox textures have only been tested with files made for that purpose.
 - The Conversion Tool cannot convert shaders. A material whose shader is missing in the target game is replaced by the most similar one there, and the log says so.
 - The Linux packages were built on a Mac and have not been started on a real Linux computer yet.

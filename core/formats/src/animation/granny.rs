@@ -1,6 +1,6 @@
 //! gr2 files of older games: self-describing data in sections, also packed ones and those of consoles with swapped bytes.
 
-use super::{Bone, Clip, Content, Curve, Skeleton, Track, name_hash, oodle};
+use super::{Bone, Clip, Content, Curve, Skeleton, Track, name_hash, oodle, oodle0};
 use crate::{Error, Result, err, reader::Reader};
 use glam::{Mat3, Mat4, Quat, Vec3};
 use std::{borrow::Cow, collections::HashMap};
@@ -77,17 +77,62 @@ pub fn read(data: &[u8]) -> Result<Content> {
     } else {
         vec![8, 4]
     };
-    let mut last = Content::default();
-    for pointer in sizes {
-        last = content(data, pointer, big)?;
-        if !last.clips.is_empty() || !last.skeletons.is_empty() {
-            break;
+    // How packed data of consoles is turned around is not described for sure. Only the right order gives readable
+    // names and lists, so all are tried.
+    let orders: &[Order] = if big && is_packed(data)? { &[Order::Turned, Order::HeadTurned, Order::Plain] } else { &[Order::Plain] };
+    let mut last = Ok(Content::default());
+    for order in orders {
+        for &pointer in &sizes {
+            let new = content(data, pointer, big, *order);
+            if new.as_ref().is_ok_and(|c| !c.clips.is_empty() || !c.skeletons.is_empty()) {
+                return new;
+            }
+            if last.is_ok() {
+                last = new;
+            }
         }
     }
-    Ok(last)
+    if orders.len() > 1 {
+        return err("The packed animation of this console could not be read in any known order");
+    }
+    last
 }
 
-fn content(data: &[u8], pointer: usize, big: bool) -> Result<Content> {
+/// Order of the bytes in packed data
+#[derive(Clone, Copy, PartialEq)]
+enum Order {
+    Plain,
+    /// Every four bytes are swapped.
+    Turned,
+    /// Only the settings at the start are swapped.
+    HeadTurned,
+}
+
+impl Order {
+    fn apply(self, data: &[u8]) -> Cow<'_, [u8]> {
+        let count = match self {
+            Self::Plain => return Cow::Borrowed(data),
+            Self::Turned => data.len(),
+            Self::HeadTurned => data.len().min(36),
+        };
+        let mut data = data.to_vec();
+        if self == Self::Turned {
+            data.resize(count.next_multiple_of(4), 0);
+        }
+        let count = count.next_multiple_of(4).min(data.len());
+        data[..count].as_chunks_mut::<4>().0.iter_mut().for_each(|w| w.reverse());
+        Cow::Owned(data)
+    }
+}
+
+fn is_packed(data: &[u8]) -> Result<bool> {
+    let mut r = Reader::at(data, 32 + 0x0C).big(true);
+    let (sections, count) = (r.u32()? as usize, r.u32()?.min(64) as usize);
+    let kind = |i: usize| Reader::at(data, (32 + i * 44).saturating_add(sections)).big(true).u32();
+    Ok((0..count).any(|i| kind(i).is_ok_and(|k| k != 0)))
+}
+
+fn content(data: &[u8], pointer: usize, big: bool, order: Order) -> Result<Content> {
     const HEADER: usize = 32;
     let mut r = Reader::at(data, HEADER + 0x0C).big(big);
     let sections = r.u32()? as usize;
@@ -103,12 +148,13 @@ fn content(data: &[u8], pointer: usize, big: bool) -> Result<Content> {
         let v: Vec<u32> = (0..11).map(|_| r.u32()).collect::<Result<_>>()?;
         let (packed, start, size, full) = (v[0] & 3, v[1] as usize, v[2] as usize, v[3] as usize);
         let stored = if size == 0 { &[] } else { Reader::at(data, start).bytes(size)? };
+        let stops = [v[5] as usize, v[6] as usize, full];
         file.sections.push(match packed {
             0 => Cow::Borrowed(stored),
             _ if size == 0 || size == full || full == 0 => Cow::Borrowed(stored),
-            2 if !big => Cow::Owned(oodle::unpack(stored, [v[5] as usize, v[6] as usize, full])?),
-            2 => return err("The animation of an older console is packed as well; how the two go together is not publicly described"),
-            _ => return err("The file is packed with the first version of Granny's compression, which is not publicly described"),
+            1 => Cow::Owned(oodle0::unpack(&order.apply(stored), stops)?),
+            2 => Cow::Owned(oodle::unpack(&order.apply(stored), stops)?),
+            _ => return err("The file is packed in a way that is not known"),
         });
         let mut pointers = HashMap::new();
         if v[8] > 0 {
@@ -457,7 +503,7 @@ mod tests {
             self.data.extend([0; 44]);
             start
         }
-        fn file(self, types: usize, root: usize, packed: u32) -> Vec<u8> {
+        fn file(self, types: usize, root: usize, packed: u32, order: Order) -> Vec<u8> {
             let mut out = if self.big { SWAPPED[1] } else { WIDE }.to_vec();
             out.extend([0; 16]);
             let start = 32 + 72 + 44;
@@ -466,19 +512,25 @@ mod tests {
             }
             out.resize(32 + 72, 0);
             let full = self.data.len() as u32;
-            let size = if packed == 2 { oodle::tests::pack(&self.data, [0, self.data.len() / 4 * 4, self.data.len()]).len() as u32 } else { full };
-            let part = if packed == 2 { full / 4 * 4 } else { 0 };
-            for v in [packed, start, size, full + u32::from(packed == 1), 4, 0, part, start + size, self.pointers.len() as u32, 0, 0] {
+            let part = if packed > 0 { full / 4 * 4 } else { 0 };
+            let stops = [0, part as usize, full as usize];
+            let data = match packed {
+                1 => order.apply(&oodle0::tests::pack(&self.data, stops)).into_owned(),
+                2 => order.apply(&oodle::tests::pack(&self.data, stops)).into_owned(),
+                _ => self.data.clone(),
+            };
+            let size = data.len() as u32;
+            for v in [packed, start, size, full, 4, 0, part, start + size, self.pointers.len() as u32, 0, 0] {
                 out.extend(self.word(v));
             }
             let fixes: Vec<u8> = self.pointers.iter().flatten().flat_map(|v| self.word(*v)).collect();
-            out.extend(if packed == 2 { oodle::tests::pack(&self.data, [0, self.data.len() / 4 * 4, self.data.len()]) } else { self.data });
+            out.extend(data);
             out.extend(fixes);
             out
         }
     }
 
-    fn sample(packed: u32, big: bool) -> Vec<u8> {
+    fn sample(packed: u32, big: bool, order: Order) -> Vec<u8> {
         let mut w = Writer { big, ..Writer::default() };
         let byte = w.types(&[(12, "UInt8", None, 0)]);
         let short = w.types(&[(16, "UInt16", None, 0)]);
@@ -571,15 +623,14 @@ mod tests {
         w.pointer(Some(skeletons));
         w.u32(1);
         w.pointer(Some(animations));
-        w.file(root, root_data, packed)
+        w.file(root, root_data, packed, order)
     }
 
     #[test]
     fn animations_and_bones_are_read() {
-        check(&sample(0, false));
+        check(&sample(0, false, Order::Plain));
         // The same file as an older console stores it
-        check(&sample(0, true));
-        assert!(read(&sample(2, true)).is_err());
+        check(&sample(0, true, Order::Plain));
     }
 
     fn check(file: &[u8]) {
@@ -605,8 +656,17 @@ mod tests {
             broken[at] ^= 0xFF;
             let _ = read(&broken);
         }
-        assert!(read(&sample(1, false)).unwrap_err().to_string().contains("compression"));
-        let packed = read(&sample(2, false)).unwrap();
-        assert_eq!((packed.clips.len(), packed.skeletons[0].bones[0].position), (1, bone.position));
+    }
+
+    #[test]
+    fn packed_files_are_read_in_every_order() {
+        for packed in [1, 2] {
+            for (big, order) in [(false, Order::Plain), (true, Order::Turned), (true, Order::HeadTurned), (true, Order::Plain)] {
+                let content = read(&sample(packed, big, order)).unwrap();
+                assert_eq!((content.clips.len(), content.skeletons[0].bones[0].position), (1, Vec3::new(4.0, 5.0, 6.0)));
+            }
+            assert!(read(&sample(packed, false, Order::Turned)).map_or(true, |c| c.clips.is_empty()));
+        }
+        assert!(read(&sample(3, false, Order::Plain)).is_ok_and(|c| c.clips.len() == 1));
     }
 }

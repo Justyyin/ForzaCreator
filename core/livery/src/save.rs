@@ -1,7 +1,8 @@
 //! Saves of the games from the Microsoft Store: a folder with containers.index, which lists containers with
 //! files of random names. A new livery or vinyl group is added; nothing that is there is changed.
+//! Saves of the emulator Azimuth are opened here too.
 
-use crate::{Error, Result, create::{Game, Header, game, header}, err};
+use crate::{Error, Result, azimuth, create::{Game, Header, game, header}, err};
 use std::path::{Path, PathBuf};
 
 const TITLES: [(&str, &str); 7] = [
@@ -23,6 +24,8 @@ pub struct Save {
     pub folder: PathBuf,
     pub game: &'static Game,
     pub creator: [u8; 8],
+    /// The save belongs to the emulator Azimuth and has no index.
+    pub azimuth: bool,
     index: Vec<u8>,
     /// Place of the time in the index
     time: usize,
@@ -92,11 +95,15 @@ fn io(path: &Path, e: std::io::Error) -> Error {
 }
 
 impl Save {
-    /// Opens the folder with containers.index, or that file.
+    /// Opens the folder with containers.index, or that file, or the folder of a player in Azimuth.
     pub fn open(path: &Path) -> Result<Self> {
+        if let Some(found) = azimuth::find(path) {
+            let (folder, game, creator) = found?;
+            return Ok(Self { folder, game, creator, azimuth: true, index: Vec::new(), time: 0, names: Vec::new() });
+        }
         let folder = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
         let file = folder.join("containers.index");
-        let index = std::fs::read(&file).map_err(|_| Error("Choose the folder of the save that holds containers.index".into()))?;
+        let index = std::fs::read(&file).map_err(|_| Error("Choose the folder of the save that holds containers.index, or the User_ folder of Azimuth".into()))?;
         let name = folder.canonicalize().map_err(|e| io(folder, e))?.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (owner, title) = name.split_once('_').ok_or_else(|| Error("The folder needs its original name: the number of the account, _ and the number of the game".into()))?;
         let code = TITLES.iter().find(|t| t.1.eq_ignore_ascii_case(title)).map(|t| t.0);
@@ -126,7 +133,7 @@ impl Save {
         if c.at != index.len() {
             return err("The save holds data this program does not know");
         }
-        Ok(Self { folder: folder.to_owned(), game, creator: owner.to_le_bytes(), index, time, names })
+        Ok(Self { folder: folder.to_owned(), game, creator: owner.to_le_bytes(), azimuth: false, index, time, names })
     }
 
     fn flags(&self) -> u32 {
@@ -135,6 +142,9 @@ impl Save {
 
     /// Liveries and vinyl groups in the save
     pub fn assets(&self) -> Vec<Asset> {
+        if self.azimuth {
+            return azimuth::assets(&self.folder);
+        }
         let read = |(name, at): &(String, usize)| -> Result<Option<Asset>> {
             let mut c = Cursor { data: &self.index, at: *at };
             (0..3).try_for_each(|_| c.text().map(drop))?;
@@ -159,8 +169,23 @@ impl Save {
         self.names.iter().filter_map(|n| read(n).ok().flatten()).collect()
     }
 
-    /// Adds a new asset. Returns the folder with the copy of the old index.
+    fn add_to_azimuth(&self, new: New) -> Result<PathBuf> {
+        if !new.livery {
+            return err(format!("Vinyl groups cannot be written for {}, only liveries of cars", self.game.code));
+        }
+        check(new.artwork, self, new.car)?;
+        let id = (new.random)();
+        let head = header(self.game, &Header { name: new.name, layers: new.layers, car: Some(new.car), creator: self.creator, date: new.date, id });
+        let picture = (new.thumbnail)([816, 459])?;
+        let files = vec![("C_livery", new.artwork.to_vec()), ("header", head), ("bigThumb.png", picture.clone()), ("smallThumb.png", picture)];
+        azimuth::add(&self.folder, new.car, digits(new.date), files)
+    }
+
+    /// Adds a new asset. Returns the folder with the copy of the old index, or the new folder in a save of Azimuth.
     pub fn add(&self, new: New) -> Result<PathBuf> {
+        if self.azimuth {
+            return self.add_to_azimuth(new);
+        }
         if !matches!(self.game.code, "FH3" | "FH4" | "FH5" | "FM7") {
             return err(format!("Saves of {} can be read, but not written", self.game.code));
         }
@@ -235,8 +260,7 @@ impl Save {
 
     fn index_with(&self, new: &New, folder: &[u8; 16], size: u64) -> Vec<u8> {
         let prefix = if new.livery { format!("Livery_{:04}_", new.car) } else { "LayerGroup_0000_".into() };
-        let [y, m, d, h, min, s] = new.date;
-        let digits = u64::from(y) * 10_000_000_000 + u64::from(m) * 100_000_000 + u64::from(d) * 1_000_000 + u64::from(h) * 10_000 + u64::from(min) * 100 + u64::from(s);
+        let digits = digits(new.date);
         let taken = |n: &str| self.names.iter().any(|k| k.0.eq_ignore_ascii_case(n));
         let name = (0..).map(|i| format!("{prefix}{}", digits + i)).find(|n| !taken(n)).expect("endless");
         let before = u64::from_le_bytes(self.index[self.time..self.time + 8].try_into().expect("eight bytes"));
@@ -260,6 +284,11 @@ impl Save {
         index[self.time + 8..self.time + 12].copy_from_slice(&(self.flags() & !UPLOADED).to_le_bytes());
         index
     }
+}
+
+/// The date as one number, as the games use it in names
+fn digits([y, m, d, h, min, s]: [u16; 6]) -> u64 {
+    [m, d, h, min, s].iter().fold(u64::from(y), |all, v| all * 100 + u64::from(*v))
 }
 
 fn check(artwork: &[u8], save: &Save, car: u32) -> Result<()> {
@@ -333,6 +362,43 @@ mod tests {
             let artwork = group::write(&Project2::one()).unwrap();
             let result = add(&save, "Star", false, &artwork, 0);
             assert_eq!(result.is_ok(), matches!(code, "FH4" | "FH5"), "{code}");
+            std::fs::remove_dir_all(base).unwrap();
+        }
+    }
+
+    #[test]
+    fn liveries_are_added_to_saves_of_azimuth() {
+        for (code, title) in [("FH2", "1A96545B"), ("FH3", "4CE1DFAB"), ("FM5", "7B35D917"), ("FM6", "64F9397E")] {
+            let base = std::env::temp_dir().join(format!("forzacreator-azimuth-{code}-{}", std::process::id()));
+            let slot = base.join("titles").join(title).join("saves").join("player-1");
+            let player = slot.join("User_9000012345678");
+            std::fs::create_dir_all(player.join("revisions")).unwrap();
+            for path in [&player, &slot, &player.join("revisions")] {
+                assert_eq!(Save::open(path).unwrap().creator, 0x0009_0000_1234_5678u64.to_le_bytes());
+            }
+            let save = Save::open(&player).unwrap();
+            assert_eq!((save.game.code, save.assets().len()), (code, 0));
+            let mut project = create::livery(save.game, 3456, save.creator).unwrap();
+            if let crate::Kind::Group(sides) = &mut project.root.kind {
+                sides[2].kind = crate::Kind::Group(vec![Layer::shape(101, [1, 2, 3, 255])]);
+            }
+            let file = project.livery.as_ref().unwrap().0.write(&project).unwrap();
+            let mut random = random();
+            let png = |size: [u32; 2]| Ok(format!("PNG {size:?}").into_bytes());
+            let mut add = |name: &str, livery, car| {
+                save.add(New { name, livery, artwork: &file, layers: 1, car, thumbnail: &png, date: [2026, 12, 25, 10, 11, 12], seconds: 0, random: &mut random })
+            };
+            assert!(add("x", true, 1).is_err() && add("x", false, 0).is_err());
+            let folder = add("Zebra", true, 3456).unwrap();
+            assert!(folder.ends_with("Livery_3456_20261225101112"));
+            assert!(add("Again", true, 3456).unwrap().ends_with("Livery_3456_20261225101113"));
+            let commit = std::fs::read_to_string(folder.join("revisions/0000000000000001/commit")).unwrap();
+            let names: Vec<_> = commit.lines().skip(2).map(|l| l.rsplit(' ').next().unwrap()).collect();
+            assert_eq!(names, ["C_livery", "bigThumb.png", "header", "smallThumb.png"]);
+            let found = save.assets();
+            assert_eq!(found.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Zebra", "Again"]);
+            assert_eq!(std::fs::read(&found[0].file).unwrap(), file);
+            assert_eq!(std::fs::read_dir(&slot).unwrap().count(), 3);
             std::fs::remove_dir_all(base).unwrap();
         }
     }

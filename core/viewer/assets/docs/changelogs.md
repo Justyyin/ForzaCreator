@@ -1,15 +1,15 @@
 ## ForzaCreator 0.4.0
 
-- Livery: changes the paint, starts new liveries for eight games, fills outlines and areas, shows the logos of the game, and saves into saves of the Microsoft Store version. Liveries of FH2, FH3 and Motorsport 5 to 7 can be written back.
+- Livery: changes the paint, starts new liveries for eight games, fills outlines and areas, shows the logos of the game, and saves into saves of the Microsoft Store version and of Azimuth. Liveries of FH2, FH3 and Motorsport 5 to 7 can be written back.
 - 3D Viewer: tires, factory paints and a split view.
 - Car Editor: tires, suspension, enhanced handling and widebody kits.
-- Save Editor: credits, skill points, wheelspins, settings and garage of a decrypted FH6 save.
+- Save Editor: credits, skill points, wheelspins, settings and garage of a decrypted FH6 save or an FH2 save of Azimuth.
 - Conversion Tool: copies missing materials and textures from your other games, and adds vertex data the shaders of the target game read. Materials without their shader are replaced by similar ones.
 - Game Setup: Build Database lists all materials, shaders and textures of a game.
 - Support: creates a bug report as a ZIP. Nothing is sent.
 - Zip Viewer: builds and changes archives with LZX, as the games use them.
-- Animations: opens packed gr2 files and those of older consoles.
-- Swatchbin Editor: opens Xbox textures, and finds out by itself how the console arranged their tiles.
+- Animations: opens gr2 files with both of Granny's compressions, and those of older consoles.
+- Swatchbin Editor: opens textures of the Xbox One with all mip levels, and puts new pictures into them.
 - Neon Light: the preview shows the glowing dots.
 
 ## ForzaCreator 0.3.0

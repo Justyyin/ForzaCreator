@@ -1,6 +1,7 @@
 //! Vinyl groups of Forza games. Ported from Forza Livery Studio 2.0.1 by Arstz
 //! (https://github.com/Arstz/ForzaLiveryStudio), GNU Affero General Public License 3.0. See LICENSE in this folder.
 
+mod azimuth;
 pub mod car;
 pub mod create;
 pub mod fill;

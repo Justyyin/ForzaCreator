@@ -926,7 +926,7 @@ impl ToolPage for LiveryPage {
                 if kit::command(ui, icon::EXPORT, "Export for the game", hint, self.project.root.count() > 0) {
                     self.export(shared);
                 }
-                if theme::button(ui, icon::GAME_CONTROLLER, "Save of the game", Look::Ghost).on_hover_text("Opens and adds liveries in the save of the Microsoft Store version").clicked() {
+                if theme::button(ui, icon::GAME_CONTROLLER, "Save of the game", Look::Ghost).on_hover_text("Opens and adds liveries in saves of the Microsoft Store version and of Azimuth").clicked() {
                     self.ask_save(shared);
                 }
                 theme::separator(ui);

@@ -834,9 +834,9 @@ fn settings(list: &[Property], above: &str, filter: &str, out: &mut Vec<(String,
 
 impl SavePage {
     fn load(&mut self, shared: &mut Shared, path: PathBuf) {
-        match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| Profile::parse(&d).map_err(|e| e.0)) {
-            Ok(save) => *self = Self { file: Some(path), save: Some(save), ..Self::default() },
-            Err(e) => shared.error(e),
+        match Profile::open(&path) {
+            Ok((path, save)) => *self = Self { file: Some(path), save: Some(save), ..Self::default() },
+            Err(e) => shared.error(e.0),
         }
     }
 
@@ -953,29 +953,38 @@ impl SavePage {
 impl ToolPage for SavePage {
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
-            let text = "Change a decrypted save of FH6. Online play with changed saves can lead to a ban; keep a copy of the original.";
+            let text = "Change a decrypted save of FH6 or an FH2 save of Azimuth. Online play with changed saves can lead to a ban; keep a copy of the original.";
             theme::page_header(ui, "Save Editor", text, |ui| {
                 if theme::button(ui, icon::FOLDER_OPEN, "Open save", Kind::Accent).clicked()
                     && let Some(path) = rfd::FileDialog::new().add_filter("All files", &["*"]).pick_file()
                 {
                     self.load(shared, path);
                 }
-                if kit::command(ui, icon::EXPORT, "Save a copy", "Writes a new decrypted save", self.save.is_some())
+                if theme::button(ui, icon::FOLDER, "Open FH2 save", Kind::Ghost).on_hover_text("The User_ folder, or one of its revisions").clicked()
+                    && let Some(path) = rfd::FileDialog::new().pick_folder()
+                {
+                    self.load(shared, path);
+                }
+                let (hint, name) = match &self.save {
+                    Some(s) if s.is_folder() => ("Writes a new folder with commit and data", "FH2 save edited"),
+                    _ => ("Writes a new decrypted save", "C_ProfileData.decrypted"),
+                };
+                if kit::command(ui, icon::EXPORT, "Save a copy", hint, self.save.is_some())
                     && let Some(save) = &self.save
-                    && let Some(path) = rfd::FileDialog::new().set_file_name("C_ProfileData.decrypted").save_file()
+                    && let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file()
                 {
                     if self.file.as_ref() == Some(&path) {
                         shared.error("Choose another name, so that the original stays");
                     } else {
-                        match save.write().map_err(|e| e.0).and_then(|d| kit::write_file(&path, &d)) {
+                        match save.save(&path) {
                             Ok(()) => shared.saved(&path),
-                            Err(e) => shared.error(e),
+                            Err(e) => shared.error(e.0),
                         }
                     }
                 }
             });
             if self.save.is_none() {
-                let hint = "Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first, and encrypt the result there again.";
+                let hint = "Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first, and encrypt the result there again. FH2 saves of Azimuth open directly.";
                 let rect = ui.available_rect_before_wrap();
                 return theme::empty_state(ui, rect, icon::GAME_CONTROLLER, "No save open", "Open a decrypted C_ProfileData", hint);
             }

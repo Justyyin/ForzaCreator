@@ -793,6 +793,7 @@ dependencies = [
  "lzxd",
  "png",
  "serde_json",
+ "sha2",
  "texture2ddecoder",
 ]
 
@@ -819,6 +820,7 @@ dependencies = [
  "glam",
  "image",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

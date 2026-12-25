@@ -6,6 +6,7 @@ use crate::{
     codec::Guid,
     err,
     texture::{Image, Texture, level_size},
+    xbox,
 };
 use glam::Vec4;
 
@@ -295,9 +296,46 @@ pub fn swatchbin(t: &Texture, guid: Guid) -> Result<Vec<u8>> {
     OwnedBundle { version: (1, 1), blobs: vec![blob] }.write()
 }
 
+/// Puts a picture into a .swatchbin of the Xbox One. Size, format, identifier and memory layout stay as they are.
+pub fn replace_xbox(file: &[u8], image: &Image) -> Result<Vec<u8>> {
+    let mut bundle = OwnedBundle::parse(file)?;
+    let old = Texture::parse(file)?;
+    if (image.width, image.height) != (old.width, old.height) {
+        return err(format!("The picture must have {} x {} pixels", old.width, old.height));
+    }
+    let blob = bundle.blobs.iter_mut().find(|b| b.tag == tag::TEXTURE_CONTENT && b.version == (2, 0));
+    let Some((blob, header)) = blob.and_then(|b| Some((b.meta(tag::META_TEXTURE_HEADER)?.data.clone(), b))).map(|(h, b)| (b, h)) else {
+        return err("This is not a texture of the Xbox One");
+    };
+    let header = xbox::header(&header)?;
+    let new = encode(image, old.format, header.mips > 1)?;
+    blob.data = xbox::from_rows(&header, old.format, &new.data, &blob.data)?;
+    bundle.write()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xbox_textures_take_a_new_picture() {
+        let mut data = vec![7u8; 16];
+        for v in [32u16, 32, 1, 32, 32, 1] {
+            data.extend(v.to_le_bytes());
+        }
+        data.extend([6, 6, 0]);
+        data.extend((14u32 | 9 << 5 | 1 << 20).to_le_bytes());
+        let mut blob = OwnedBlob { tag: tag::TEXTURE_CONTENT, version: (2, 0), data: vec![0; 1 << 17], ..OwnedBlob::default() };
+        blob.set_meta(tag::META_TEXTURE_HEADER, data);
+        let old = OwnedBundle { version: (1, 1), blobs: vec![blob] }.write().unwrap();
+        let new = replace_xbox(&old, &picture()).unwrap();
+        let (a, b) = (Texture::parse(&old).unwrap(), Texture::parse(&new).unwrap());
+        assert_eq!((b.width, b.mips, b.format, new.len()), (32, 6, 99, old.len()));
+        assert_eq!(a.details, b.details);
+        assert!(b.data == encode(&picture(), 99, true).unwrap().data);
+        assert!(replace_xbox(&old, &half_size(&picture())).is_err());
+        assert!(replace_xbox(&swatchbin(&b, Guid::random()).unwrap(), &picture()).is_err());
+    }
 
     fn picture() -> Image {
         let mut rgba = Vec::new();

@@ -92,24 +92,9 @@ The zoom level is shown in the status bar. The viewer preserves the aspect ratio
 
 ## Platform Detection: PC vs. Xbox (Durango)
 
-The viewer automatically detects the texture platform from the `TXCB` blob version:
+The version of the texture blob tells the platform: 1.x is PC, 2.x is Xbox One. Xbox textures are stored in tiles; the app puts them in order by itself, with all mip levels. It knows the layouts "linear", "1D thin" and "2D thin". Cube maps, volumes and textures with several layers cannot be read.
 
-- **Blob version 1.x** - **PC format**. Pixel data is stored linearly and can be decoded or exported directly.
-- **Blob version 2.x** - **Durango / Xbox format**. Pixel data is stored in a GPU-specific **tiled** layout. The viewer calls the native `xg.dll` (Windows version only; Xbox textures cannot be shown on Mac and Linux yet) to detile the texture before display.
-
-### Durango Tile Metadata
-
-Xbox textures carry extra tiling fields in their `TextureContentHeader`:
-
-| Field | Description |
-|---|---|
-| **Tile Mode** | XG tile mode constant (e.g. `XG_TILE_MODE_2D_THIN_1`) |
-| **Tile Relative Mip Levels** | How many mip levels are physically tiled |
-| **Tile Relative Dimensions** | Width, Height, Depth as stored in the tiled surface |
-
-The detile pipeline uses `xg.dll` (`XGComputeTextureLayout`) to compute the exact per-mip memory layout, then copies each mip from the tiled buffer to a linear DDS layout.
-
----
+**Replace** puts a new picture into an Xbox texture. It gets the size, format and memory layout of the old one.
 
 ## Export
 
@@ -123,17 +108,9 @@ Saves the raw pixel data with a standard **DDS** header built from the texture m
 
 Decodes the block-compressed data to RGBA8 using the **BCnEncoder** library and saves as a 24- or 32-bit PNG. Supported for all BC1-BC7 formats. HDR and float formats are tone-mapped to 8-bit.
 
-### Xbox to PC Conversion (Save as Swatchbin)
+### Xbox to PC Conversion
 
-The **Convert to PC** button (shown only for Durango format files) runs the full conversion pipeline:
-
-1. Detile the tiled pixel data via `xg.dll`.
-2. Dealign row pitches to match linear DDS layout.
-3. Build a new `DDS` byte array.
-4. Re-encode the result back into a PC-format Grub bundle (`TXCB` blob version 1.x).
-5. Save as a `.swatchbin` file.
-
-The output file can be dropped directly into a car ZIP archive and referenced by the game engine.
+Export the Xbox texture as DDS, then make a new file from it with **Create Swatchbin**. A DDS keeps its format and mip levels.
 
 ---
 

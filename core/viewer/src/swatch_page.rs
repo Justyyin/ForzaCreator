@@ -88,6 +88,26 @@ fn read_picture(path: &Path) -> Result<Picture, String> {
     Ok(Picture::Plain(Image { width: picture.width(), height: picture.height(), rgba: picture.into_raw() }))
 }
 
+fn is_xbox(texture: &Texture) -> bool {
+    texture.details.as_ref().is_some_and(|d| d.blob_version == (2, 0))
+}
+
+/// Fits a picture into an existing texture of the Xbox One.
+fn for_xbox(old: &[u8], picture: Picture) -> Result<Vec<u8>, String> {
+    let image = match picture {
+        Picture::Plain(image) => image,
+        Picture::Ready(texture) => texture.decode().map_err(|e| e.to_string())?,
+    };
+    let size = Texture::parse(old).map(|t| (t.width, t.height)).map_err(|e| e.to_string())?;
+    let picture = image::RgbaImage::from_raw(image.width, image.height, image.rgba).ok_or("The picture is damaged")?;
+    let picture = if picture.dimensions() == size {
+        picture
+    } else {
+        image::imageops::resize(&picture, size.0, size.1, image::imageops::FilterType::Lanczos3)
+    };
+    texture_write::replace_xbox(old, &Image { width: size.0, height: size.1, rgba: picture.into_raw() }).map_err(|e| e.to_string())
+}
+
 impl SwatchPage {
     fn start_import(&mut self, shared: &mut Shared, replace: bool) {
         let filter = rfd::FileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "tga", "bmp", "webp", "dds"]);
@@ -144,9 +164,13 @@ impl SwatchPage {
             return;
         }
         let title = if import.replace { "Replace Texture" } else { "Create Swatchbin" };
+        let xbox = import.replace && self.shown.as_ref().and_then(|s| s.as_ref().ok()).is_some_and(|s| is_xbox(&s.texture));
         let answer = kit::dialog(ctx, title, if import.replace { "Replace" } else { "Create" }, true, |ui| {
             ui.label(kit::file_name(&import.path));
             match &import.texture {
+                _ if xbox => {
+                    ui.label("This is a texture of the Xbox One. The picture gets the size, format and memory layout of the old one.");
+                }
                 Picture::Ready(t) => {
                     ui.label(format!("{} x {}, {}, {} mip levels", t.width, t.height, t.format_name(), t.mips));
                 }
@@ -202,6 +226,9 @@ impl SwatchPage {
         let texture = std::mem::replace(&mut import.texture, Picture::Plain(Image { width: 0, height: 0, rgba: Vec::new() }));
         let place = target.clone();
         let job = Job::start(ctx, move || {
+            if xbox {
+                return place.write(&for_xbox(&place.read()?, texture)?);
+            }
             let texture = match texture {
                 Picture::Ready(texture) => texture,
                 Picture::Plain(image) => texture_write::encode(&image, format, mips).map_err(|e| e.to_string())?,

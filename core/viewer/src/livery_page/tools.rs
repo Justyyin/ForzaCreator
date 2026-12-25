@@ -276,7 +276,7 @@ impl LiveryPage {
     // ------------------------------------------------------------ saves
 
     pub(super) fn ask_save(&mut self, shared: &mut Shared) {
-        let Some(folder) = rfd::FileDialog::new().set_title("Folder of the save with containers.index").pick_folder() else { return };
+        let Some(folder) = rfd::FileDialog::new().set_title("Folder of the save with containers.index, or User_ folder of Azimuth").pick_folder() else { return };
         match Save::open(&folder) {
             Ok(save) => self.saving = Some(SaveDialog { assets: save.assets(), save, chosen: None }),
             Err(e) => shared.error(e.0),
@@ -290,7 +290,7 @@ impl LiveryPage {
         let accept = if dialog.chosen.is_some() { "Open" } else { "Add to the save" };
         let answer = kit::dialog(ctx, "Save of the game", accept, dialog.chosen.is_some() || some, |ui| {
             ui.label(long_name(dialog.save.game.code));
-            caption(ui, "Close the game and wait until the cloud has finished before something is added. The list of the save is copied next to its folder first; nothing that is there is changed.", 12.0);
+            caption(ui, "Close the game and wait until the cloud has finished before something is added. Nothing that is there is changed.", 12.0);
             ui.add_space(6.0);
             ui.radio_value(&mut dialog.chosen, None, format!("Add \"{name}\" as something new"));
             for (i, asset) in dialog.assets.iter().enumerate() {
@@ -313,6 +313,7 @@ impl LiveryPage {
             return;
         }
         match self.add_to_save(&dialog.save) {
+            Ok(folder) if dialog.save.azimuth => shared.status = format!("Added to the save: {}", folder.display()),
             Ok(backup) => shared.status = format!("Added to the save. The old list is kept in {}.", backup.display()),
             Err(e) => shared.error(e),
         }

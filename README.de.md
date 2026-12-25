@@ -73,7 +73,7 @@ Gibt einem selbst gebauten Scheinwerfer- oder Rücklichtmodell funktionierendes 
 1. Klicke auf *Open* und wähle die Datei `C_livery` oder `C_group` des Spiels oder ein `.3so`-Projekt.
 2. Bei einem ganzen Auto wählst du unter *Side* die Seite.
 3. Klicke auf *3D preview on the car*, dann auf *Open car*. Das Auto zeigt jede Änderung beim Zeichnen.
-4. Klicke auf *Export for the game* und wähle einen leeren Ordner. Mit *Save of the game* kommt die Lackierung direkt in einen Spielstand der Microsoft-Store-Version (FH3, FH4, FH5, FM7). Das Verzeichnis des Spielstands sichert die App vorher daneben.
+4. Klicke auf *Export for the game* und wähle einen leeren Ordner. Mit *Save of the game* kommt die Lackierung direkt in einen Spielstand der Microsoft-Store-Version (FH3, FH4, FH5, FM7) oder des Emulators Azimuth (FH2, FH3, FM5, FM6). Das Verzeichnis des Spielstands sichert die App vorher daneben.
 
 Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben liest die App die neue Datei zur Kontrolle wieder ein und vergleicht sie. Passt etwas nicht, wird nichts gespeichert. Vom Ersteller gesperrte Lackierungen werden nicht geöffnet.
 
@@ -106,8 +106,13 @@ Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfe
 | Mod Validator | Findet Fehler, bevor das Spiel es tut |
 | Zip Viewer | Öffnet, entpackt und baut die ZIPs des Spiels, auch mit LZX |
 | Car Editor, DB Browser, Merge Database | Die Auto-Datenbank: Preise, Motorumbauten, Leistung, Räder, Reifen, Fahrwerk, Widebody-Kits, SQL und das Übertragen von Mods auf eine neue Spielversion |
-| Save Editor | Credits, Skillpunkte, Wheelspins, Einstellungen und Garage eines entschlüsselten FH6-Spielstands |
+| Save Editor | Credits, Skillpunkte, Wheelspins, Einstellungen und Garage eines entschlüsselten FH6-Spielstands oder eines FH2-Spielstands von Azimuth |
 | BXML Editor, Car Scene XML, String Tables | XML- und Textdateien |
+
+### Save Editor
+![Save Editor](docs/pictures/save-editor.png)
+
+Öffne ein entschlüsseltes `C_ProfileData` aus FH6 oder den Ordner `User_` eines FH2-Spielstands, ändere die Werte und klicke auf *Save a copy*. Das Original bleibt unberührt. Mit geänderten Spielständen online zu spielen kann zu einer Sperre führen.
 
 ### Updates
 Einmal am Tag fragt die App bei GitHub nach der Versionsnummer des neuesten Releases. Gibt es eine neuere, fragt sie dich, lädt das Paket, prüft die SHA-256-Summe und ersetzt sich selbst. Auf der Seite Update lässt sich das abschalten. Über dich oder deine Dateien wird nichts gesendet.
@@ -122,7 +127,7 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 | `.minizip` | Archive der offenen Welt | ja | nein |
 | `.modelbin` | Meshes, Materialien, Knochen | ja | ja |
 | `.carbin` | Aus welchen Teilen ein Auto besteht | ja | ja |
-| `.swatchbin`, `.dds` | Texturen | ja, PC und teilweise Xbox | ja, PC |
+| `.swatchbin`, `.dds` | Texturen | ja, PC und Xbox One | ja, PC und Xbox One |
 | `.materialbin`, `.fxb` | Materialien und Effekte | ja | ja |
 | `lights.bin`, `lightpresets.bin` | Lampen eines Autos | ja | ja |
 | `manufacturercolors.bin` | Werksfarben | ja | ja |
@@ -133,6 +138,7 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 | `.clipd`, `.skeld`, `.gr2` | Animationen | ja, siehe Grenzen | nein |
 | `.slt`, `.sqlite`, `.db` | Auto-Datenbank, entschlüsselt | ja | ja |
 | `C_ProfileData` | Spielstand aus FH6, entschlüsselt | ja | ja |
+| `commit` mit `data` | Spielstand aus FH2 (Azimuth) | ja | ja |
 | `.fbx`, `.obj`, `.glb` | Modelle aus 3D-Programmen | ja | ja |
 
 ## Deine Dateien sind sicher
@@ -159,9 +165,10 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
 - Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
 - ZIPs mit Methode 22 lassen sich nicht lesen; das Format hat noch niemand beschrieben.
-- Xbox-Texturen: Wie die Konsole die Aufteilung „2D thin“ über ihren Speicher verteilt, ist nicht veröffentlicht. Die App probiert alle möglichen Anordnungen und zeigt ein Bild nur, wenn es eindeutig zusammenpasst. Sehr kleine oder einfarbige Texturen können scheitern, kleinere Mip-Stufen fehlen.
+- Xbox-Texturen: Cube-Maps, Volumen und Texturen mit mehreren Ebenen lassen sich nicht lesen. Ein neues Bild braucht eine vorhandene Xbox-Textur, deren Größe und Format es übernimmt.
 - Autolackierungen, Animationen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
-- `.gr2`-Animationen mit Grannys erster Kompression („Oodle0“) und gepackte von Konsolen mit vertauschten Bytes lassen sich nicht lesen.
+- Lackierungen lassen sich direkt in Spielstände der Microsoft-Store-Version und von Azimuth speichern. Die Spielstände von FH6 und der Steam-Versionen sind nicht öffentlich beschrieben; nimm dort *Export for the game*.
+- Bei gepackten `.gr2` von Konsolen probiert die App alle bekannten Byte-Reihenfolgen. Ergibt keine lesbare Daten, sagt sie es.
 - Der Save Editor, das Speichern in einen Spielstand, das Mitkopieren von Materialien, gepackte `.gr2` und Xbox-Texturen sind nur mit selbst gebauten Dateien getestet.
 - Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines Materials im Zielspiel, nimmt es dort das ähnlichste Material und schreibt das ins Protokoll.
 - Die Linux-Pakete wurden auf einem Mac gebaut und liefen noch nie auf einem echten Linux-Rechner.
