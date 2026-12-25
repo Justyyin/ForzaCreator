@@ -254,7 +254,7 @@ impl SwatchPage {
             let cell = vec2(132.0, 156.0);
             let shown: Vec<_> = all.into_iter().filter(|(s, t)| self.sources[*s].textures[*t].to_lowercase().contains(&filter)).collect();
             let columns = ((ui.available_width() / (cell.x + 8.0)) as usize).max(1);
-            ScrollArea::vertical().auto_shrink(false).show_rows(ui, cell.y, shown.len().div_ceil(columns), |ui, rows| {
+            ScrollArea::vertical().id_salt("swatch-grid").auto_shrink(false).show_rows(ui, cell.y, shown.len().div_ceil(columns), |ui, rows| {
                 for row in rows {
                     ui.horizontal(|ui| {
                         for id in shown.iter().skip(row * columns).take(columns) {
@@ -430,7 +430,7 @@ impl SwatchPage {
     fn information(&mut self, ui: &mut Ui) {
         let mut select = None;
         egui::Frame::new().inner_margin(16).show(ui, |ui| {
-            ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            ScrollArea::vertical().id_salt("swatch-details").auto_shrink(false).show(ui, |ui| {
                 ui.label(strong("Texture Information", 20.0));
                 ui.add_space(4.0);
                 let path = self.path().cloned().unwrap_or_default();
@@ -538,7 +538,7 @@ impl SwatchPage {
         }
         let size = pixels * self.zoom;
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
-            ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+            ScrollArea::both().id_salt("swatch-picture").auto_shrink(false).show(ui, |ui| {
                 let space = vec2(size.x.max(body.width()), size.y.max(body.height()));
                 let (rect, response) = ui.allocate_exact_size(space, egui::Sense::hover());
                 let rect = Rect::from_center_size(rect.center(), size);

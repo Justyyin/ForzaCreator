@@ -9,6 +9,8 @@ ForzaCreator opens cars, models, textures, lights, liveries and car databases of
 > [!IMPORTANT]
 > This is an unofficial fan project. It is not affiliated with Playground Games, Turn 10 Studios, Xbox Game Studios or Microsoft. It contains no game files, no keys and does not decrypt anything. You need your own copy of the game. Mods can violate its terms of service; you use them at your own risk.
 
+**Contents:** [Install](#install) · [What it can do](#what-it-can-do) · [Games and files](#games-and-files) · [Your files are safe](#your-files-are-safe) · [Shortcuts and command line](#shortcuts-and-command-line) · [Known limits](#known-limits) · [Build it yourself](#build-it-yourself) · [The source code](#the-source-code) · [Questions](#questions) · [Credits and licenses](#credits-and-licenses)
+
 ## Install
 
 | System | Folder | Package |
@@ -21,6 +23,8 @@ Each folder has its own instructions.
 
 ## What it can do
 
+Everything below is part of one app. Drop a file anywhere on the window and it opens in the right tool.
+
 ### 3D Viewer
 ![3D Viewer](docs/pictures/3d-viewer.png)
 
@@ -28,29 +32,64 @@ Each folder has its own instructions.
 - Eight scenes: Dark, Sunset, Day, Overcast, Night, Studio, Winter and Neon. Sky, horizon, ground, grid, reflection, sun, shadow and tone can be changed one by one.
 - Fog, rain, falling snow and snow on the ground. Snow never lies on the car.
 - Moves, turns and scales parts and saves them into the files, with undo. Exploded view, UV maps, wireframe, normals, LODs, skeleton, locators, lights and collision shapes.
-- Plays animations (`.clipd`, `.skeld`, `.gr2`) and shows the damaged shape of parts.
+- Shows the damaged shape of parts.
 - Exports FBX, GLB, OBJ and PNG.
 
 ![Winter scene](docs/pictures/winter.png)
 
-### Neon Light
-Underglow with one click, strips that follow the body, single lights, gradients and patterns. Changes the colors of the car's own lamps. Saves a copy of the car ZIP and leaves the original alone.
+**How to:** click *Open* and choose a car ZIP. Drag to turn the view, hold Shift and drag to move it, scroll to zoom. Click a part to select it and change it with the buttons at the top left. *Settings* on the right holds scene, light, weather and animation. *Save* writes your changes into the files.
 
+#### Animations
+![Animation](docs/pictures/animation.png)
+
+Open a car first, then *Settings > Animation > Open animation*. `.clipd` and `.gr2` hold the movement, `.skeld` the skeleton. The page tells how many tracks found a bone of the car and lets you play, stop, repeat and slow down.
+
+### Neon Light
+![Neon Light](docs/pictures/neon-light.png)
+
+Underglow with one click, strips that follow the body, single lights, gradients and patterns. Changes the colors of the car's own lamps too.
+
+1. Click *Open car* and choose a car ZIP that contains `Lights.bin` and `LightPresets.bin`.
+2. Click *Underglow*. Four strips appear and are selected.
+3. Choose color, brightness and glow on the right.
+4. Click *Save car*. You get a new ZIP; the original stays as it was.
+
+#### Star dots
 ![Star dots](docs/pictures/star-dots.png)
 
-Star dots cover a roof or any other surface with small dots, in patterns or as a logo. Own headlight and taillight models get working lights copied from the car.
+Covers a roof or any other surface with small dots, as a starry sky, as a logo or both. The result is an OBJ. Turn it into a modelbin with the Modelbin Creator, add it to the car with the Carbin Editor and give it a glowing material.
+
+#### Lamps
+![Lamps](docs/pictures/lamps.png)
+
+Gives working light to a headlight or taillight model you built yourself. The lights are copies of the car's own and switch with them. Choose the lamp to copy from, choose your model, click the outer face of the lamp and set how it aims.
 
 ### Livery
 ![Livery](docs/pictures/livery.png)
 
-Opens and saves vinyl groups (`C_group`), the liveries of whole cars (`C_livery`) and `.3so` projects, with layers, groups, masks and transforms. A 3D preview shows the livery on a car while you draw. Sides you do not change stay byte for byte as they were. Turns pictures into shapes.
+Opens and saves vinyl groups (`C_group`), the liveries of whole cars (`C_livery`) and `.3so` projects, with layers, groups, masks and transforms. Turns pictures into shapes.
+
+1. Click *Open* and choose the file `C_livery` or `C_group` of the game, or a `.3so` project.
+2. With a whole car, choose the side with *Side*.
+3. Click *3D preview on the car*, then *Open car*. The car shows every change while you draw.
+4. Click *Export for the game* and choose an empty folder.
+
+Sides you do not change stay byte for byte as they were. Before a file is written, the app reads it back and compares it; if something does not match, nothing is saved. Liveries locked by their creator are not opened.
 
 ### Wheel Maker
 ![Wheel Maker](docs/pictures/wheel-maker.png)
 
 Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Horizon 6 rim: finds the axis, splits it into zones, adds finishes, logos, engravings and baked shadows, and draws the menu picture.
 
-### More tools
+1. Add your wheel and check in the preview that it looks outwards.
+2. Pick the stock rim it replaces.
+3. Look through the zones: rim, lip, hub, lugs and so on.
+4. Convert. You get a ZIP with the name of the stock rim.
+
+### Editors
+![Carbin Editor](docs/pictures/carbin-editor.png)
+![Modelbin Editor](docs/pictures/modelbin-editor.png)
+![Lights Editor](docs/pictures/lights-editor.png)
 
 | Tool | Purpose |
 | --- | --- |
@@ -70,6 +109,46 @@ Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Ho
 
 ### Updates
 Once a day the app asks GitHub for the version number of the latest release. If there is a newer one it asks you, loads the package, checks its SHA-256 and replaces itself. You can switch this off on the Update page. Nothing about you or your files is sent.
+
+## Games and files
+
+The model formats are tested for Forza Motorsport 5, 6, 7 and 2023 and for Forza Horizon 2, 3, 4, 5 and 6.
+
+| File | What it holds | Read | Write |
+| --- | --- | --- | --- |
+| Car `.zip` | A whole car | yes, also LZX | yes, without LZX |
+| `.minizip` | Archives of the open world | yes | no |
+| `.modelbin` | Meshes, materials, bones | yes | yes |
+| `.carbin` | Which parts a car consists of | yes | yes |
+| `.swatchbin`, `.dds` | Textures | yes, PC | yes, PC |
+| `.materialbin`, `.fxb` | Materials and effects | yes | yes |
+| `lights.bin`, `lightpresets.bin` | Lamps of a car | yes | yes |
+| `manufacturercolors.bin` | Factory paints | yes | yes |
+| `physicsdefinition.bin` | Collision shapes | yes | yes |
+| `.bxml`, `.xml`, `.str` | Settings and texts | yes | yes |
+| `C_group`, `.3so` | Vinyl groups | yes | yes |
+| `C_livery` | Livery of a whole car | yes | FH4 and later |
+| `.clipd`, `.skeld`, `.gr2` | Animations | yes, see limits | no |
+| `.slt`, `.sqlite`, `.db` | Car database, decrypted | yes | yes |
+| `.fbx`, `.obj`, `.glb` | Models of 3D programs | yes | yes |
+
+## Your files are safe
+
+- Before the app writes over a file it makes a backup in its settings folder. If the backup fails, nothing is written.
+- Neon Light and the Wheel Maker always make a new file.
+- Everything happens on your computer. The app goes online only for the update check.
+
+## Shortcuts and command line
+
+Cmd+K (Ctrl+K on Linux) searches tools and files, F1 shows all shortcuts.
+
+```text
+forzacreator [FILE]                         open the window
+forzacreator --info FILE                    list models, meshes and textures
+forzacreator --export-obj OUT.obj FILE      export the visible model
+forzacreator --render OUT.png FILE [SCENE]  save a picture of the 3D view
+forzacreator --extract FOLDER FILE.zip      unpack a car archive
+```
 
 ## Known limits
 
@@ -109,15 +188,80 @@ Linux:
 
 The result is in `dist`. Tests: `cargo test`. Without a window: `forzacreator --help`.
 
+## The source code
+
+The complete source code is open and in this repository: about 41,000 lines of Rust and a small C++ bridge for animations. Nothing is loaded from elsewhere at run time and there are no closed parts.
+
+### Structure
+
 | Folder | Content |
 | --- | --- |
-| `core/formats` | File formats, without a window |
-| `core/gamedb` | The car database |
+| `core/formats` | File formats: reading, writing, converting, checking. Knows no window and no graphics card |
+| `core/gamedb` | The car database: browsing, changing, merging |
 | `core/livery` | Liveries and vinyl groups (AGPL-3.0) |
 | `core/acl` | Reads compressed animations (C++, MIT) |
-| `core/viewer` | Window, pages, 3D view, command line |
-| `mac`, `linux` | Start programs and packaging |
+| `core/viewer` | Window, pages, 3D view, command line, help texts |
+| `mac`, `linux` | Small start programs with what differs between the systems, and the packaging |
 | `tools/reference` | Makes the test files with the original C# code |
+
+`mac` and `linux` use `core/viewer`, which uses the other parts. Never the other way round. That is why the formats can be used in other programs too.
+
+### The way of a car through the program
+
+1. `formats/zip.rs` opens the archive and unpacks single files, including LZX.
+2. `formats/scene.rs` looks for the `.carbin`, reads which models belong to the car (`carbin.rs`) and where they sit.
+3. `formats/bundle.rs` opens the container of each `.modelbin`; `model.rs` reads meshes and bones, `material.rs` the surfaces.
+4. `viewer/loader.rs` loads the textures on several threads, so the window stays usable.
+5. `viewer/view.rs` decides what is visible, `render.rs` draws it with wgpu, `shader.wgsl` does light, reflection and weather.
+6. On saving, `edit.rs` and `formats/transform.rs` change only the bytes that belong to the change.
+
+### Where to find what
+
+| You want to change | Look here |
+| --- | --- |
+| Look of the app, colors, buttons | `viewer/src/theme.rs` |
+| Undo, dialogs, input fields for all pages | `viewer/src/kit.rs` |
+| Menu, search words, which tool opens which file | `viewer/src/data.rs` |
+| Scenes and weather | `viewer/src/view.rs`, `shader.wgsl` |
+| Neon Light | `viewer/src/neon_page.rs` and folder `neon_page`, `formats/src/neon.rs`, `stardots.rs`, `lamps.rs` |
+| Livery files | `livery/src/game.rs` (vinyl group), `car.rs` (whole car), `project.rs` (`.3so`) |
+| Livery on the car | `livery/src/sides.rs`, `viewer/src/livery_car.rs` |
+| Animations | `formats/src/animation.rs`, `viewer/src/motion_panel.rs` |
+| Conversion between games | `formats/src/convert.rs` |
+| Updates | `viewer/src/update.rs` |
+
+### Rules the code follows
+
+- **One description for both directions.** `formats/codec.rs` describes many formats once and uses that for reading and writing, so the two cannot drift apart.
+- **Unknown data stays.** What the program does not understand is kept and written back unchanged.
+- **Broken files give an error, not a crash.** Every read checks the length first.
+- **No pretending.** Functions that do not exist yet are visible but switched off.
+
+### Add a page
+
+1. Write a type that implements `ToolPage` from `kit.rs`: `show` draws the page, `open` takes a file.
+2. Add it to `tool` in `app.rs` and to `TOOLS` in `data.rs`.
+3. `page_tests.rs` then draws it without a window. With `FORZACREATOR_PICTURES=folder` you get a picture of every page.
+
+### Tests
+
+```bash
+cargo test --workspace
+```
+
+More than 100 tests run without the game. The sample files in `core/formats/tests/data` contain no game data; the original C# program wrote them, and the tests compare both programs with each other.
+
+## Questions
+
+**macOS says the developer cannot be checked.** Open *System Settings > Privacy & Security* and click *Open Anyway*. You only do this once.
+
+**A file is reported as encrypted.** Files straight from the game folder often are. ForzaCreator does not decrypt anything.
+
+**The livery lies wrong on the car.** Use the car ZIP of the game: its folder `LiveryMasks` tells where each side belongs. Other models are only covered roughly.
+
+**A saved car does not show in the game.** Check it with the *Mod Validator* and keep the name of the original file.
+
+**Something is broken or missing.** Please open an [issue](https://github.com/Justyyin/ForzaCreator/issues) with the game, the file name and what you did. Please do not attach game files.
 
 ## Credits and licenses
 
