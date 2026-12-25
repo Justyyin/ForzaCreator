@@ -653,7 +653,7 @@ pub fn docs(ui: &mut Ui, shared: &mut Shared, state: &mut Docs) {
                     ui.set_width((ui.available_width() - 40.0).min(860.0));
                     ui.add_space(24.0);
                     if state.selected > 2 {
-                        caption(ui, "This describes the Windows version. Not every function is available here yet.", 12.0);
+                        caption(ui, "Written for the Windows version. Some pictures and buttons look different here.", 12.0);
                     }
                     crate::markdown::show(ui, text);
                     ui.add_space(48.0);

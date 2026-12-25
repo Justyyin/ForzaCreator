@@ -113,15 +113,15 @@ Enable **Advanced VLay Blob Patching** when:
 
 ### How It Works
 
-When enabled, the conversion service:
+When enabled, the conversion:
 
-1. Looks up the modelbin filename in the VLay pattern database to determine its **pattern category** (Full, DetailSecondary, Minimal, InteriorReduced, or PositionOnly).
-2. Applies the exact set of vertex attributes and data types appropriate for that category in the target game version, rather than using a generic fallback layout.
-3. Skips patching for parts categorised as `PositionOnly` (these have zero VLay elements and must not be modified).
+1. Reads the material of every mesh from the target game, and the shader this material uses.
+2. Looks up which vertex data the shader reads.
+3. Adds what the model does not have yet: texture channels and tangents are taken from the nearest existing ones, colors are white.
 
 ### Caveats
 
-- This feature is **experimental**. The pattern database covers the vast majority of standard part names but may misclassify custom or non-standard filenames.
-- For parts not found in the database, the tool falls back to standard conversion logic.
-- Always verify results in-game when using this option, particularly for unusual part names.
-
+- The folder of the target game must be set in the Game Setup. **Build Database** there makes the search faster.
+- If a shader wants data that models of the target game never have, the log says so.
+- If two parts of a model share their data and need different additions, the plain conversion is used and the log says so.
+- Always check the result in the game.

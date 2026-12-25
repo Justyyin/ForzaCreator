@@ -32,7 +32,8 @@ Alles hier steckt in einer App. Zieh eine Datei irgendwo auf das Fenster, dann �
 - Acht Szenen: Dark, Sunset, Day, Overcast, Night, Studio, Winter und Neon. Himmel, Horizont, Boden, Raster, Spiegelung, Sonne, Schatten und Bildton lassen sich einzeln einstellen.
 - Nebel, Regen, fallender Schnee und Schnee auf dem Boden. Auf dem Auto liegt nie Schnee.
 - Verschiebt, dreht und skaliert Teile und speichert das in den Dateien, mit Rückgängig. Explosionsansicht, UV-Maps, Drahtgitter, Normalen, LODs, Skelett, Locators, Lichter und Kollisionsformen.
-- Zeigt die beschädigte Form von Teilen.
+- Zeigt die beschädigte Form von Teilen, die Reifen und die Werksfarben eines Autos.
+- Teilt die Ansicht: Original neben deinen Änderungen oder oben, vorne und Seite zugleich.
 - Exportiert FBX, GLB, OBJ und PNG.
 
 ![Winterszene](docs/pictures/winter.png)
@@ -67,12 +68,12 @@ Gibt einem selbst gebauten Scheinwerfer- oder Rücklichtmodell funktionierendes 
 ### Livery
 ![Livery](docs/pictures/livery.png)
 
-Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte, mit Ebenen, Gruppen, Masken und Transformationen. Wandelt Bilder in Formen um.
+Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte, mit Ebenen, Gruppen, Masken und Transformationen. Wandelt Bilder in Formen um, füllt Umrisse und Flächen, ändert den Lack und beginnt neue Lackierungen für acht Spiele.
 
 1. Klicke auf *Open* und wähle die Datei `C_livery` oder `C_group` des Spiels oder ein `.3so`-Projekt.
 2. Bei einem ganzen Auto wählst du unter *Side* die Seite.
 3. Klicke auf *3D preview on the car*, dann auf *Open car*. Das Auto zeigt jede Änderung beim Zeichnen.
-4. Klicke auf *Export for the game* und wähle einen leeren Ordner.
+4. Klicke auf *Export for the game* und wähle einen leeren Ordner. Mit *Save of the game* kommt die Lackierung direkt in einen Spielstand der Microsoft-Store-Version (FH3, FH4, FH5, FM7). Das Verzeichnis des Spielstands sichert die App vorher daneben.
 
 Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben liest die App die neue Datei zur Kontrolle wieder ein und vergleicht sie. Passt etwas nicht, wird nichts gespeichert. Vom Ersteller gesperrte Lackierungen werden nicht geöffnet.
 
@@ -99,12 +100,13 @@ Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfe
 | Physics Definition Creator | Kollisionsformen |
 | Modelbin Editor | Meshes, Materialien und LOD-Schalter |
 | Modelbin Creator | Baut Modelbins aus FBX, OBJ und GLB |
-| Conversion Tool | Wandelt Autos und Modelle zwischen Spielen um |
+| Conversion Tool | Wandelt Autos und Modelle zwischen Spielen um, kopiert fehlende Materialien mit und ergänzt Vertexdaten, die die Shader brauchen |
 | Swatchbin Editor | Zeigt, erstellt und ersetzt Texturen (BC1, BC3, BC4, BC5, BC7) |
 | Material Extractor, Materials & Shaders, FXB Editor | Materialien, Shader-Werte und Effekte |
 | Mod Validator | Findet Fehler, bevor das Spiel es tut |
-| Zip Viewer | Öffnet, entpackt und baut die ZIPs des Spiels |
-| Car Editor, DB Browser, Merge Database | Die Auto-Datenbank: Preise, Motorumbauten, Leistung, Räder, SQL und das Übertragen von Mods auf eine neue Spielversion |
+| Zip Viewer | Öffnet, entpackt und baut die ZIPs des Spiels, auch mit LZX |
+| Car Editor, DB Browser, Merge Database | Die Auto-Datenbank: Preise, Motorumbauten, Leistung, Räder, Reifen, Fahrwerk, Widebody-Kits, SQL und das Übertragen von Mods auf eine neue Spielversion |
+| Save Editor | Credits, Skillpunkte, Wheelspins, Einstellungen und Garage eines entschlüsselten FH6-Spielstands |
 | BXML Editor, Car Scene XML, String Tables | XML- und Textdateien |
 
 ### Updates
@@ -116,20 +118,21 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 
 | Datei | Inhalt | Lesen | Schreiben |
 | --- | --- | --- | --- |
-| Auto-`.zip` | Ein ganzes Auto | ja, auch LZX | ja, ohne LZX |
+| Auto-`.zip` | Ein ganzes Auto | ja, auch LZX | ja, auch LZX |
 | `.minizip` | Archive der offenen Welt | ja | nein |
 | `.modelbin` | Meshes, Materialien, Knochen | ja | ja |
 | `.carbin` | Aus welchen Teilen ein Auto besteht | ja | ja |
-| `.swatchbin`, `.dds` | Texturen | ja, PC | ja, PC |
+| `.swatchbin`, `.dds` | Texturen | ja, PC und teilweise Xbox | ja, PC |
 | `.materialbin`, `.fxb` | Materialien und Effekte | ja | ja |
 | `lights.bin`, `lightpresets.bin` | Lampen eines Autos | ja | ja |
 | `manufacturercolors.bin` | Werksfarben | ja | ja |
 | `physicsdefinition.bin` | Kollisionsformen | ja | ja |
 | `.bxml`, `.xml`, `.str` | Einstellungen und Texte | ja | ja |
 | `C_group`, `.3so` | Vinylgruppen | ja | ja |
-| `C_livery` | Lackierung eines ganzen Autos | ja | ab FH4 |
+| `C_livery` | Lackierung eines ganzen Autos | ja | ja |
 | `.clipd`, `.skeld`, `.gr2` | Animationen | ja, siehe Grenzen | nein |
 | `.slt`, `.sqlite`, `.db` | Auto-Datenbank, entschlüsselt | ja | ja |
+| `C_ProfileData` | Spielstand aus FH6, entschlüsselt | ja | ja |
 | `.fbx`, `.obj`, `.glb` | Modelle aus 3D-Programmen | ja | ja |
 
 ## Deine Dateien sind sicher
@@ -154,11 +157,13 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 
 - Getestet mit Dateien, die das ursprüngliche C#-Programm für neun Spiele erzeugt hat, noch nicht mit vielen echten Spieldateien.
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
-- ZIPs mit LZX (Methode 21) lassen sich lesen, aber nicht schreiben; Methode 22 ist unbekannt.
-- Xbox-Texturen lassen sich nicht lesen.
+- Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
+- ZIPs mit Methode 22 lassen sich nicht lesen; das Format hat noch niemand beschrieben.
+- Xbox-Texturen lassen sich lesen, wenn ihre Speicheraufteilung „linear“ oder „1D thin“ ist. Die verbreitete Aufteilung „2D thin“ ist nicht öffentlich beschrieben und lässt sich nicht lesen.
 - Autolackierungen, Animationen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
-- Lackierungen aus FH2, FH3 und Motorsport 5 bis 7 lassen sich ansehen, aber nicht zurückschreiben.
-- `.gr2`-Animationen mit Granny-Kompression oder von Konsolen lassen sich nicht lesen.
+- `.gr2`-Animationen mit Grannys erster Kompression („Oodle0“) und gepackte von Konsolen mit vertauschten Bytes lassen sich nicht lesen.
+- Der Save Editor, das Speichern in einen Spielstand, das Mitkopieren von Materialien, gepackte `.gr2` und Xbox-Texturen sind nur mit selbst gebauten Dateien getestet.
+- Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines kopierten Materials im Zielspiel, steht das im Protokoll.
 - Die Linux-Pakete wurden auf einem Mac gebaut und liefen noch nie auf einem echten Linux-Rechner.
 - Die Mac-App hat kein Apple-Zertifikat, deshalb fragt macOS vor dem ersten Start nach.
 

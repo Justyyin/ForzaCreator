@@ -922,7 +922,11 @@ impl SavePage {
             for (path, value, kind, can) in &rows[shown] {
                 ui.horizontal(|ui| {
                     ui.set_height(28.0);
-                    ui.allocate_ui(vec2(ui.available_width() * 0.6, 28.0), |ui| ui.add(egui::Label::new(path).truncate()).on_hover_text(*kind));
+                    let width = ui.available_width() * 0.6;
+                    ui.allocate_ui(vec2(width, 28.0), |ui| {
+                        ui.set_min_width(width);
+                        ui.add(egui::Label::new(path).truncate()).on_hover_text(*kind);
+                    });
                     let editing = self.edit.as_ref().is_some_and(|e| e.0 == *path);
                     if editing && let Some((_, text)) = &mut self.edit {
                         let field = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()));

@@ -743,6 +743,9 @@ impl ViewerPage {
             model::Bone,
         };
         let what = std::env::var("FORZACREATOR_DEMO").unwrap_or_default();
+        if what == "split" {
+            (self.split, self.redraw) = (Split::Sides, true);
+        }
         let Some(tab) = self.tabs.get_mut(self.active) else { return };
         let meshes = &mut tab.view.loaded.scene.models[0].model.meshes;
         if what == "damage" {

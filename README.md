@@ -32,7 +32,8 @@ Everything below is part of one app. Drop a file anywhere on the window and it o
 - Eight scenes: Dark, Sunset, Day, Overcast, Night, Studio, Winter and Neon. Sky, horizon, ground, grid, reflection, sun, shadow and tone can be changed one by one.
 - Fog, rain, falling snow and snow on the ground. Snow never lies on the car.
 - Moves, turns and scales parts and saves them into the files, with undo. Exploded view, UV maps, wireframe, normals, LODs, skeleton, locators, lights and collision shapes.
-- Shows the damaged shape of parts.
+- Shows the damaged shape of parts, the tires and the factory paints of a car.
+- Splits the view: original next to your changes, or top, front and side at once.
 - Exports FBX, GLB, OBJ and PNG.
 
 ![Winter scene](docs/pictures/winter.png)
@@ -67,12 +68,12 @@ Gives working light to a headlight or taillight model you built yourself. The li
 ### Livery
 ![Livery](docs/pictures/livery.png)
 
-Opens and saves vinyl groups (`C_group`), the liveries of whole cars (`C_livery`) and `.3so` projects, with layers, groups, masks and transforms. Turns pictures into shapes.
+Opens and saves vinyl groups (`C_group`), the liveries of whole cars (`C_livery`) and `.3so` projects, with layers, groups, masks and transforms. Turns pictures into shapes, fills outlines and areas, changes the paint, and starts new liveries for eight games.
 
 1. Click *Open* and choose the file `C_livery` or `C_group` of the game, or a `.3so` project.
 2. With a whole car, choose the side with *Side*.
 3. Click *3D preview on the car*, then *Open car*. The car shows every change while you draw.
-4. Click *Export for the game* and choose an empty folder.
+4. Click *Export for the game* and choose an empty folder, or *Save of the game* to put the livery straight into a save of the Microsoft Store version (FH3, FH4, FH5, FM7). The app keeps a backup of the save index next to it.
 
 Sides you do not change stay byte for byte as they were. Before a file is written, the app reads it back and compares it; if something does not match, nothing is saved. Liveries locked by their creator are not opened.
 
@@ -99,12 +100,13 @@ Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Ho
 | Physics Definition Creator | Collision shapes |
 | Modelbin Editor | Meshes, materials and LOD flags |
 | Modelbin Creator | Builds modelbins from FBX, OBJ and GLB |
-| Conversion Tool | Converts cars and models between games |
+| Conversion Tool | Converts cars and models between games, copies missing materials along and adds the vertex data the shaders need |
 | Swatchbin Editor | Views, creates and replaces textures (BC1, BC3, BC4, BC5, BC7) |
 | Material Extractor, Materials & Shaders, FXB Editor | Materials, shader values and effects |
 | Mod Validator | Finds errors before the game does |
-| Zip Viewer | Opens, unpacks and builds the ZIPs of the game |
-| Car Editor, DB Browser, Merge Database | The car database: prices, engine swaps, power, wheels, SQL, and carrying mods over to a new game version |
+| Zip Viewer | Opens, unpacks and builds the ZIPs of the game, also with LZX |
+| Car Editor, DB Browser, Merge Database | The car database: prices, engine swaps, power, wheels, tires, suspension, widebody kits, SQL, and carrying mods over to a new game version |
+| Save Editor | Credits, skill points, wheelspins, settings and garage of a decrypted FH6 save |
 | BXML Editor, Car Scene XML, String Tables | XML and text files |
 
 ### Updates
@@ -116,20 +118,21 @@ The model formats are tested for Forza Motorsport 5, 6, 7 and 2023 and for Forza
 
 | File | What it holds | Read | Write |
 | --- | --- | --- | --- |
-| Car `.zip` | A whole car | yes, also LZX | yes, without LZX |
+| Car `.zip` | A whole car | yes, also LZX | yes, also LZX |
 | `.minizip` | Archives of the open world | yes | no |
 | `.modelbin` | Meshes, materials, bones | yes | yes |
 | `.carbin` | Which parts a car consists of | yes | yes |
-| `.swatchbin`, `.dds` | Textures | yes, PC | yes, PC |
+| `.swatchbin`, `.dds` | Textures | yes, PC and some of the Xbox | yes, PC |
 | `.materialbin`, `.fxb` | Materials and effects | yes | yes |
 | `lights.bin`, `lightpresets.bin` | Lamps of a car | yes | yes |
 | `manufacturercolors.bin` | Factory paints | yes | yes |
 | `physicsdefinition.bin` | Collision shapes | yes | yes |
 | `.bxml`, `.xml`, `.str` | Settings and texts | yes | yes |
 | `C_group`, `.3so` | Vinyl groups | yes | yes |
-| `C_livery` | Livery of a whole car | yes | FH4 and later |
+| `C_livery` | Livery of a whole car | yes | yes |
 | `.clipd`, `.skeld`, `.gr2` | Animations | yes, see limits | no |
 | `.slt`, `.sqlite`, `.db` | Car database, decrypted | yes | yes |
+| `C_ProfileData` | Save of FH6, decrypted | yes | yes |
 | `.fbx`, `.obj`, `.glb` | Models of 3D programs | yes | yes |
 
 ## Your files are safe
@@ -154,11 +157,13 @@ forzacreator --extract FOLDER FILE.zip      unpack a car archive
 
 - Tested with files made by the original C# program for nine games, not yet with a wide range of real game files.
 - Encrypted files straight from the game folder cannot be read.
-- ZIPs with LZX (method 21) can be read but not written; method 22 is unknown.
-- Xbox textures cannot be read.
+- Encrypted saves and databases have to be decrypted with the original Forza Mod Tool on Windows first, and encrypted there again.
+- ZIPs with method 22 cannot be read; nobody has described the format.
+- Xbox textures can be read when their memory layout is "linear" or "1D thin". The common layout "2D thin" is not publicly described and cannot be read.
 - Car liveries, animations, damage and the lights of own lamp models have only been tested with files made for that purpose, not with files of the game or in the game.
-- Liveries of FH2, FH3 and Motorsport 5 to 7 can be viewed, but not written back.
-- `.gr2` animations with Granny compression or from consoles cannot be read.
+- `.gr2` animations with Granny's first compression ("Oodle0"), and packed ones of consoles with swapped bytes, cannot be read.
+- The Save Editor, saving into a save of the game, the Conversion Tool's copying of materials, packed `.gr2` files and Xbox textures have only been tested with files made for that purpose.
+- The Conversion Tool cannot convert shaders. A copied material whose shader is missing in the target game is reported.
 - The Linux packages were built on a Mac and have not been started on a real Linux computer yet.
 - The Mac app has no Apple certificate, so macOS asks before the first start.
 

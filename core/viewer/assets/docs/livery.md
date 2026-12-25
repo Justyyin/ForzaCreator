@@ -14,7 +14,7 @@ Vinyl groups and liveries that their creator locked cannot be opened.
 
 Open the `C_livery` of a car and choose the side with **Side**. The windows can only be painted in FH6. When you export, sides you did not touch, the paint and everything else stay exactly as they were. The game allows 3000 layers on the top, left and right, and 1000 on every other side.
 
-Liveries of FH2, FH3 and Motorsport 5 to 7 can be viewed and saved as a project, but not exported.
+Liveries of FH2, FH3 and Motorsport 5 to 7 can be exported too.
 
 ## 3D preview on the car
 
@@ -36,9 +36,13 @@ Simple shapes are built in. The exact shapes and letters belong to the game and 
 - **Mask** cuts out the layers below.
 - **Picture to shapes** rebuilds a picture from squares of few colors. It suits logos and pixel art.
 
-## Not available yet
+## New, paint and filling
 
-- Making a car livery from nothing: start from a livery of the game.
-- Writing straight into a save game.
-- Changing the paint. The color in the preview is not saved.
-- Pictures of the game's own logos. They appear as frames.
+- **New** starts a vinyl group or a livery for a car of eight games. For a car you need its number (ordinal), which the Car Editor shows.
+- **Paint** on the right sets color and finish of each part of the car.
+- **Draw and fill** makes a filled shape from an outline you draw. **Fill area** fills an area that other layers enclose.
+- With the folder of Forza Livery Studio, the logos of the game appear as pictures.
+
+## Save of the game
+
+**Save of the game** opens the save folder of the Microsoft Store version and adds the livery to it (FH3, FH4, FH5 and FM7; vinyl groups for FH4 and FH5). Close the game first. The index of the save is copied next to its folder before it changes.

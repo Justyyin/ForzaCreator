@@ -9,6 +9,9 @@ ported with permission of the author.
 Forza Livery Studio 2.0.1 by Arstz (https://github.com/Arstz/ForzaLiveryStudio): vinyl groups and the Livery page,
 ported to Rust. GNU Affero General Public License 3.0, see core/livery/LICENSE. Because of this part, the finished
 program as a whole is passed on under the AGPL-3.0; its source code is in the repository.
+GPSaveConverter by Fr33dan (https://github.com/Fr33dan/GPSaveConverter), through Forza Livery Studio: layout of the saves of
+the Microsoft Store. GNU General Public License 3.0.
+nwn2mdk by Arbos and opengr2 by arves100: public descriptions of Granny's compression, used to write an own reader.
 Animation Compression Library and Realtime Math by Nicholas Frechette (https://github.com/nfrechette/acl): reads
 animations. MIT License, see core/acl/vendor.
 SQLite: public domain.

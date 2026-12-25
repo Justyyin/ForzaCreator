@@ -403,6 +403,9 @@ pub(crate) mod tests {
         // The markers are the names of the sections.
         assert_eq!(["profile", "savestate", "binary", "database"].map(name_hash), MARKERS);
         let data = sample();
+        if let Some(file) = std::env::var_os("FORZACREATOR_SAMPLE_SAVE") {
+            std::fs::write(file, &data).unwrap();
+        }
         let mut save = Profile::parse(&data).unwrap();
         assert_eq!(save.write().unwrap(), data);
         assert_eq!(save.setting("Main/Credits").unwrap().value(), "1");

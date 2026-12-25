@@ -1207,6 +1207,10 @@ impl ToolPage for NeonPage {
                 self.lamps_demo("scene/new_headlightL_a.modelbin", Vec3::new(-0.6, 0.62, 2.0));
                 self.lamps_demo("scene/new_headlightR_a.modelbin", Vec3::new(0.6, 0.62, 2.0));
             }
+            Ok("dots") => {
+                self.underglow();
+                self.stage.view.iter_mut().flat_map(|v| &mut v.neon).for_each(|n| n.dots = true);
+            }
             _ => self.underglow(),
         }
     }

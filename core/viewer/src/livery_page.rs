@@ -1054,6 +1054,10 @@ impl ToolPage for LiveryPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
+        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("new") {
+            self.ask_new();
+            return;
+        }
         if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("logos") {
             let library = Library::load(Path::new(&std::env::var("FORZACREATOR_SHAPES").unwrap())).unwrap();
             self.library = Arc::new(library);
