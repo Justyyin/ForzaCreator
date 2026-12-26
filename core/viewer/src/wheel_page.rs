@@ -2,6 +2,7 @@
 
 use crate::{
     app::Shared,
+    compose::Composer,
     data::Page,
     kit::{self, Job, ToolPage},
     stage::{DECAL, Stage},
@@ -96,6 +97,7 @@ pub struct WheelPage {
     filter: String,
     converting: Option<Conversion>,
     history: Vec<Entry>,
+    composer: Option<Composer>,
 }
 
 impl Default for WheelPage {
@@ -115,6 +117,7 @@ impl Default for WheelPage {
             filter: String::new(),
             converting: None,
             history: history.unwrap_or_default(),
+            composer: None,
         }
     }
 }
@@ -144,6 +147,26 @@ fn read_picture(path: &Path) -> Result<Image, String> {
 const PICTURES: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
 
 impl WheelPage {
+    fn compose(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        let Some(composer) = &mut self.composer else { return };
+        let game = shared.settings.game_paths.get("FH6").map(PathBuf::from).unwrap_or_default();
+        let rim = self.wheels.get(self.active).and_then(|w| w.target.as_ref()).map(|t| t.info.name.clone());
+        let sheets = if rim.is_some() { library::menu_sheets(&game) } else { Vec::new() };
+        let mut error = None;
+        let answer = composer.show(ctx, !sheets.is_empty(), &mut error);
+        if let Some(e) = error {
+            shared.error(e);
+        }
+        let Some(picture) = answer else { return };
+        self.composer = None;
+        if let (Some(picture), Some(rim)) = (picture, rim) {
+            match set_menu_picture(&sheets, &rim, picture) {
+                Ok(()) => shared.status = format!("The menu picture of {rim} was changed."),
+                Err(e) => shared.error(e),
+            }
+        }
+    }
+
     fn load(&mut self, shared: &mut Shared, path: PathBuf) {
         match rim::load(&path) {
             Ok(source) => {
@@ -465,19 +488,16 @@ impl WheelPage {
                 caption(ui, "Upgrade_Parts.zip was not found in the game folder.", 11.0);
             }
             if let Some(picture) = picture {
-                let done = picture.and_then(|p| {
-                    let whole = image::RgbaImage::from_raw(p.width, p.height, p.rgba).ok_or("The picture is damaged")?;
-                    sheets.iter().try_for_each(|(sheet, size)| {
-                        let scaled = image::imageops::resize(&whole, *size, *size, image::imageops::FilterType::Triangle);
-                        store::backup(sheet)?;
-                        let picture = Image { width: *size, height: *size, rgba: scaled.into_raw() };
-                        library::set_menu_picture(sheet, rim, &picture).map_err(|e| e.to_string())
-                    })
-                });
-                match done {
+                match picture.and_then(|p| set_menu_picture(&sheets, rim, p)) {
                     Ok(()) => shared.status = format!("The menu picture of {rim} was changed."),
                     Err(e) => shared.error(e),
                 }
+            }
+        }
+        if theme::button(ui, icon::TEXT_AA, "Compose a menu picture", Kind::Standard).on_hover_text("The rim with your own text and background").clicked() {
+            match self.stage.snapshot(512) {
+                Ok(picture) => self.composer = Some(Composer::new(picture)),
+                Err(e) => shared.error(e),
             }
         }
         if !self.history.is_empty() {
@@ -493,6 +513,16 @@ impl WheelPage {
             }
         }
     }
+}
+
+fn set_menu_picture(sheets: &[(PathBuf, u32)], rim: &str, p: Image) -> Result<(), String> {
+    let whole = image::RgbaImage::from_raw(p.width, p.height, p.rgba).ok_or("The picture is damaged")?;
+    sheets.iter().try_for_each(|(sheet, size)| {
+        let scaled = image::imageops::resize(&whole, *size, *size, image::imageops::FilterType::Triangle);
+        store::backup(sheet)?;
+        let picture = Image { width: *size, height: *size, rgba: scaled.into_raw() };
+        library::set_menu_picture(sheet, rim, &picture).map_err(|e| e.to_string())
+    })
 }
 
 fn show_wheel(stage: &mut Stage, wheel: &Wheel, analysis: &Analysis, frame: bool) {
@@ -753,6 +783,7 @@ impl ToolPage for WheelPage {
         self.find_library(shared);
         self.finish_conversion(shared);
         self.refresh(&ui.ctx().clone(), shared);
+        self.compose(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             theme::page_header(ui, "Wheel Maker", "Turn a wheel model into a replacement for a stock Forza Horizon 6 rim.", |ui| {
                 let keys = kit::file_keys(ui);

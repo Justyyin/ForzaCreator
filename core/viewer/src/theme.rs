@@ -197,9 +197,10 @@ pub fn light() -> FontFamily {
     FontFamily::Name("light".into())
 }
 
-/// Inter is close to Apple's font and may be passed on; Apple's own may not.
+/// The font that comes with the app. Inter is close to Apple's font and may be passed on; Apple's own may not.
+pub const FONT: &[u8] = include_bytes!("../assets/fonts/Inter-Variable.ttf");
 #[cfg(not(target_os = "macos"))]
-const BUNDLED: Option<&[u8]> = Some(include_bytes!("../assets/fonts/Inter-Variable.ttf"));
+const BUNDLED: Option<&[u8]> = Some(FONT);
 #[cfg(target_os = "macos")]
 const BUNDLED: Option<&[u8]> = None;
 

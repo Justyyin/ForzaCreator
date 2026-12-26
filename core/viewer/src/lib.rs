@@ -12,6 +12,7 @@ mod colors_page;
 mod camera;
 mod carbin_page;
 mod cli;
+mod compose;
 mod convert_page;
 mod creator_page;
 mod data;
