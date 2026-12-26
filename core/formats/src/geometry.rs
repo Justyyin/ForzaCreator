@@ -17,6 +17,8 @@ pub struct Geometry {
     pub tangent_sets: Vec<Vec<Vec4>>,
     pub colors: Option<Vec<Vec4>>,
     pub indices: Vec<u32>,
+    /// Number of the bone it hangs on, in exported files
+    pub bone: Option<usize>,
 }
 
 /// Hard edges start at this angle.

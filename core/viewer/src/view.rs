@@ -253,12 +253,16 @@ impl Default for Options {
 }
 
 pub struct View {
+    /// Another number for every opened file and every change of its meshes
+    pub id: usize,
     pub loaded: Loaded,
     pub options: Options,
     pub camera: Camera,
     /// Switched off by the user in the tree.
     pub hidden: HashSet<MeshId>,
     pub selected: Option<MeshId>,
+    /// Chosen light or locator, while no part is selected
+    pub mark: Option<crate::edit::Target>,
     /// The whole model of the selected mesh counts as selected.
     pub whole_model: bool,
     /// Changes that are not saved yet
@@ -289,15 +293,22 @@ pub struct View {
     pub factory: Option<usize>,
 }
 
+pub fn next_id() -> usize {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 impl View {
     pub fn new(loaded: Loaded, options: Options) -> Self {
         let (edits, history) = (Edits::default(), History::new(&Edits::default()));
         let mut view = Self {
+            id: next_id(),
             loaded,
             options,
             camera: Camera::default(),
             hidden: HashSet::new(),
             selected: None,
+            mark: None,
             whole_model: false,
             edits,
             originals: Originals::default(),
@@ -709,7 +720,7 @@ impl View {
     fn extra_lines(&self, lines: &mut Vec<LineVertex>) {
         let (options, extras) = (&self.options, &self.loaded.scene.extras);
         if options.lights {
-            for light in &extras.lights {
+            for light in (0..extras.lights.len()).map(|i| self.light(i)) {
                 let turn = |r: Vec4| Quat::from_vec4(r).normalize();
                 let normal = Mat4::from_rotation_translation(turn(light.rotation), light.position.truncate());
                 let damaged = Mat4::from_rotation_translation(turn(light.damage_rotation), light.damage_position.truncate());
@@ -743,8 +754,8 @@ impl View {
             }
         }
         if options.locators {
-            for (_, place) in &extras.locators {
-                pyramid(*place, 0.025, 0.0625, [0.78, 0.58, 0.38, 1.0], lines);
+            for place in (0..extras.locators.len()).map(|i| self.locator(i)) {
+                pyramid(place, 0.025, 0.0625, [0.78, 0.58, 0.38, 1.0], lines);
             }
         }
         if options.physics {

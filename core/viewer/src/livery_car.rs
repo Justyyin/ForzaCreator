@@ -11,14 +11,14 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Rect, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{glam::Vec2, material::Look, model::Mesh, texture::Image};
+use forzacreator_formats::{carbin::Kit, glam::Vec2, material::Look, model::Mesh, texture::Image};
 use forzacreator_livery::{
     Layer,
     shapes::Library,
     sides::{Anchors, BODY, COUNT, Mask, Part, Piece, Sides},
 };
 use glam::{DVec2, DVec3};
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 const SIZE: [usize; 2] = [2048, 1024];
 
@@ -28,6 +28,7 @@ struct Fitted {
     sides: Sides,
     /// The car on the drawing area of each side
     outlines: Vec<Vec<[DVec2; 3]>>,
+    kits: Vec<(usize, Kit, Vec<String>)>,
 }
 
 #[derive(Default)]
@@ -36,6 +37,12 @@ pub struct CarPreview {
     stage: Stage,
     loading: Option<Job<Result<Fitted, String>>>,
     title: String,
+    file: Option<PathBuf>,
+    /// Parts with several versions, and the chosen ones
+    kits: Vec<(usize, Kit, Vec<String>)>,
+    chosen: BTreeMap<usize, usize>,
+    /// Another number for every car and body kit
+    pub fitted: u64,
     sides: Option<Arc<Sides>>,
     outlines: Vec<Vec<[DVec2; 3]>>,
     paint: [u8; 3],
@@ -54,11 +61,47 @@ impl CarPreview {
 
     pub fn open(&mut self, ctx: &egui::Context, path: PathBuf) {
         self.shown = true;
+        if self.file.as_ref() != Some(&path) {
+            self.chosen.clear();
+        }
         self.title = kit::file_name(&path);
+        self.file = Some(path.clone());
+        let chosen = self.chosen.clone();
         self.loading = Some(Job::start(ctx, move || {
-            let loaded = loader::load(&path, &|_| {}).map_err(|e| e.to_string())?;
+            let mut loaded = loader::load(&path, &|_| {}).map_err(|e| e.to_string())?;
+            loaded.scene.wear(&chosen);
             fit(loaded)
         }));
+    }
+
+    /// Menu with the versions of all parts of the body
+    fn body_kits(&mut self, ui: &mut Ui) {
+        if self.kits.is_empty() {
+            return;
+        }
+        let mut picked = None;
+        ui.menu_button(format!("{}  Body kit", icon::WRENCH), |ui| {
+            ui.set_min_width(300.0);
+            for (number, kit, names) in &self.kits {
+                let stock = kit.options.iter().position(|o| o.stock).unwrap_or(0);
+                let now = self.chosen.get(number).copied().unwrap_or(stock);
+                kit::row(ui, 110.0, kit.part, |ui| {
+                    egui::ComboBox::from_id_salt(("kit", *number)).width(190.0).selected_text(names.get(now).map_or("", |n| n)).show_ui(ui, |ui| {
+                        for (i, name) in names.iter().enumerate() {
+                            if ui.selectable_label(i == now, name).clicked() && i != now {
+                                picked = Some((*number, i));
+                            }
+                        }
+                    });
+                });
+            }
+        });
+        if let Some((number, option)) = picked {
+            self.chosen.insert(number, option);
+            if let Some(file) = self.file.clone() {
+                self.open(ui.ctx(), file);
+            }
+        }
     }
 
     pub fn set_paint(&mut self, color: [u8; 3]) {
@@ -87,6 +130,8 @@ impl CarPreview {
                 message = Some("This car has no folder LiveryMasks. The sides are only placed roughly.");
             }
             self.outlines = fitted.outlines;
+            self.kits = fitted.kits;
+            self.fitted += 1;
             self.sides = Some(Arc::new(fitted.sides));
             self.painted = vec![None; COUNT];
             self.painting = None;
@@ -155,6 +200,7 @@ impl CarPreview {
                     }
                 }
             });
+            self.body_kits(ui);
             if theme::button(ui, icon::CORNERS_OUT, "", Style::Ghost).on_hover_text("Show the whole car").clicked() {
                 self.stage.frame_all();
             }
@@ -247,8 +293,29 @@ fn on_livery(places: &[Vec2], first: &[Vec2]) -> bool {
     places != first && places.iter().all(|p| p.min_element() > -0.25 && p.max_element() < 1.25)
 }
 
+/// Kits with more than one version and at least one painted part, with names for the versions
+fn body(loaded: &Loaded) -> Vec<(usize, Kit, Vec<String>)> {
+    let scene = &loaded.scene;
+    let model = |entry: usize| scene.instances.iter().find(|i| i.entry == Some(entry)).map(|i| i.model);
+    let painted = |entry: &usize| model(*entry).is_some_and(|m| loaded.looks[m].iter().any(|l| l.car_paint));
+    let kits = scene.kits().iter().enumerate().filter(|(_, k)| k.options.len() > 1 && k.options.iter().flat_map(|o| &o.models).any(painted));
+    kits.map(|(i, kit)| {
+        let names = kit.options.iter().enumerate().map(|(n, option)| {
+            let file = option.models.iter().find(|e| painted(e)).and_then(|e| model(*e)).map(|m| {
+                let path = &scene.models[m].path;
+                let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+                name.rsplit_once('.').map_or(name, |s| s.0).to_owned()
+            });
+            let title = if option.stock { "Stock".to_owned() } else { format!("Upgrade {}", n + 1) };
+            file.map_or_else(|| format!("{title} (no own part)"), |f| format!("{title} ({f})"))
+        });
+        (i, kit.clone(), names.collect())
+    }).collect()
+}
+
 /// Finds out which triangles of the car show which side, and gives them the pictures of the livery.
 fn fit(mut loaded: Loaded) -> Result<Fitted, String> {
+    let kits = body(&loaded);
     let scene = &loaded.scene;
     let factory = || scene.instances.iter().filter(|i| i.stock && !i.helper);
     let usable = |mesh: &Mesh, lod| mesh.in_lod(lod) && !mesh.shadow && !mesh.is_proxy();
@@ -337,7 +404,7 @@ fn fit(mut loaded: Loaded) -> Result<Fitted, String> {
         dress(&mut loaded, model, mesh, pieces);
     }
     // Until the livery is drawn the car shows its paint.
-    Ok(Fitted { loaded, sides, outlines })
+    Ok(Fitted { loaded, sides, outlines, kits })
 }
 
 /// Moves the triangles that show a side into parts of their own, which wear its picture.
@@ -386,6 +453,7 @@ mod tests {
     #[test]
     fn triangles_move_to_their_side() {
         let body = Geometry {
+            bone: None,
             name: "body".into(),
             material: "carpaint".into(),
             positions: vec![

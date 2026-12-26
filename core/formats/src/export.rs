@@ -5,11 +5,11 @@ use crate::{
     fbx::{self, Surface},
     geometry::Geometry,
     gltf,
-    model::normal_matrix,
+    model::{Bone, normal_matrix},
     obj::{Item, Summary, clean, unique},
     scene::{Scene, file_name},
 };
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -29,12 +29,41 @@ pub struct Choice {
     pub channels: [bool; 5],
     pub colors: bool,
     pub textures: bool,
+    /// Writes the skeleton too; the matrix is the one all placements already contain
+    pub bones: Option<Mat4>,
 }
 
 impl Default for Choice {
     fn default() -> Self {
-        Self { channels: [true; 5], colors: true, textures: true }
+        Self { channels: [true; 5], colors: true, textures: true, bones: None }
     }
+}
+
+/// One skeleton for all exported models: the largest one, with the bones only other models have added by name.
+/// The first bone is a parent for everything without one of its own.
+fn skeleton(scene: &Scene, items: &[Item], base: Mat4) -> Vec<Bone> {
+    let mut order: Vec<&Item> = Vec::new();
+    for item in items {
+        if order.iter().all(|o| o.model != item.model) {
+            order.push(item);
+        }
+    }
+    order.sort_by_key(|i| std::cmp::Reverse(scene.models[i.model].model.bones.len()));
+    let mut all = vec![Bone { name: "ForzaCreator".into(), parent: -1, world: base }];
+    for item in order {
+        let own = &scene.models[item.model].model.bones;
+        for bone in own {
+            if all.iter().any(|b| b.name == bone.name) {
+                continue;
+            }
+            let parent = usize::try_from(bone.parent).ok().and_then(|p| own.get(p));
+            let parent = parent.and_then(|p| all.iter().position(|b| b.name == p.name)).unwrap_or(0);
+            all.push(Bone { name: bone.name.clone(), parent: parent as i16, world: item.transform * bone.world });
+        }
+    }
+    // A bone without a size cannot be turned back.
+    all.iter_mut().filter(|b| b.world.determinant().abs() < 1e-12).for_each(|b| b.world = base);
+    all
 }
 
 /// Writes the file; an FBX gets its textures as PNG files in a folder next to it, a GLB contains them.
@@ -47,6 +76,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
     let mut known: HashMap<String, String> = HashMap::new();
     let mut names = HashSet::new();
     let mut object_names = HashSet::new();
+    let bones = choice.bones.map_or_else(Vec::new, |base| skeleton(scene, items, base));
     for item in items {
         let source = &scene.models[item.model];
         let mesh = &source.model.meshes[item.mesh];
@@ -88,6 +118,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
                 .collect(),
             colors: mesh.colors.clone().filter(|_| choice.colors),
             indices,
+            bone: bones.iter().position(|b| b.name == mesh.bone_name).or(Some(0)).filter(|_| !bones.is_empty()),
             ..Geometry::default()
         });
     }
@@ -104,7 +135,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
     let data = match kind {
         Kind::Glb => {
             let picture = |path: &str| pictures.get(&path.to_ascii_lowercase()).cloned().flatten();
-            gltf::export(&objects, &surfaces, &picture)?
+            gltf::export(&objects, &surfaces, &bones, &picture)?
         }
         Kind::Fbx => {
             let stem = path.file_stem().map_or("model".into(), |s| clean(&s.to_string_lossy()));
@@ -122,7 +153,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
             for surface in &mut surfaces {
                 surface.texture = surface.texture.as_ref().and_then(|t| files.get(&t.to_ascii_lowercase()).cloned());
             }
-            fbx::export(&objects, &surfaces)?
+            fbx::export(&objects, &surfaces, &bones)?
         }
     };
     fs::write(path, data).map_err(|e| Error(format!("{}: {e}", path.display())))?;

@@ -3,6 +3,7 @@
 use crate::{
     app::Shared,
     camera::Mode,
+    compare::ComparePanel,
     data::Page,
     edit::{Grab, Tool},
     kit::{self, Watch},
@@ -96,6 +97,7 @@ pub struct ViewerPage {
     settings_open: bool,
     settings_tab: SettingsTab,
     snap: bool,
+    compare: ComparePanel,
     neon: NeonPanel,
     /// Folder of the game, for the tires all cars share
     game: Option<PathBuf>,
@@ -112,11 +114,12 @@ struct ExportOptions {
     z_up: bool,
     /// One file for every part of the car
     parts: bool,
+    bones: bool,
 }
 
 impl Default for ExportOptions {
     fn default() -> Self {
-        Self { choice: export::Choice::default(), all_lods: false, scale: 1.0, z_up: false, parts: false }
+        Self { choice: export::Choice::default(), all_lods: false, scale: 1.0, z_up: false, parts: false, bones: false }
     }
 }
 
@@ -134,6 +137,8 @@ enum Split {
     Original,
     /// The model from above, the front and the side next to it
     Sides,
+    /// Another open file next to this one, seen from the same place
+    Files,
 }
 
 impl Split {
@@ -150,7 +155,7 @@ impl Split {
         };
         match self {
             Split::Off => vec![all],
-            Split::Original => vec![cut(part([0.5, 1.0], [0.0, 1.0]), true, false), part([0.0, 0.5], [0.0, 1.0])],
+            Split::Original | Split::Files => vec![cut(part([0.5, 1.0], [0.0, 1.0]), true, false), part([0.0, 0.5], [0.0, 1.0])],
             Split::Sides => {
                 let side = |i: f32| cut(part([0.68, 1.0], [i / 3.0, (i + 1.0) / 3.0]), true, i > 0.0);
                 vec![part([0.0, 0.68], [0.0, 1.0]), side(0.0), side(1.0), side(2.0)]
@@ -214,6 +219,7 @@ impl ViewerPage {
             settings_open: true,
             settings_tab: SettingsTab::Scene,
             snap: false,
+            compare: ComparePanel::default(),
             neon: NeonPanel::default(),
             game: None,
         }
@@ -497,11 +503,12 @@ impl ViewerPage {
         if taken > 0 {
             return shared.error(format!("{taken} of the files for the parts already exist in this folder. Choose an empty folder."));
         }
+        let choice = export::Choice { bones: options.bones.then_some(matrix), ..options.choice.clone() };
         let mut total = obj::Summary::default();
         for (path, items) in &files {
             let result = match extension {
-                "fbx" => export::export(scene, items, path, export::Kind::Fbx, color, &options.choice),
-                "glb" => export::export(scene, items, path, export::Kind::Glb, color, &options.choice),
+                "fbx" => export::export(scene, items, path, export::Kind::Fbx, color, &choice),
+                "glb" => export::export(scene, items, path, export::Kind::Glb, color, &choice),
                 _ => obj::export(scene, items, path, color),
             };
             match result {
@@ -548,6 +555,7 @@ impl ViewerPage {
             });
             ui.checkbox(&mut o.choice.colors, "Vertex colors");
             ui.checkbox(&mut o.choice.textures, "Textures");
+            ui.checkbox(&mut o.bones, "Bones").on_hover_text("Adds the skeleton. Every mesh hangs on its bone.");
             theme::line(ui);
             if theme::button(ui, "", "Default Values", Kind::Standard).clicked() {
                 *o = ExportOptions::default();
@@ -762,6 +770,14 @@ impl ViewerPage {
                 ui.radio_value(&mut self.split, Split::Off, "Off");
                 ui.radio_value(&mut self.split, Split::Original, "Original and changed").on_hover_text("Left the saved file, right your changes");
                 ui.radio_value(&mut self.split, Split::Sides, "Top, front and side");
+                let others = self.tabs.len() > 1;
+                let response = ui.add_enabled(others, egui::RadioButton::new(self.split == Split::Files, "Two files"));
+                if response.on_hover_text("Another open file on the left, with a list of all differences").on_disabled_hover_text("Open a second file with + first").clicked() {
+                    (self.split, self.compare.open) = (Split::Files, true);
+                }
+                if self.split == Split::Files && ui.button("Show the Differences").clicked() {
+                    self.compare.open = true;
+                }
                 self.redraw |= before != self.split;
                 theme::line(ui);
                 ui.checkbox(&mut self.show_notes, "Notes");
@@ -936,6 +952,16 @@ impl ViewerPage {
         let what = std::env::var("FORZACREATOR_DEMO").unwrap_or_default();
         if what == "split" {
             (self.split, self.redraw) = (Split::Sides, true);
+        }
+        if what == "files" {
+            let other = PathBuf::from(std::env::var("FORZACREATOR_OTHER").unwrap());
+            let view = View::new(loader::load(&other, &|_| {}).unwrap(), self.options.clone());
+            self.tabs.push(Tab { watch: Watch::new(&other), path: other, view, tree: Node::default(), open_nodes: HashSet::new(), motion: MotionPanel::default() });
+            (self.split, self.redraw, self.compare.open) = (Split::Files, true, true);
+        }
+        if what == "marks" {
+            (self.options.lights, self.options.locators, self.tool) = (true, true, Some(Tool::Move));
+            self.tabs[self.active].view.mark = Some(crate::edit::Target::Locator(0));
         }
         if let Ok(scene) = std::env::var("FORZACREATOR_SCENE") {
             self.options.choose_scene(SCENES.iter().position(|s| s.0 == scene).unwrap());
@@ -1344,7 +1370,17 @@ impl ViewerPage {
         egui::Panel::bottom("viewer-properties").frame(frame).resizable(false).show(ui, |ui| {
             egui::CollapsingHeader::new(strong("Model Properties", 14.0)).default_open(true).show_unindented(ui, |ui| {
                 let Some(id) = tab.view.selected else {
-                    ui.label(RichText::new("Click a part in the 3D view or in the tree.").color(p.secondary));
+                    let Some(target) = tab.view.mark else {
+                        ui.label(RichText::new("Click a part in the 3D view or in the tree.").color(p.secondary));
+                        return;
+                    };
+                    ui.label(strong(&tab.view.mark_name(target), 13.0));
+                    let mut edit = tab.view.edit_of(target);
+                    let before = edit;
+                    edit_fields(ui, &mut edit, false);
+                    if edit != before {
+                        changed = Some((target, edit));
+                    }
                     return;
                 };
                 let view = &tab.view;
@@ -1356,30 +1392,7 @@ impl ViewerPage {
                     if let Some(target) = view.target() {
                         let mut edit = view.edit_of(target);
                         let before = edit;
-                        for (label, value, speed) in [
-                            ("Position", &mut edit.position, 0.002),
-                            ("Scale", &mut edit.scale, 0.005),
-                            ("Rotation (Degrees)", &mut edit.rotation, 0.5),
-                        ] {
-                            ui.label(strong(label, 12.0));
-                            ui.columns(3, |columns| {
-                                for (i, column) in columns.iter_mut().enumerate() {
-                                    column.horizontal(|ui| {
-                                        ui.label(RichText::new(["X", "Y", "Z"][i]).size(11.0).color(p.secondary));
-                                        let range = if label == "Scale" { 0.001..=1000.0 } else { f32::MIN..=f32::MAX };
-                                        let field = egui::DragValue::new(&mut value[i]).speed(speed).range(range).max_decimals(4);
-                                        ui.add_sized([ui.available_width(), 24.0], field);
-                                    });
-                                }
-                            });
-                        }
-                        ui.horizontal(|ui| {
-                            ui.add_enabled_ui(!edit.is_empty(), |ui| {
-                                if theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Reset Transformations", Kind::Standard).clicked() {
-                                    edit = forzacreator_formats::transform::Edit::at(edit.pivot);
-                                }
-                            });
-                        });
+                        edit_fields(ui, &mut edit, true);
                         if edit != before {
                             changed = Some((target, edit));
                         }
@@ -1613,7 +1626,8 @@ impl ViewerPage {
                     self.neon.place(view, at, normal);
                 }
             } else {
-                view.selected = view.pick(Vec2::new(point.x * 2.0 - 1.0, 1.0 - point.y * 2.0), aspect);
+                view.mark = view.mark_at(rect, pointer);
+                view.selected = if view.mark.is_some() { None } else { view.pick(Vec2::new(point.x * 2.0 - 1.0, 1.0 - point.y * 2.0), aspect) };
                 reveal_in_tree(view, &mut tab.open_nodes);
             }
             self.redraw = true;
@@ -1672,7 +1686,7 @@ impl ViewerPage {
         for (i, pane) in panes.iter().enumerate().skip(1) {
             // The original turns together with the changed model.
             let response = ui.interact(*pane, ui.scope_id().with(("pane", i)), Sense::click_and_drag());
-            if self.split == Split::Original && response.dragged() {
+            if matches!(self.split, Split::Original | Split::Files) && response.dragged() {
                 view.camera.orbit(vec(response.drag_delta()));
                 self.redraw = true;
             }
@@ -1705,8 +1719,13 @@ impl ViewerPage {
         let pixels = |r: &Rect| options.pixels([(r.width() * scale).round() as u32, (r.height() * scale).round() as u32]);
         self.renderer.pane(0);
         if self.redraw || self.renderer.size() != Some(pixels(&rect)) || self.pictures.len() < panes.len() {
+            self.compare.redraw = true;
             for (i, pane) in panes.iter().enumerate().rev() {
                 self.renderer.pane(i);
+                if self.split == Split::Files && i == 1 {
+                    // The other file has a renderer of its own.
+                    continue;
+                }
                 let camera = view.camera.clone();
                 match (self.split, i) {
                     (Split::Original, 1) => view.draw_original(&mut self.renderer, pixels(pane)),
@@ -1737,8 +1756,12 @@ impl ViewerPage {
             Split::Off => &[],
             Split::Original => &["Changed", "Original"],
             Split::Sides => &["", "Top", "Front", "Side"],
+            Split::Files => &[],
         };
         for (i, (pane, texture)) in panes.iter().zip(&self.pictures).enumerate() {
+            if self.split == Split::Files && i == 1 {
+                continue;
+            }
             let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             ui.painter().image(*texture, *pane, uv, Color32::WHITE);
             if let Some(title) = titles.get(i).filter(|t| !t.is_empty()) {
@@ -1753,8 +1776,36 @@ impl ViewerPage {
         axis_cross(ui, rect, view);
         view_cube(ui, rect, view);
         statistics(ui, rect, view);
+        if self.split == Split::Files {
+            self.other_file(ui, rect, panes[1], pixels(&panes[1]));
+        }
         self.overlay(ui, rect);
         self.loading_overlay(ui, rect);
+    }
+
+    /// The second file next to the open one.
+    fn other_file(&mut self, ui: &mut Ui, own: Rect, pane: Rect, size: [u32; 2]) {
+        let Some(other) = self.compare.choose(self.active, self.tabs.iter().map(|t| t.path.as_path())) else {
+            (self.split, self.redraw) = (Split::Off, true);
+            return;
+        };
+        let camera = self.tabs[self.active].view.camera.clone();
+        let view = &mut self.tabs[other].view;
+        view.options = self.options.clone();
+        let before = std::mem::replace(&mut view.camera, camera);
+        self.compare.picture(ui, &self.gpu, view, pane, size);
+        view.camera = before;
+        for (rect, tab) in [(own, self.active), (pane, other)] {
+            let title = &self.tabs[tab].view.loaded.scene.title;
+            let place = rect.center_bottom() - vec2(0.0, 44.0);
+            ui.painter().with_clip_rect(rect).text(place, Align2::CENTER_BOTTOM, title, FontId::proportional(12.0), Color32::from_gray(210));
+        }
+        let names: Vec<(usize, String)> = self.tabs.iter().enumerate().filter(|t| t.0 != self.active).map(|(i, t)| (i, t.view.loaded.scene.title.clone())).collect();
+        let picked = self.compare.window(ui.ctx(), &self.tabs[self.active].view, &self.tabs[other].view, pane, other, &names);
+        if let Some(i) = picked {
+            self.compare.with = Some(self.tabs[i].path.clone());
+            self.redraw = true;
+        }
     }
 
     /// Small tool column at the top left of the 3D view.
@@ -1838,6 +1889,34 @@ const SHADINGS: [(Shading, &str); 4] = [
     (Shading::Normals, "Normal directions"),
     (Shading::Checker, "UV checker"),
 ];
+
+/// Position, scale and rotation with a button that takes them back
+fn edit_fields(ui: &mut Ui, edit: &mut forzacreator_formats::transform::Edit, size: bool) {
+    let secondary = palette(ui).secondary;
+    for (label, value, speed) in
+        [("Position", &mut edit.position, 0.002), ("Scale", &mut edit.scale, 0.005), ("Rotation (Degrees)", &mut edit.rotation, 0.5)]
+    {
+        if label == "Scale" && !size {
+            continue;
+        }
+        ui.label(strong(label, 12.0));
+        ui.columns(3, |columns| {
+            for (i, column) in columns.iter_mut().enumerate() {
+                column.horizontal(|ui| {
+                    ui.label(RichText::new(["X", "Y", "Z"][i]).size(11.0).color(secondary));
+                    let range = if label == "Scale" { 0.001..=1000.0 } else { f32::MIN..=f32::MAX };
+                    let field = egui::DragValue::new(&mut value[i]).speed(speed).range(range).max_decimals(4);
+                    ui.add_sized([ui.available_width(), 24.0], field);
+                });
+            }
+        });
+    }
+    ui.add_enabled_ui(!edit.is_empty(), |ui| {
+        if theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Reset Transformations", Kind::Standard).clicked() {
+            *edit = forzacreator_formats::transform::Edit::at(edit.pivot);
+        }
+    });
+}
 
 fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>) {
     ui.label(RichText::new(label).size(12.0));

@@ -8,8 +8,9 @@ use eframe::egui::{self, Color32, FontId, Rect, Stroke, Ui, vec2};
 use forzacreator_formats::{
     bundle::OwnedBundle,
     carbin,
-    glam::{Mat4, Vec2, Vec3},
-    scene::{Location, placed_bounds},
+    glam::{Mat4, Quat, Vec2, Vec3},
+    lights::{Lights, Placement},
+    scene::{Location, move_locators, placed_bounds},
     transform::{self, Edit},
     uv,
 };
@@ -26,6 +27,9 @@ pub enum Target {
     /// All meshes of a modelbin
     Model(usize),
     Mesh(usize, usize),
+    /// Light or locator of the car, by its number
+    Light(usize),
+    Locator(usize),
 }
 
 /// Everything that is not saved yet
@@ -74,7 +78,7 @@ const COLORS: [Color32; 3] =
 
 impl View {
     pub fn target(&self) -> Option<Target> {
-        let (instance, mesh) = self.selected?;
+        let Some((instance, mesh)) = self.selected else { return self.mark };
         let placed = &self.loaded.scene.instances[instance];
         Some(match (self.whole_model, placed.entry) {
             (true, Some(_)) => Target::Instance(instance),
@@ -140,6 +144,8 @@ impl View {
             }
             Target::Model(m) => placed_bounds(scene.models[m].model.meshes.iter().map(|m| (m, Mat4::IDENTITY))),
             Target::Mesh(m, k) => Some((scene.models[m].model.meshes[k].min, scene.models[m].model.meshes[k].max)),
+            Target::Light(i) => Some(scene.extras.lights[i].position.truncate()).map(|p| (p, p)),
+            Target::Locator(i) => Some(scene.extras.locators[i].1.w_axis.truncate()).map(|p| (p, p)),
         };
         Edit::at(bounds.map_or(Vec3::ZERO, |(min, max)| (min + max) / 2.0))
     }
@@ -196,13 +202,14 @@ impl View {
             (model.meshes[key.1].material, model.meshes[key.1].material_name) = new;
             loaded.looks[key.0][key.1] = loaded.scene.look(key.0, &loaded.scene.models[key.0].model.meshes[key.1]);
         }
+        self.id = crate::view::next_id();
         self.reshaped |= !(self.originals.uvs.is_empty() && self.originals.materials.is_empty());
     }
 
     /// Places the values of a target live in: the car, or the modelbin of the selected part.
     fn frame(&self, target: Target) -> Mat4 {
         match (target, self.selected) {
-            (Target::Instance(_), _) | (_, None) => Mat4::IDENTITY,
+            (Target::Instance(_) | Target::Light(_) | Target::Locator(_), _) | (_, None) => Mat4::IDENTITY,
             (Target::Model(_), Some(id)) => self.matrix_of(Target::Instance(id.0)) * self.loaded.scene.instances[id.0].transform,
             (Target::Mesh(m, _), Some(id)) => {
                 self.matrix_of(Target::Instance(id.0)) * self.loaded.scene.instances[id.0].transform * self.matrix_of(Target::Model(m))
@@ -210,16 +217,58 @@ impl View {
         }
     }
 
+    /// A light with the changes. The place after a crash moves along.
+    pub fn light(&self, i: usize) -> Placement {
+        self.moved_light(i, self.loaded.scene.extras.lights[i])
+    }
+
+    fn moved_light(&self, i: usize, mut place: Placement) -> Placement {
+        let Some(edit) = self.edits.moves.get(&Target::Light(i)) else { return place };
+        let matrix = Edit { scale: Vec3::ONE, ..*edit }.matrix();
+        let turn = Quat::from_mat4(&matrix);
+        for p in [&mut place.position, &mut place.damage_position] {
+            *p = matrix.transform_point3(p.truncate()).extend(p.w);
+        }
+        for r in [&mut place.rotation, &mut place.damage_rotation] {
+            *r = (turn * Quat::from_vec4(*r).normalize()).into();
+        }
+        place
+    }
+
+    pub fn locator(&self, i: usize) -> Mat4 {
+        self.matrix_of(Target::Locator(i)) * self.loaded.scene.extras.locators[i].1
+    }
+
+    /// The shown light or locator under the pointer.
+    pub fn mark_at(&self, rect: Rect, pointer: egui::Pos2) -> Option<Target> {
+        let extras = &self.loaded.scene.extras;
+        let lights = (0..extras.lights.len()).filter(|_| self.options.lights).map(|i| (Target::Light(i), self.light(i).position.truncate()));
+        let locators = (0..extras.locators.len()).filter(|_| self.options.locators).map(|i| (Target::Locator(i), self.locator(i).w_axis.truncate()));
+        let near = lights.chain(locators).map(|(t, p)| (t, self.on_screen(rect, p).distance(pointer))).filter(|m| m.1 < 11.0);
+        near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|m| m.0)
+    }
+
+    fn on_screen(&self, rect: Rect, p: Vec3) -> egui::Pos2 {
+        let p = self.camera.view_projection(rect.width() / rect.height()).project_point3(p);
+        egui::pos2(egui::lerp(rect.x_range(), p.x * 0.5 + 0.5), egui::lerp(rect.y_range(), 0.5 - p.y * 0.5))
+    }
+
+    /// Name for a light or locator in the list of properties
+    pub fn mark_name(&self, target: Target) -> String {
+        match target {
+            Target::Light(i) => format!("Light {i}"),
+            Target::Locator(i) => self.loaded.scene.extras.locators[i].0.clone(),
+            _ => String::new(),
+        }
+    }
+
     /// Middle and ends of the three handles on the screen, with the length of the axes.
-    fn handles(&self, rect: Rect) -> Option<(Target, egui::Pos2, [egui::Pos2; 3], [f32; 3])> {
-        let target = self.target()?;
+    fn handles(&self, rect: Rect, tool: Tool) -> Option<(Target, egui::Pos2, [egui::Pos2; 3], [f32; 3])> {
+        // Lights and locators have no size.
+        let target = self.target().filter(|t| tool != Tool::Scale || !matches!(t, Target::Light(_) | Target::Locator(_)))?;
         let edit = self.edit_of(target);
         let frame = self.frame(target);
-        let projection = self.camera.view_projection(rect.width() / rect.height());
-        let screen = |p: Vec3| {
-            let p = projection.project_point3(p);
-            egui::pos2(egui::lerp(rect.x_range(), p.x * 0.5 + 0.5), egui::lerp(rect.y_range(), 0.5 - p.y * 0.5))
-        };
+        let screen = |p: Vec3| self.on_screen(rect, p);
         let length = self.camera.distance * (self.camera.field_of_view.to_radians() / 2.0).tan() * 0.32;
         let middle = edit.pivot + edit.position;
         let size = AXES.map(|a| frame.transform_vector3(a).length().max(1e-6));
@@ -230,7 +279,7 @@ impl View {
 
     /// The handle under the pointer.
     pub fn handle_at(&self, rect: Rect, tool: Tool, pointer: egui::Pos2) -> Option<usize> {
-        let (_, start, ends, _) = self.handles(rect)?;
+        let (_, start, ends, _) = self.handles(rect, tool)?;
         if tool == Tool::Scale && pointer.distance(start) < 9.0 {
             return Some(3);
         }
@@ -244,7 +293,7 @@ impl View {
     }
 
     pub fn drag_handle(&mut self, rect: Rect, tool: Tool, grab: &mut Grab, delta: egui::Vec2, snap: bool) {
-        let Some((target, start, ends, length)) = self.handles(rect) else { return };
+        let Some((target, start, ends, length)) = self.handles(rect, tool) else { return };
         let mut edit = grab.free.unwrap_or_else(|| self.edit_of(target));
         let along = |axis: usize| {
             let line = ends[axis] - start;
@@ -274,7 +323,7 @@ impl View {
     }
 
     pub fn paint_handles(&self, ui: &Ui, rect: Rect, tool: Tool, active: Option<usize>) {
-        let Some((_, start, ends, _)) = self.handles(rect) else { return };
+        let Some((_, start, ends, _)) = self.handles(rect, tool) else { return };
         let painter = ui.painter().with_clip_rect(rect);
         for (i, end) in ends.into_iter().enumerate() {
             let color = if active == Some(i) { Color32::from_rgb(255, 221, 87) } else { COLORS[i] };
@@ -351,6 +400,37 @@ impl View {
             }
             files.push((source, car.write().map_err(|e| e.to_string())?));
         }
+        let extras = &scene.extras;
+        let mut moved: BTreeMap<(bool, String), (Location, HashMap<usize, usize>)> = BTreeMap::new();
+        for target in self.edits.moves.keys() {
+            let (light, i, places) = match *target {
+                Target::Light(i) => (true, i, &extras.light_places),
+                Target::Locator(i) => (false, i, &extras.locator_places),
+                _ => continue,
+            };
+            let (location, number) = &places[i];
+            moved.entry((light, format!("{location:?}"))).or_insert_with(|| (location.clone(), HashMap::new())).1.insert(*number, i);
+        }
+        for ((light, _), (location, list)) in moved {
+            let source = source(&location);
+            let data = source.read()?;
+            let result = if light {
+                Lights::parse(&data).and_then(|mut file| {
+                    for (number, i) in &list {
+                        let Some(own) = file.lights.get_mut(*number) else { return Err(forzacreator_formats::Error("The file was changed by another program".into())) };
+                        own.placement = self.moved_light(*i, own.placement);
+                        let id = own.id;
+                        for other in file.lod_overrides.iter_mut().filter(|o| o.light as usize == *number || o.light == id) {
+                            other.placement = self.moved_light(*i, other.placement);
+                        }
+                    }
+                    file.write()
+                })
+            } else {
+                move_locators(&data, &list.iter().map(|(number, i)| (*number, self.locator(*i))).collect())
+            };
+            files.push((source.clone(), result.map_err(|e| format!("{}: {e}", source.name()))?));
+        }
         Ok(files)
     }
 }
@@ -371,6 +451,48 @@ fn wrap(degrees: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::{loader, view::Options};
+
+    #[test]
+    fn lights_and_locators_are_saved_where_they_were_put() {
+        let folder = std::env::temp_dir().join(format!("forzacreator-marks-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data");
+        std::fs::copy(format!("{data}/ref_fh6.modelbin"), folder.join("body.modelbin")).unwrap();
+        let place = Placement { position: Vec3::new(0.5, 0.6, 2.0).extend(1.0), ..Placement::default() };
+        let light = |id| forzacreator_formats::lights::Light { id, placement: place, ..Default::default() };
+        let lod = forzacreator_formats::lights::LodOverride { lod: 1, light: 1, placement: place };
+        let lights = Lights { version: 3, lights: vec![light(700), light(800)], lod_overrides: vec![lod], ..Default::default() };
+        std::fs::write(folder.join("lights.bin"), lights.write().unwrap()).unwrap();
+        let cells: Vec<String> = Mat4::IDENTITY.to_cols_array().iter().enumerate().map(|(i, v)| format!("value._{}{}=\"{v:.6}\"", i / 4 + 1, i % 4 + 1)).collect();
+        let one = |name: &str| format!("  <Locator>\r\n    <Name value=\"{name}\" />\r\n    <SceneTransform {} />\r\n    <AttachToBone BoneName=\"<root>\" />\r\n  </Locator>\r\n", cells.join(" "));
+        let xml = format!("<CarLocators Version=\"2\">\r\n{}{}</CarLocators>", one("a"), one("b"));
+        std::fs::write(folder.join("Locators.xml"), &xml).unwrap();
+        let load = || View::new(loader::load(&folder, &|_| {}).unwrap(), Options::default());
+        let mut view = load();
+        for target in [Target::Light(1), Target::Locator(1)] {
+            view.mark = Some(target);
+            assert_eq!(view.target(), Some(target));
+            let mut edit = view.edit_of(target);
+            (edit.position, edit.rotation) = (Vec3::new(0.0, 0.25, 0.0), Vec3::new(0.0, 90.0, 0.0));
+            view.set_edit(target, edit, "");
+        }
+        for (source, bytes) in view.changed_files().unwrap() {
+            let Source::File(path) = source else { panic!() };
+            std::fs::write(path, bytes).unwrap();
+        }
+        let after = load();
+        let extras = &after.loaded.scene.extras;
+        assert_eq!(extras.lights[0], place);
+        assert!(extras.lights[1].position.truncate().distance(Vec3::new(0.5, 0.85, 2.0)) < 1e-5);
+        assert!((Quat::from_vec4(extras.lights[1].rotation) * Vec3::Z).distance(Vec3::X) < 1e-4);
+        assert_eq!(extras.locators[0].1, Mat4::IDENTITY);
+        assert!(extras.locators[1].1.transform_point3(Vec3::Z).distance(Vec3::new(1.0, 0.25, 0.0)) < 1e-4);
+        let file = Lights::parse(&std::fs::read(folder.join("lights.bin")).unwrap()).unwrap();
+        assert_eq!(file.lod_overrides[0].placement.position, file.lights[1].placement.position);
+        let text = std::fs::read_to_string(folder.join("Locators.xml")).unwrap();
+        assert_eq!(text.lines().zip(xml.lines()).filter(|(a, b)| a != b).count(), 1);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 
     /// A car of two parts with the reference car file, as an unpacked folder.
     #[test]

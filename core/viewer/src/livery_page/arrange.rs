@@ -157,6 +157,9 @@ impl LiveryPage {
                 }
             }
         }
+        for line in self.help_lines().iter().filter(|_| self.show_lines) {
+            lines[line.axis].push(line.at);
+        }
         self.moving = Some(Moving { start: [low, high], raw: DVec2::ZERO, applied: DVec2::ZERO, lines });
     }
 

@@ -156,8 +156,8 @@ impl LiveryPage {
 
     /// Handles the drawing area while a fill tool is chosen.
     pub(super) fn fill_input(&mut self, ui: &Ui, response: &egui::Response, shared: &mut Shared, to_world: impl Fn(Pos2) -> DVec2, rect: Rect) {
-        let pointer = response.interact_pointer_pos().map(&to_world);
         let near = 10.0 / self.zoom;
+        let pointer = response.interact_pointer_pos().map(&to_world);
         if self.tool == Tool::Bucket {
             if let Some(p) = pointer.filter(|_| response.clicked()) {
                 match self.bucket(p, to_world(rect.left_bottom()), to_world(rect.right_top())) {
@@ -188,7 +188,7 @@ impl LiveryPage {
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.outline.clear();
         }
-        if let Some(p) = pointer {
+        if let Some(p) = pointer.map(|p| self.on_help_lines(p)) {
             let far = self.outline.last().is_none_or(|l| l.distance(p) > 3.0 / self.zoom);
             if response.dragged_by(egui::PointerButton::Primary) && far {
                 self.outline.push(p);
@@ -203,22 +203,8 @@ impl LiveryPage {
         // A line drawn freely closes when the button is let go.
         close |= response.drag_stopped() && self.outline.len() > 8;
         if close && self.outline.len() > if line { 1 } else { 2 } {
-            let mut points = std::mem::take(&mut self.outline);
-            if self.smooth {
-                points = fill::smooth(&points, !line);
-            }
-            let tolerance = 0.8 / self.zoom;
-            let result = if line {
-                // The function treats its points as closed, so the way back is left out again.
-                let end = points[points.len() - 1];
-                let mut open = fill::simplify(&points, tolerance);
-                if let Some(at) = open.iter().rposition(|p| *p == end) {
-                    open.truncate(at + 1);
-                }
-                fill::stroke(&open, self.width, self.color)
-            } else {
-                fill::polygon(&fill::simplify(&points, tolerance), self.color)
-            };
+            let points = std::mem::take(&mut self.outline);
+            let result = Curve::new(&points, line, self.width, self.smooth, 0.8 / self.zoom).layer(self.color);
             match result {
                 Ok(layer) => self.insert_filled(layer),
                 Err(e) => shared.error(e.0),
@@ -227,7 +213,7 @@ impl LiveryPage {
     }
 
     /// Puts a filling at its place, even if the side stands somewhere else.
-    fn insert_filled(&mut self, mut layer: Layer) {
+    pub(super) fn insert_filled(&mut self, mut layer: Layer) {
         let base: Spot = self.section().into_iter().chain([0]).collect();
         layer.transform = Transform::from_matrix(above(&self.project.root, &base).inverse());
         self.add(layer);

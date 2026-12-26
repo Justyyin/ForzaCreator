@@ -572,6 +572,23 @@ pub struct CarScene {
     pub media_name: String,
     pub skeleton_path: String,
     pub models: Vec<CarModel>,
+    pub kits: Vec<Kit>,
+}
+
+/// A part of the car with the versions the player can buy
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kit {
+    pub part: &'static str,
+    pub options: Vec<KitOption>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct KitOption {
+    pub id: i32,
+    pub level: u8,
+    pub stock: bool,
+    /// Entries in [`CarScene::models`]
+    pub models: Vec<usize>,
 }
 
 /// One placed model.
@@ -628,14 +645,21 @@ impl Scene {
 
 pub fn parse(data: &[u8]) -> Result<CarScene> {
     let scene = Scene::parse(data)?;
-    let mut models = Vec::new();
+    let (mut models, mut kits) = (Vec::new(), Vec::new());
     for part in &scene.parts {
         models.extend(part.models.iter().map(|m| CarModel::new(part.kind, true, m)));
     }
     for part in &scene.upgradable {
+        let mut options = Vec::new();
         for upgrade in &part.upgrades {
+            let own = models.len()..models.len() + upgrade.models.len();
+            options.push(KitOption { id: upgrade.id, level: upgrade.level, stock: upgrade.is_stock, models: own.collect() });
             models.extend(upgrade.models.iter().map(|m| CarModel::new(part.kind, upgrade.is_stock, m)));
         }
+        for (i, model) in part.models.iter().enumerate() {
+            options.iter_mut().filter(|o| model.upgrade_ids.contains(&o.id)).for_each(|o| o.models.push(models.len() + i));
+        }
+        kits.push(Kit { part: part_name(part.kind), options });
         let stock = |id: &i32| part.upgrades.iter().any(|u| u.is_stock && u.id == *id);
         models.extend(part.models.iter().map(|m| CarModel::new(part.kind, m.upgrade_ids.iter().any(stock), &m.model)));
     }
@@ -646,5 +670,6 @@ pub fn parse(data: &[u8]) -> Result<CarScene> {
         media_name: scene.media_name,
         skeleton_path: scene.skeleton_path,
         models,
+        kits,
     })
 }

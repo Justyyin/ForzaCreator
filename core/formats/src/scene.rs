@@ -51,6 +51,9 @@ pub struct Extras {
     /// The light file and the one with its settings
     pub light_files: [Option<Location>; 2],
     pub locators: Vec<(String, Mat4)>,
+    /// File and place in it, for every light and every locator
+    pub light_places: Vec<(Location, usize)>,
+    pub locator_places: Vec<(Location, usize)>,
     pub physics: Vec<Definition>,
     /// Paints the factory offers
     pub paints: Vec<colors::Group>,
@@ -336,7 +339,10 @@ impl Scene {
         for key in keys {
             let result = self.read(&self.sources[&key].1).and_then(|data| {
                 if has_extension(&key, "xml") {
-                    self.extras.locators.extend(locators(&data)?);
+                    let found = locators(&data)?;
+                    let file = self.location(&self.sources[&key].1);
+                    self.extras.locator_places.extend((0..found.len()).map(|i| (file.clone(), i)));
+                    self.extras.locators.extend(found);
                 } else if file_name(&key) == PAINTS {
                     let bundle = OwnedBundle::parse(&data)?;
                     if let Some(blob) = bundle.blobs.iter().find(|b| b.tag == tag::MANUFACTURER_COLORS) {
@@ -350,7 +356,10 @@ impl Scene {
                     if presets {
                         return Ok(());
                     }
-                    self.extras.lights.extend(Lights::parse(&data)?.lights.iter().map(|l| l.placement));
+                    let lights = Lights::parse(&data)?.lights;
+                    let file = self.location(&self.sources[&key].1);
+                    self.extras.light_places.extend((0..lights.len()).map(|i| (file.clone(), i)));
+                    self.extras.lights.extend(lights.iter().map(|l| l.placement));
                 }
                 Ok(())
             });
@@ -624,6 +633,25 @@ impl Scene {
         Texture::parse(&data)
     }
 
+    /// Parts of the car the player can exchange
+    pub fn kits(&self) -> &[crate::carbin::Kit] {
+        self.car.as_ref().map_or(&[], |c| &c.kits)
+    }
+
+    /// Shows other versions of some parts: numbers of kits with their options.
+    pub fn wear(&mut self, chosen: &std::collections::BTreeMap<usize, usize>) {
+        let Some(car) = &self.car else { return };
+        for (kit, option) in chosen {
+            let Some((kit, option)) = car.kits.get(*kit).and_then(|k| Some((k, k.options.get(*option)?))) else { continue };
+            for instance in &mut self.instances {
+                // A tire belongs to its wheel, which has the entry.
+                if let Some(entry) = instance.entry.filter(|e| kit.options.iter().any(|o| o.models.contains(e))) {
+                    instance.stock = option.models.contains(&entry);
+                }
+            }
+        }
+    }
+
     /// Texture with the baked shadows of a model, as the car names it
     pub fn shade_of(&self, model: &str) -> Option<String> {
         let wanted = normalize(model);
@@ -753,6 +781,43 @@ fn locators(data: &[u8]) -> Result<Vec<(String, Mat4)>> {
         found.push((name.to_owned(), matrix));
     });
     Ok(found)
+}
+
+/// Gives locators another place, by their number in the file. Everything else stays as it is, letter by letter.
+pub fn move_locators(data: &[u8], places: &HashMap<usize, Mat4>) -> Result<Vec<u8>> {
+    let (mark, wide) = match data {
+        [0xEF, 0xBB, 0xBF, ..] => (3, false),
+        [0xFF, 0xFE, ..] => (2, true),
+        [0xFE, 0xFF, ..] => return err("This kind of text file cannot be written"),
+        _ => (0, false),
+    };
+    let text = xml::decode_text(data)?;
+    let (mut out, mut rest, mut number) = (String::new(), text.as_str(), 0);
+    while let Some(start) = rest.find("<SceneTransform") {
+        let end = start + rest[start..].find('>').ok_or_else(|| crate::Error("The file with the locators is damaged".into()))?;
+        let mut tag = rest[start..end].to_owned();
+        if let Some(place) = places.get(&number) {
+            for (i, value) in place.to_cols_array().into_iter().enumerate() {
+                let name = format!("value._{}{}=\"", i / 4 + 1, i % 4 + 1);
+                let from = tag.find(&name).map(|p| p + name.len());
+                let to = from.and_then(|f| Some(f + tag[f..].find('"')?));
+                let (Some(from), Some(to)) = (from, to) else { return err("A locator has no complete placement") };
+                tag.replace_range(from..to, &format!("{value:.6}"));
+            }
+        }
+        out += &rest[..start];
+        out += &tag;
+        rest = &rest[end..];
+        number += 1;
+    }
+    out += rest;
+    let mut bytes = data[..mark].to_vec();
+    if wide {
+        bytes.extend(out.encode_utf16().flat_map(u16::to_le_bytes));
+    } else {
+        bytes.extend(out.bytes());
+    }
+    Ok(bytes)
 }
 
 fn is_proxy(path: &str) -> bool {

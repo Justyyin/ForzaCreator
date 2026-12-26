@@ -1,6 +1,6 @@
 //! FBX files: reading binary and text, writing binary.
 
-use crate::{Error, Result, err, geometry::Geometry, import::Welder, reader::Reader};
+use crate::{Error, Result, err, geometry::Geometry, import::Welder, model::Bone, reader::Reader};
 use glam::{DMat4, DQuat, DVec3, Mat4, Vec2, Vec3, Vec4};
 use std::{
     collections::HashMap,
@@ -493,7 +493,7 @@ pub struct Surface {
 }
 
 /// Writes objects with their materials. Positions are in metres, Y is up.
-pub fn export(objects: &[Geometry], surfaces: &[Surface]) -> Result<Vec<u8>> {
+pub fn export(objects: &[Geometry], surfaces: &[Surface], bones: &[Bone]) -> Result<Vec<u8>> {
     let int = |v: i64| Value::Int(v);
     let text = |t: &str| Value::Text(t.into());
     let class = |name: &str, class: &str| Value::Text(format!("{name}\0\x01{class}"));
@@ -614,11 +614,64 @@ pub fn export(objects: &[Geometry], surfaces: &[Surface]) -> Result<Vec<u8>> {
             link("OO", material_id(m), model_id, None);
         }
     }
+    let bone_id = |i: usize| 5_000_000_000 + i as i64;
+    let matrix = |m: Mat4| Value::Floats(m.to_cols_array().map(f64::from).to_vec());
+    for (i, bone) in bones.iter().enumerate() {
+        let parent = usize::try_from(bone.parent).ok();
+        let local = parent.map_or(bone.world, |p| bones[p].world.inverse() * bone.world).as_dmat4();
+        let (scale, turn, place) = local.to_scale_rotation_translation();
+        let (z, y, x) = turn.to_euler(glam::EulerRot::ZYX);
+        let values = |v: DVec3| v.to_array().map(Value::Float).to_vec();
+        let id = 6_000_000_000 + i as i64;
+        list.push(Node::new("NodeAttribute", vec![int(id), class(&bone.name, "NodeAttribute"), text("LimbNode")]).with(vec![one("TypeFlags", text("Skeleton"))]));
+        let mut model = Node::new("Model", vec![int(bone_id(i)), class(&bone.name, "Model"), text("LimbNode")]);
+        model.children = vec![
+            one("Version", int(232)),
+            Node::new("Properties70", vec![]).with(vec![
+                p("Lcl Translation", "Lcl Translation", "", values(place)),
+                p("Lcl Rotation", "Lcl Rotation", "", values(DVec3::new(x, y, z).map(f64::to_degrees))),
+                p("Lcl Scaling", "Lcl Scaling", "", values(scale)),
+            ]),
+        ];
+        list.push(model);
+        link("OO", id, bone_id(i), None);
+        link("OO", bone_id(i), parent.map_or(0, bone_id), None);
+    }
+    let mut deformers = 0;
+    for (i, g) in objects.iter().enumerate() {
+        let Some(bone) = g.bone else { continue };
+        let (skin, cluster) = (7_000_000_000 + i as i64, 8_000_000_000 + i as i64);
+        list.push(Node::new("Deformer", vec![int(skin), class("", "Deformer"), text("Skin")]).with(vec![one("Version", int(101)), one("Link_DeformAcuracy", Value::Float(50.0))]));
+        list.push(Node::new("Deformer", vec![int(cluster), class("", "SubDeformer"), text("Cluster")]).with(vec![
+            one("Version", int(100)),
+            Node::new("UserData", vec![text(""), text("")]),
+            one("Indexes", Value::Ints((0..g.positions.len() as i64).collect())),
+            one("Weights", Value::Floats(vec![1.0; g.positions.len()])),
+            one("Transform", matrix(bones[bone].world.inverse())),
+            one("TransformLink", matrix(bones[bone].world)),
+        ]));
+        link("OO", skin, 1_000_000_000 + i as i64, None);
+        link("OO", cluster, skin, None);
+        link("OO", bone_id(bone), cluster, None);
+        deformers += 2;
+    }
+    if !bones.is_empty() {
+        let pose = |id: i64, m: Mat4| Node::new("PoseNode", vec![]).with(vec![one("Node", int(id)), one("Matrix", matrix(m))]);
+        let mut poses: Vec<Node> = (0..objects.len()).map(|i| pose(2_000_000_000 + i as i64, Mat4::IDENTITY)).collect();
+        poses.extend(bones.iter().enumerate().map(|(i, b)| pose(bone_id(i), b.world)));
+        let mut node = Node::new("Pose", vec![int(9_000_000_000), class("BindPose", "Pose"), text("BindPose")]);
+        node.children = vec![one("Type", text("BindPose")), one("Version", int(100)), one("NbPoseNodes", int(poses.len() as i64))];
+        node.children.extend(poses);
+        list.push(node);
+    }
     let count = |kind: &str, n: usize| Node::new("ObjectType", vec![text(kind)]).with(vec![one("Count", int(n as i64))]);
     nodes.push(Node::new("Definitions", vec![]).with(vec![
         one("Version", int(100)),
-        one("Count", int((objects.len() * 2 + surfaces.len()) as i64)),
-        count("Model", objects.len()),
+        one("Count", int((objects.len() * 2 + surfaces.len() + bones.len() * 2 + deformers + usize::from(!bones.is_empty())) as i64)),
+        count("Model", objects.len() + bones.len()),
+        count("NodeAttribute", bones.len()),
+        count("Deformer", deformers),
+        count("Pose", usize::from(!bones.is_empty())),
         count("Geometry", objects.len()),
         count("Material", surfaces.len()),
     ]));
@@ -647,7 +700,20 @@ mod tests {
     #[test]
     fn export_can_be_imported() {
         let surface = Surface { name: "paint".into(), color: Vec3::X, opacity: 1.0, texture: Some("a.png".into()) };
-        let file = export(&[triangle()], &[surface]).unwrap();
+        // The bones do not change the shape, neither here nor in a GLB file.
+        let bones = [
+            Bone { name: "root".into(), parent: -1, world: Mat4::from_scale(Vec3::splat(2.0)) },
+            Bone { name: "door".into(), parent: 0, world: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)) * Mat4::from_rotation_y(0.5) },
+        ];
+        let hung = Geometry { bone: Some(1), ..triangle() };
+        let glb = crate::gltf::export(std::slice::from_ref(&hung), std::slice::from_ref(&surface), &bones, &|_| None).unwrap();
+        let length = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let json: serde_json::Value = serde_json::from_slice(&glb[20..20 + length]).unwrap();
+        assert_eq!((json["skins"][0]["joints"].to_string(), json["nodes"][1]["children"].to_string()), ("[1,2]".into(), "[2]".into()));
+        assert_eq!((json["scenes"][0]["nodes"].to_string(), json["nodes"][0]["skin"].to_string()), ("[0,1]".into(), "0".into()));
+        let with_bones = import(&export(&[hung], std::slice::from_ref(&surface), &bones).unwrap()).unwrap();
+        assert_eq!((with_bones.len(), &with_bones[0].positions), (1, &triangle().positions));
+        let file = export(&[triangle()], &[surface], &[]).unwrap();
         let back = import(&file).unwrap();
         let (a, b) = (&back[0], triangle());
         assert_eq!((&a.name, &a.material), (&b.name, &b.material));

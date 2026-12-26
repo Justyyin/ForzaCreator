@@ -246,6 +246,7 @@ pub fn build(parts: &[Part], stock: &OwnedBundle, choices: &Choices) -> Result<B
         let own = |uvs: &[Vec2]| tangents(&mesh.positions, &mesh.normals, uvs, &mesh.indices);
         let sets = vec![own(&mesh.uvs), own(&mesh.flakes), own(&mesh.atlas)];
         let geometry = Geometry {
+            bone: None,
             name: "wheel".into(),
             material: mesh.zone.clone(),
             positions: mesh.positions.clone(),
@@ -295,6 +296,7 @@ fn blur_discs(stock: &OwnedBundle, known: &[(String, OwnedBlob)], wheel: Wheel) 
         let positions = stored_positions(&model, mesh);
         let along = tangents(&positions, &mesh.normals, &first, &mesh.indices);
         let geometry = Geometry {
+            bone: None,
             name: mesh.name.split('_').next().unwrap_or("Blur").into(),
             material: name.clone(),
             positions,

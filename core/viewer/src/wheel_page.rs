@@ -7,6 +7,7 @@ use crate::{
     kit::{self, Job, ToolPage},
     loader::{self, Loaded},
     logos,
+    rim_pictures::RimPictures,
     stage::{DECAL, Stage},
     store,
     theme::{self, Kind, caption, palette, strong},
@@ -118,6 +119,9 @@ pub struct WheelPage {
     converting: Option<Conversion>,
     history: Vec<Entry>,
     composer: Option<Composer>,
+    pictures: RimPictures,
+    /// Finished package that gets another rim, and the search for that rim
+    moving: Option<(PathBuf, String)>,
 }
 
 impl Default for WheelPage {
@@ -142,6 +146,8 @@ impl Default for WheelPage {
             converting: None,
             history: history.unwrap_or_default(),
             composer: None,
+            pictures: RimPictures::default(),
+            moving: None,
         }
     }
 }
@@ -367,6 +373,65 @@ impl WheelPage {
         }
     }
 
+    /// Window in which a finished package gets another rim to replace.
+    fn change_rim(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        let Some((package, filter)) = &mut self.moving else { return };
+        let (mut open, mut target) = (true, None);
+        let game = shared.settings.game_paths.get("FH6").map(PathBuf::from);
+        egui::Window::new("Change Rim of a ZIP").open(&mut open).default_width(380.0).default_height(420.0).show(ctx, |ui| {
+            ui.label(strong(package.file_name().unwrap_or_default().to_string_lossy(), 13.0));
+            caption(ui, "Choose the stock rim it should replace from now on. The package itself stays as it is, a new ZIP is written.", 12.0);
+            if theme::button(ui, icon::FILE_ZIP, "Choose a rim ZIP", Kind::Standard).clicked()
+                && let Some(path) = kit::pick("Rim", &["zip"])
+            {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                target = Some(Info { maker: String::new(), name, path });
+            }
+            if self.library.is_empty() {
+                return;
+            }
+            kit::search_field(ui, filter, "Search a rim");
+            let words = filter.to_lowercase();
+            let shown: Vec<&Info> = self.library.iter().filter(|i| words.split_whitespace().all(|w| i.name.to_lowercase().contains(w))).collect();
+            ScrollArea::vertical().auto_shrink(false).show_rows(ui, 48.0, shown.len(), |ui, rows| {
+                for info in &shown[rows] {
+                    ui.horizontal(|ui| {
+                        let rect = ui.allocate_exact_size(vec2(48.0, 48.0), egui::Sense::hover()).0;
+                        if let Some(picture) = self.pictures.get(ui.ctx(), game.as_ref(), info) {
+                            let size = picture.resolution_vec2() * (46.0 / picture.resolution_vec2().max_elem());
+                            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                            ui.painter().image(picture.id(), Rect::from_center_size(rect.center(), size), uv, Color32::WHITE);
+                        }
+                        if ui.selectable_label(false, &info.name).clicked() {
+                            target = Some((*info).clone());
+                        }
+                    });
+                }
+            });
+        });
+        if let Some(info) = target
+            && let Some(output) = kit::pick_save(&format!("{}.zip", info.name), "Rim", "zip")
+        {
+            let result = if output == *package || output == info.path {
+                Err("Choose another place: the package and the stock rim are only read.".to_owned())
+            } else {
+                Stock::load(&info).and_then(|stock| library::move_to(package, &stock, &output)).map_err(|e| e.to_string())
+            };
+            match result {
+                Ok(old) => {
+                    crate::journal::made(&output, &[format!("- Rim package for {old} written again for {}", info.name)]);
+                    shared.saved(&output);
+                    shared.status = format!("The rim made for {old} now replaces {}.", info.name);
+                    open = false;
+                }
+                Err(e) => shared.error(e),
+            }
+        }
+        if !open {
+            self.moving = None;
+        }
+    }
+
     fn find_library(&mut self, shared: &Shared) {
         let game = shared.settings.game_paths.get("FH6").map(PathBuf::from);
         let wheels = game.as_deref().and_then(library::folder);
@@ -486,9 +551,19 @@ impl WheelPage {
         let fits = |i: &&Info| filter.split_whitespace().all(|w| i.name.to_lowercase().contains(w));
         let shown: Vec<Info> = self.library.iter().filter(fits).cloned().collect();
         let mut action = None;
-        ScrollArea::vertical().id_salt("rims").auto_shrink(false).show_rows(ui, 26.0, shown.len(), |ui, rows| {
+        let game = shared.settings.game_paths.get("FH6").map(PathBuf::from);
+        ScrollArea::vertical().id_salt("rims").auto_shrink(false).show_rows(ui, 48.0, shown.len(), |ui, rows| {
             for info in &shown[rows] {
                 ui.horizontal(|ui| {
+                    let (rect, response) = ui.allocate_exact_size(vec2(48.0, 48.0), egui::Sense::click());
+                    if let Some(picture) = self.pictures.get(ui.ctx(), game.as_ref(), info) {
+                        let size = picture.resolution_vec2() * (46.0 / picture.resolution_vec2().max_elem());
+                        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                        ui.painter().image(picture.id(), Rect::from_center_size(rect.center(), size), uv, Color32::WHITE);
+                    }
+                    if response.on_hover_text("Show this rim in 3D").clicked() {
+                        action = Some((info.clone(), Pick::Show));
+                    }
                     let target = self.wheels.get(self.active).and_then(|w| w.target.as_ref()).is_some_and(|t| t.info == *info);
                     if ui.selectable_label(target, &info.name).on_hover_text(if self.wheels.is_empty() { "Show this rim in 3D" } else { "Replace this rim" }).clicked() {
                         action = Some((info.clone(), if self.wheels.is_empty() { Pick::Show } else { Pick::Target }));
@@ -633,7 +708,10 @@ impl WheelPage {
             }
             if let Some(picture) = picture {
                 match picture.and_then(|p| set_menu_picture(&sheets, rim, p)) {
-                    Ok(()) => shared.status = format!("The menu picture of {rim} was changed."),
+                    Ok(()) => {
+                        self.pictures.forget();
+                        shared.status = format!("The menu picture of {rim} was changed.");
+                    }
                     Err(e) => shared.error(e),
                 }
             }
@@ -929,6 +1007,7 @@ impl ToolPage for WheelPage {
         self.refresh(&ui.ctx().clone(), shared);
         self.receive_view(shared);
         self.compose(&ui.ctx().clone(), shared);
+        self.change_rim(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             theme::page_header(ui, "Wheel Maker", "Turn a wheel model into a replacement for a stock Forza Horizon 6 rim.", |ui| {
                 let keys = kit::file_keys(ui);
@@ -942,6 +1021,11 @@ impl ToolPage for WheelPage {
                     && let Some(path) = kit::pick("Rims and cars", &["modelbin", "zip"])
                 {
                     self.view(&ui.ctx().clone(), shared, path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path);
+                }
+                if theme::button(ui, icon::SWAP, "Change Rim of a ZIP", Kind::Ghost).on_hover_text("A finished rim package gets another stock rim to replace").clicked()
+                    && let Some(path) = kit::pick("Finished rim", &["zip"])
+                {
+                    self.moving = Some((path, String::new()));
                 }
                 let idle = self.converting.is_none() && self.viewing.is_none();
                 let wheel = self.wheels.get(self.active);

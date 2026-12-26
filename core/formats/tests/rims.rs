@@ -164,6 +164,24 @@ fn a_rim_is_converted_installed_and_taken_back() {
     assert_eq!(std::fs::read(&place).unwrap(), std::fs::read(&output).unwrap());
     assert_eq!(backups.undo(&game, "BBS_Test").unwrap(), "the stock rim");
     assert_eq!(std::fs::read(&place).unwrap(), std::fs::read(&info.path).unwrap());
+    // The finished package also fits another rim, with its own pictures.
+    let other = library::Stock::load(&stock(&folder, "OZ_Other")).unwrap();
+    let moved = folder.join("moved.zip");
+    assert_eq!(library::move_to(&output, &other, &moved).unwrap(), "BBS_Test");
+    let archive = Archive::open(&moved).unwrap();
+    assert_eq!(archive.entries.len(), 6);
+    let names: Vec<&str> = archive.entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(names.contains(&"scene/OZ_Other_wheelLF.modelbin") && names.contains(&"Textures/Decal/OZ_Other_logo_color.swatchbin"), "{names:?}");
+    let entry = |name: &str| archive.extract(archive.find(name).unwrap()).unwrap();
+    let bytes_moved = entry("scene/OZ_Other_wheelLF.modelbin");
+    let text = String::from_utf8_lossy(&bytes_moved).to_lowercase();
+    assert!(text.contains("wheels\\oz_other\\") && !text.contains("wheels\\bbs_test\\"));
+    let after = model::parse(&bytes_moved).unwrap();
+    assert_eq!((after.meshes.len(), &after.meshes[0].positions), (model.meshes.len(), &model.meshes[0].positions));
+    let (was, is) = (Texture::parse(&read("wheel_ao.swatchbin")).unwrap(), Texture::parse(&entry("Textures/AO/wheel_ao.swatchbin")).unwrap());
+    assert!(was.data == is.data && was.details != is.details);
+    assert!(library::move_to(&moved, &other, &folder.join("no.zip")).is_err());
+
     // A rim of the game can be opened and written again.
     let again = fit::normalized(&rim::from_stock(&model)).unwrap();
     assert_eq!(again.parts.len(), zones.len());

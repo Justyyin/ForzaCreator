@@ -22,8 +22,10 @@ use std::{
 };
 
 mod arrange;
+mod drawing;
 mod tools;
 use arrange::{Guide, Moving, Side};
+use drawing::{Curve, Groups, Net};
 use tools::{NewLivery, SaveDialog, Tool};
 
 /// Place in the tree: numbers of the children from the top
@@ -81,6 +83,13 @@ pub struct LiveryPage {
     width: f64,
     /// Drawn outlines and lines get round corners
     smooth: bool,
+    /// Drawn line or outline whose points are being moved, and the point under the pointer
+    editing: Option<(Spot, Option<usize>)>,
+    /// Help line being moved
+    help_line: Option<usize>,
+    show_lines: bool,
+    groups: Groups,
+    net: Net,
 }
 
 impl Default for LiveryPage {
@@ -116,6 +125,11 @@ impl Default for LiveryPage {
             snap: true,
             width: 8.0,
             smooth: false,
+            editing: None,
+            help_line: None,
+            show_lines: true,
+            groups: Groups::default(),
+            net: Net::default(),
         }
     }
 }
@@ -455,6 +469,7 @@ impl LiveryPage {
             }
             painter.add(car);
         }
+        self.draw_net(&painter, rect);
 
         self.draw_guide(&painter, false, &to_screen);
 
@@ -526,6 +541,7 @@ impl LiveryPage {
         }
 
         self.draw_guide(&painter, true, &to_screen);
+        self.draw_help_lines(&painter, rect, &to_screen);
 
         if !self.outline.is_empty() {
             let line = Stroke::new(1.5, palette(ui).accent_text);
@@ -539,6 +555,10 @@ impl LiveryPage {
                 self.center -= DVec2::new(delta.x.into(), (-delta.y).into()) / zoom;
             }
             self.fill_input(ui, &response, shared, to_world, rect);
+            return self.wheel_zoom(ui, &response, zoom, to_world);
+        }
+
+        if self.edit_points(ui, &response, &painter, &to_screen, &to_world) {
             return self.wheel_zoom(ui, &response, zoom, to_world);
         }
 
@@ -571,12 +591,20 @@ impl LiveryPage {
                 }),
             };
             self.drags += 1;
+            if !matches!(self.drag, Some(Drag::Turn | Drag::Scale(_))) {
+                self.help_line = origin.and_then(|o| self.help_line_at(o, &to_screen));
+                if self.help_line.is_some() {
+                    self.drag = None;
+                }
+            }
             if self.drag == Some(Drag::Move) {
                 self.start_moving();
             }
         }
         let delta = response.drag_delta();
-        if response.dragged() && delta != egui::Vec2::ZERO {
+        if self.help_line.is_some() {
+            self.move_help_line(&response, rect, &to_world);
+        } else if response.dragged() && delta != egui::Vec2::ZERO {
             let step = DVec2::new(delta.x.into(), (-delta.y).into()) / zoom;
             match (self.drag, frame, pointer) {
                 (Some(drag), Some(frame), Some(now)) if response.dragged_by(egui::PointerButton::Primary) => {
@@ -823,6 +851,7 @@ impl LiveryPage {
                 if *layer != before {
                     self.changed("properties");
                 }
+                self.curve_settings(ui, &spot.clone());
             } else if self.selected.len() > 1 {
                 ui.label(format!("{} layers selected", self.selected.len()));
                 let old = self.color;
@@ -848,6 +877,8 @@ impl LiveryPage {
                 self.paint(ui);
             }
             self.guide_settings(ui);
+            self.help_line_settings(ui);
+            self.group_list(ui, shared);
             self.shapes(ui, shared);
             self.logo_list(ui);
         });
@@ -1162,6 +1193,7 @@ impl ToolPage for LiveryPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
+        self.demo_drawing();
         if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("new") {
             self.ask_new();
             return;

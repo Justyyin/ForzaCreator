@@ -260,6 +260,7 @@ fn pick(g: &Geometry, indices: impl Iterator<Item = u32>) -> Geometry {
         order.iter().filter_map(|i| list.get(*i).copied()).collect()
     }
     Geometry {
+        bone: None,
         name: g.name.clone(),
         material: g.material.clone(),
         positions: take(&g.positions, &order),

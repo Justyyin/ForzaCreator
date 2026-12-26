@@ -7,7 +7,7 @@ use super::{
     decal::{self, Decal, Relief},
 };
 use crate::{
-    Error, Result, bundle::OwnedBundle, codec::Guid, err, texture::{Image, Texture}, texture_write, zip::Archive, zip_write,
+    Error, Result, bundle::{OwnedBlob, OwnedBundle, tag}, codec::Guid, err, params::{Parameters, Value}, texture::{Image, Texture}, texture_write, zip::Archive, zip_write,
 };
 use glam::Vec4;
 use std::{
@@ -70,10 +70,6 @@ impl Stock {
         };
         let modelbin = archive.extract(entry)?;
         let bundle = OwnedBundle::parse(&modelbin)?;
-        let is_ao = |name: &str| {
-            let name = name.replace('\\', "/").to_lowercase();
-            name.contains("/ao/") && name.ends_with(".swatchbin")
-        };
         let ao = archive.entries.iter().find(|e| is_ao(&e.name));
         let ao = ao.map(|e| archive.extract(e).map(|data| (e.name.clone(), data))).transpose()?;
         Ok(Self { info: info.clone(), bundle, modelbin, modelbin_entry: entry.name.clone(), ao })
@@ -265,6 +261,109 @@ fn ao_file(stock: &[u8], picture: Vec<u8>) -> Result<Vec<u8>> {
     let size = ao::SIZE as u32;
     let texture = Texture { width: size, height: size, mips: 1, cube: false, layers: 1, depth: 1, format: 61, details: old.details, data: picture };
     texture_write::swatchbin(&texture, guid)
+}
+
+/// Name of the rim a package was made for: its own files are named after it in the materials.
+fn made_for(bundle: &OwnedBundle, package: &Path) -> String {
+    let mut found: Vec<(String, usize)> = Vec::new();
+    for (_, material) in build::materials(bundle) {
+        for path in textures(&material).unwrap_or_default() {
+            if let Some((rim, _)) = in_library(&path) {
+                match found.iter_mut().find(|f| f.0.eq_ignore_ascii_case(rim)) {
+                    Some(f) => f.1 += 1,
+                    None => found.push((rim.to_owned(), 1)),
+                }
+            }
+        }
+    }
+    found.into_iter().max_by_key(|f| f.1).map_or_else(|| package.file_stem().unwrap_or_default().to_string_lossy().into_owned(), |f| f.0)
+}
+
+/// Rim and file of a path in the folder of the rims
+fn in_library(path: &str) -> Option<(&str, &str)> {
+    const FOLDER: &str = "\\_library\\scene\\wheels\\";
+    let start = path.to_ascii_lowercase().replace('/', "\\").find(FOLDER)? + FOLDER.len();
+    let rest = path.get(start..)?;
+    let end = rest.find(['\\', '/'])?;
+    Some((&rest[..end], &rest[end + 1..]))
+}
+
+fn textures(material: &OwnedBlob) -> Result<Vec<String>> {
+    let inner = OwnedBundle::parse(&material.data)?;
+    let Some(blob) = inner.first(tag::MATERIAL_PARAMETERS) else { return Ok(Vec::new()) };
+    let values = Parameters::read(blob)?.list.into_iter().map(|p| p.value);
+    Ok(values.filter_map(|v| if let Value::Texture { path, .. } = v { Some(path) } else { None }).collect())
+}
+
+fn is_ao(name: &str) -> bool {
+    let name = name.replace('\\', "/").to_lowercase();
+    name.contains("/ao/") && name.ends_with(".swatchbin")
+}
+
+/// Writes a finished package again, so that it takes the place of another stock rim.
+/// Returns the name of the rim it was made for.
+pub fn move_to(package: &Path, target: &Stock, output: &Path) -> Result<String> {
+    let made = Stock::load(&Info { name: String::new(), maker: String::new(), path: package.into() })?;
+    let archive = Archive::open(package)?;
+    let old = made_for(&made.bundle, package);
+    let new = &target.info.name;
+    if old.eq_ignore_ascii_case(new) {
+        return err(format!("This package already replaces {new}"));
+    }
+    let same = |a: &str, b: &str| a.replace('\\', "/").eq_ignore_ascii_case(&b.replace('\\', "/"));
+    let renamed = |entry: &str| {
+        // The shadows go where the other rim has them; everything else keeps its place under the new name.
+        if let Some((name, _)) = target.ao.as_ref().filter(|_| made.ao.as_ref().is_some_and(|a| same(&a.0, entry))) {
+            return name.clone();
+        }
+        match entry.to_ascii_lowercase().find(&old.to_ascii_lowercase()) {
+            Some(at) if entry.is_char_boundary(at) => format!("{}{new}{}", &entry[..at], &entry[at + old.len()..]),
+            _ => entry.to_owned(),
+        }
+    };
+    let mut bundle = made.bundle;
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    for blob in bundle.blobs.iter_mut().filter(|b| b.tag == tag::MATERIAL_INSTANCE) {
+        let mut inner = OwnedBundle::parse(&blob.data)?;
+        let Some(values) = inner.first_mut(tag::MATERIAL_PARAMETERS) else { continue };
+        let mut parameters = Parameters::read(values)?;
+        let mut changed = false;
+        for parameter in &mut parameters.list {
+            let Value::Texture { hash, path } = &mut parameter.value else { continue };
+            let Some((_, file)) = in_library(path).filter(|f| f.0.eq_ignore_ascii_case(&old)) else { continue };
+            // Files the package does not bring along stay the ones of the first rim.
+            let Some(entry) = archive.entries.iter().find(|e| same(&e.name, file)) else { continue };
+            let name = renamed(&entry.name);
+            *path = decal::game_path(new, &name);
+            *hash = decal::path_hash(path);
+            changed = true;
+            if !is_ao(&entry.name) && !files.iter().any(|f| same(&f.0, &name)) {
+                files.push((name, archive.extract(entry)?));
+            }
+        }
+        if changed {
+            parameters.write(values)?;
+            blob.data = inner.write()?;
+        }
+    }
+    files.push((target.modelbin_entry.clone(), bundle.write()?));
+    if let Some((name, data)) = &made.ao {
+        let identifier = target.ao.as_ref().and_then(|t| Texture::parse(&t.1).ok()?.details).and_then(|d| Guid::parse(&d.guid));
+        let data = match identifier {
+            Some(guid) => texture_write::swatchbin(&Texture::parse(data)?, guid)?,
+            None => data.clone(),
+        };
+        files.push((renamed(name), data));
+    }
+    zip_write::rebuild(&target.info.path, output, &files)?;
+    Ok(old)
+}
+
+/// The picture of a rim in the menu
+pub fn menu_picture(sheet: &Archive, rim: &str) -> Option<Image> {
+    let wanted = format!("Tire_Rims/Licensed_Rims/{rim}.swatchbin");
+    let entry = sheet.entries.iter().find(|e| e.name.replace('\\', "/").eq_ignore_ascii_case(&wanted))?;
+    Texture::parse(&sheet.extract(entry).ok()?).and_then(|t| t.decode()).ok()
 }
 
 // ---------------------------------------------------------------- installing

@@ -322,7 +322,7 @@ mod round_trip {
             ..Geometry::default()
         };
         let surface = crate::fbx::Surface { name: "m".into(), color: Vec3::ONE, opacity: 1.0, texture: None };
-        let file = crate::gltf::export(std::slice::from_ref(&g), &[surface], &|_| None).unwrap();
+        let file = crate::gltf::export(std::slice::from_ref(&g), &[surface], &[], &|_| None).unwrap();
         let back = gltf(&file, Path::new(".")).unwrap();
         assert_eq!((&back[0].positions, &back[0].normals, &back[0].uvs, &back[0].indices), (&g.positions, &g.normals, &g.uvs, &g.indices));
         assert_eq!((back[0].name.as_str(), back[0].material.as_str()), ("part", "m"));
