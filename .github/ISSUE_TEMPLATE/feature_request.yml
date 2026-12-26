@@ -1,0 +1,126 @@
+name: Feature request or improvement
+description: Suggest something new, or an idea to make a tool better
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome, small ones too. One idea per request, please.
+
+        These will not be added: a Windows version, a mod manager, and decryption or keys of the games.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the [existing requests](https://github.com/Justyyin/ForzaCreator/issues?q=is%3Aissue+label%3Aenhancement).
+          required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of request
+      options:
+        - New feature
+        - Improve an existing feature
+        - Support for a game or file type
+        - Design or handling
+        - Help pages or README
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      description: Which part of the app is it about?
+      options:
+        - A new tool
+        - The whole app
+        - Home
+        - 3D Viewer
+        - Carbin Editor
+        - Lights Editor
+        - Physics Definition Creator
+        - Manufacturer Colors
+        - Modelbin Editor
+        - Modelbin Creator
+        - Wheel Maker
+        - Conversion Tool
+        - Swatchbin Editor
+        - Material Extractor
+        - Materials & Shaders
+        - FXB Editor
+        - Mod Validator
+        - Zip Viewer
+        - BXML Editor
+        - Car Scene XML
+        - Car Editor
+        - DB Browser
+        - Merge Database
+        - Save Editor
+        - Animation Swap
+        - Light Editor
+        - Livery
+        - String Tables
+        - Projects
+        - Assistant
+        - Texture Baker
+        - Batch Tool
+        - Backups
+        - Game Setup
+        - Settings
+        - Help
+        - Support
+        - Update
+        - Command line
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the goal, and what is missing or takes too long today.
+      placeholder: I build many wheels and have to choose the same settings for each one.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How should it work? Buttons, steps, an example.
+      placeholder: A button that saves the settings as a preset and uses them for the next wheel.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      multiple: true
+      options:
+        - Forza Horizon 6
+        - Forza Horizon 5
+        - Forza Horizon 4
+        - Forza Horizon 3
+        - Forza Horizon 2
+        - Forza Motorsport (2023)
+        - Forza Motorsport 7
+        - Forza Motorsport 6
+        - Forza Motorsport 5
+        - All games or none
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Other tools or workarounds. Links to public documentation of a file format help a lot.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Pictures or sketches
+      description: Please do not attach game files.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test it in the game.
+        - label: I can work on the code.

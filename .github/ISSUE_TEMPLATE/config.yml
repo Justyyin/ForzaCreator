@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/Justyyin/ForzaCreator/discussions
+    about: Ask how something works or show what you made.
+  - name: Errors FAQ
+    url: https://github.com/Justyyin/ForzaCreator/blob/main/core/viewer/assets/docs/errors-faq.md
+    about: Every error of the app with its cause and solution.

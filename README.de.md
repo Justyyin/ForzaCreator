@@ -466,7 +466,7 @@ Prüfe es mit dem *Mod Validator* und behalte den Namen der Originaldatei.
 <details>
 <summary><b>Etwas ist kaputt oder fehlt.</b></summary>
 
-Öffne bitte ein [Issue](https://github.com/Justyyin/ForzaCreator/issues) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
+Öffne bitte ein [Issue](https://github.com/Justyyin/ForzaCreator/issues/new/choose) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
 
 </details>
 

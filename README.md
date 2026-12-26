@@ -466,7 +466,7 @@ Check it with the *Mod Validator* and keep the name of the original file.
 <details>
 <summary><b>Something is broken or missing.</b></summary>
 
-Please open an [issue](https://github.com/Justyyin/ForzaCreator/issues) with the game, the file name and what you did. Please do not attach game files.
+Please open an [issue](https://github.com/Justyyin/ForzaCreator/issues/new/choose) with the game, the file name and what you did. Please do not attach game files.
 
 </details>
 
