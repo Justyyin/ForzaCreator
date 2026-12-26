@@ -21,7 +21,9 @@ use std::{
     sync::Arc,
 };
 
+mod arrange;
 mod tools;
+use arrange::{Guide, Moving, Side};
 use tools::{NewLivery, SaveDialog, Tool};
 
 /// Place in the tree: numbers of the children from the top
@@ -69,6 +71,16 @@ pub struct LiveryPage {
     /// Points of the outline being drawn
     outline: Vec<DVec2>,
     logo_textures: HashMap<u32, Option<egui::TextureHandle>>,
+    /// Copied layers with their place in the picture
+    copied: Vec<Layer>,
+    guide: Option<Guide>,
+    moving: Option<Moving>,
+    /// Moved layers stop at the edges of others
+    snap: bool,
+    /// Width of drawn lines
+    width: f64,
+    /// Drawn outlines and lines get round corners
+    smooth: bool,
 }
 
 impl Default for LiveryPage {
@@ -98,6 +110,12 @@ impl Default for LiveryPage {
             tool: Tool::Select,
             outline: Vec::new(),
             logo_textures: HashMap::new(),
+            copied: Vec::new(),
+            guide: None,
+            moving: None,
+            snap: true,
+            width: 8.0,
+            smooth: false,
         }
     }
 }
@@ -438,6 +456,8 @@ impl LiveryPage {
             painter.add(car);
         }
 
+        self.draw_guide(&painter, false, &to_screen);
+
         // Pictures of the logos in use
         let mut used = BTreeSet::new();
         self.project.root.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, _, spot| {
@@ -505,6 +525,8 @@ impl LiveryPage {
             painter.text(at, egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(11.0), Color32::WHITE);
         }
 
+        self.draw_guide(&painter, true, &to_screen);
+
         if !self.outline.is_empty() {
             let line = Stroke::new(1.5, palette(ui).accent_text);
             let points: Vec<Pos2> = self.outline.iter().map(|p| to_screen(*p)).chain(response.hover_pos()).collect();
@@ -549,6 +571,9 @@ impl LiveryPage {
                 }),
             };
             self.drags += 1;
+            if self.drag == Some(Drag::Move) {
+                self.start_moving();
+            }
         }
         let delta = response.drag_delta();
         if response.dragged() && delta != egui::Vec2::ZERO {
@@ -557,7 +582,7 @@ impl LiveryPage {
                 (Some(drag), Some(frame), Some(now)) if response.dragged_by(egui::PointerButton::Primary) => {
                     let before = now - step;
                     let change = match drag {
-                        Drag::Move => DAffine2::from_translation(step),
+                        Drag::Move => DAffine2::from_translation(self.snapped(step)),
                         Drag::Turn => {
                             let middle = (frame[0] + frame[2]) / 2.0;
                             let angle = (before - middle).angle_to(now - middle);
@@ -583,7 +608,7 @@ impl LiveryPage {
             }
         }
         if response.drag_stopped() {
-            self.drag = None;
+            (self.drag, self.moving) = (None, None);
         }
         if response.clicked() {
             match hit {
@@ -725,10 +750,40 @@ impl LiveryPage {
                         self.changed("");
                     }
                 }
+                let group = one.as_ref().and_then(|s| at(&self.project.root, s)).is_some_and(|l| l.children().iter().any(|c| !c.children().is_empty()));
+                if kit::command(ui, icon::STACK_SIMPLE, "", "Take apart all groups inside this one", group) {
+                    self.flatten();
+                }
                 if kit::command(ui, icon::TRASH, "", "Delete", some) {
                     self.remove_selected();
                 }
             });
+            if several {
+                ui.horizontal(|ui| {
+                    for (symbol, hint, axis, side) in [
+                        (icon::ALIGN_LEFT, "Align left", 0, Side::Low),
+                        (icon::ALIGN_CENTER_HORIZONTAL, "Center left and right", 0, Side::Middle),
+                        (icon::ALIGN_RIGHT, "Align right", 0, Side::High),
+                        (icon::ALIGN_TOP, "Align top", 1, Side::High),
+                        (icon::ALIGN_CENTER_VERTICAL, "Center top and bottom", 1, Side::Middle),
+                        (icon::ALIGN_BOTTOM, "Align bottom", 1, Side::Low),
+                    ] {
+                        if kit::command(ui, symbol, "", hint, true) {
+                            self.align(axis, side);
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    let enough = self.selected.len() > 2;
+                    for (symbol, hint, axis) in
+                        [(icon::DOTS_THREE, "Equal gaps from left to right", 0), (icon::DOTS_THREE_VERTICAL, "Equal gaps from top to bottom", 1)]
+                    {
+                        if kit::command(ui, symbol, "", hint, enough) {
+                            self.distribute(axis);
+                        }
+                    }
+                });
+            }
             ui.spacing_mut().item_spacing.x = 8.0;
             theme::line(ui);
             if let Some(spot) = &one
@@ -752,7 +807,15 @@ impl LiveryPage {
                 ] {
                     kit::row(ui, 90.0, label, |ui| ui.add(egui::DragValue::new(value).speed(speed).max_decimals(4)));
                 }
-                if let Kind::Shape { color, mask, .. } = &mut layer.kind {
+                if let Kind::Shape { color, mask, shape, logo } = &mut layer.kind {
+                    if logo.is_none() {
+                        let mut id = *shape;
+                        kit::row(ui, 90.0, "Shape", |ui| ui.add(egui::DragValue::new(&mut id).speed(0.1).range(101..=3840)))
+                            .on_hover_text("Number of the shape. Place and color stay");
+                        if id != *shape && forzacreator_livery::shapes::known(id) {
+                            *shape = id;
+                        }
+                    }
                     kit::row(ui, 90.0, "Color", |ui| ui.color_edit_button_srgba_unmultiplied(color));
                     ui.checkbox(mask, "Mask").on_hover_text("Cuts out the layers below");
                     self.color = *color;
@@ -784,6 +847,7 @@ impl LiveryPage {
             if !some {
                 self.paint(ui);
             }
+            self.guide_settings(ui);
             self.shapes(ui, shared);
             self.logo_list(ui);
         });
@@ -948,7 +1012,9 @@ impl ToolPage for LiveryPage {
                 }
                 for (tool, symbol, text, hint) in [
                     (Tool::Outline, icon::PEN_NIB, "Draw and fill", "Click points or draw freely. Enter, a double click or the first point closes the outline"),
+                    (Tool::Line, icon::LINE_SEGMENTS, "Line", "Click points or draw freely. Enter or a double click ends the line"),
                     (Tool::Bucket, icon::PAINT_BUCKET, "Fill area", "Fills an area enclosed by other shapes with the current color"),
+                    (Tool::Pipette, icon::EYEDROPPER, "Pick color", "Takes a color from the layers or the guide picture"),
                 ] {
                     let look = if self.tool == tool { Look::Accent } else { Look::Ghost };
                     if theme::button(ui, symbol, text, look).on_hover_text(hint).clicked() {
@@ -958,7 +1024,22 @@ impl ToolPage for LiveryPage {
                 }
                 if self.tool != Tool::Select {
                     ui.color_edit_button_srgba_unmultiplied(&mut self.color).on_hover_text("Color of the filling");
+                    if self.tool == Tool::Line {
+                        ui.add(egui::DragValue::new(&mut self.width).range(0.1..=500.0).speed(0.1).prefix("Width "));
+                    }
+                    if [Tool::Line, Tool::Outline].contains(&self.tool) {
+                        ui.checkbox(&mut self.smooth, "Round").on_hover_text("Curves through the points instead of corners");
+                    }
                 }
+                if theme::button(ui, icon::FRAME_CORNERS, "Guide", Look::Ghost).on_hover_text("A picture to draw over").clicked()
+                    && let Some(path) = kit::pick("Pictures", &["png", "jpg", "jpeg", "bmp", "webp", "tga"])
+                {
+                    self.load_guide(&ui.ctx().clone(), shared, &path);
+                }
+                if kit::command(ui, icon::FILE_SVG, "SVG", "Writes the shown side or group as a vector picture", self.project.root.count() > 0) {
+                    self.export_svg(shared);
+                }
+                ui.checkbox(&mut self.snap, "Snap").on_hover_text("Moved layers stop at the edges and middles of others");
                 if theme::button(ui, icon::CORNERS_OUT, "Fit", Look::Ghost).on_hover_text("Show everything (F)").clicked() {
                     self.fit = true;
                 }
@@ -981,14 +1062,35 @@ impl ToolPage for LiveryPage {
                     self.group();
                 }
                 self.fit |= key(none, egui::Key::F);
+                if key(command, egui::Key::A) {
+                    self.select_all();
+                }
+                let (mut copy, mut cut, mut paste) = (false, false, false);
+                ui.input(|i| {
+                    for event in &i.events {
+                        copy |= matches!(event, egui::Event::Copy);
+                        cut |= matches!(event, egui::Event::Cut);
+                        paste |= matches!(event, egui::Event::Paste(_));
+                    }
+                });
+                if copy || cut {
+                    self.copy(&ctx);
+                }
+                if cut && !self.selected.is_empty() {
+                    self.remove_selected();
+                }
+                if paste {
+                    self.paste();
+                }
                 for (k, step) in [
                     (egui::Key::ArrowLeft, DVec2::NEG_X),
                     (egui::Key::ArrowRight, DVec2::X),
                     (egui::Key::ArrowUp, DVec2::Y),
                     (egui::Key::ArrowDown, DVec2::NEG_Y),
                 ] {
-                    if !self.selected.is_empty() && key(none, k) {
-                        self.transform_selected(DAffine2::from_translation(step));
+                    let far = key(egui::Modifiers::SHIFT, k);
+                    if !self.selected.is_empty() && (far || key(none, k)) {
+                        self.transform_selected(DAffine2::from_translation(if far { step * 10.0 } else { step }));
                         self.changed("nudge");
                     }
                 }
@@ -1106,6 +1208,30 @@ mod tests {
         }
         page
     }
+    #[test]
+    fn layers_are_aligned_and_copied() {
+        let mut page = page();
+        page.select_all();
+        assert_eq!(page.selected.len(), 4);
+        page.align(0, Side::Low);
+        assert!(places(&page).iter().all(|p| p.1.x == 0.0));
+        page.history.undo(&mut page.project);
+        page.selected.clear();
+        page.selected.extend([vec![0], vec![1], vec![3]]);
+        page.distribute(0);
+        assert_eq!(places(&page).iter().map(|p| p.1.x).collect::<Vec<_>>(), [0.0, 150.0, 200.0, 300.0]);
+        page.copy(&egui::Context::default());
+        page.paste();
+        assert_eq!((places(&page).len(), page.selected.len()), (7, 3));
+        assert_eq!(places(&page)[5].1.x, 150.0);
+        // A move stops where edges meet.
+        page.selected = BTreeSet::from([vec![2]]);
+        page.start_moving();
+        let step = page.snapped(DVec2::new(34.0, 0.0));
+        assert_eq!(step, DVec2::new(36.0, 0.0));
+        assert_eq!(page.color_at(DVec2::new(300.0, 0.0)), Some([3, 0, 0, 255]));
+    }
+
     fn places(page: &LiveryPage) -> Vec<(u8, DVec2)> {
         let mut out = Vec::new();
         page.project.root.walk(DAffine2::IDENTITY, &mut Vec::new(), &mut |l, p, _| {

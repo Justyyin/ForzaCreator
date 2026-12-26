@@ -143,6 +143,51 @@ pub fn layers(triangles: &[[DVec2; 3]], color: [u8; 4]) -> Vec<Layer> {
     out
 }
 
+/// Rounds the corners of a line, which still passes through all of its points (Catmull-Rom).
+pub fn smooth(points: &[DVec2], closed: bool) -> Vec<DVec2> {
+    const STEPS: usize = 8;
+    let count = points.len();
+    if count < 3 {
+        return points.to_vec();
+    }
+    let at = |i: isize| if closed { points[i.rem_euclid(count as isize) as usize] } else { points[i.clamp(0, count as isize - 1) as usize] };
+    let parts = if closed { count } else { count - 1 };
+    let mut out = Vec::new();
+    for i in 0..parts as isize {
+        let [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+        for step in 0..STEPS {
+            let t = step as f64 / STEPS as f64;
+            out.push(b + (c - a) * (t / 2.0) + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (t * t / 2.0) + (b * 3.0 - a - c * 3.0 + d) * (t * t * t / 2.0));
+        }
+    }
+    if !closed {
+        out.push(points[count - 1]);
+    }
+    out
+}
+
+/// A line with a width: one shape for every straight part, and a circle where it turns
+pub fn stroke(points: &[DVec2], width: f64, color: [u8; 4]) -> Result<Layer> {
+    const CIRCLE: u16 = 102;
+    let mut points = points.to_vec();
+    points.dedup_by(|a, b| a.distance_squared(*b) < 1e-12);
+    if points.len() < 2 || width <= 0.0 {
+        return err("The line needs at least two points");
+    }
+    let mut out = Vec::new();
+    for (i, pair) in points.windows(2).enumerate() {
+        let along = pair[1] - pair[0];
+        let across = along.normalize().perp() * width;
+        out.push(sheared(SQUARE, pair[0] - across / 2.0, along, across, color));
+        let turns = points.get(i + 2).is_some_and(|c| (*c - pair[1]).normalize().dot(along.normalize()) < 0.9999);
+        if turns {
+            let place = Transform { position: pair[1], scale: DVec2::splat(width / 128.0), ..Transform::default() };
+            out.push(Layer { transform: place, ..Layer::shape(CIRCLE, color) });
+        }
+    }
+    Ok(Layer::group("Line", out))
+}
+
 /// A closed line becomes a group.
 pub fn polygon(points: &[DVec2], color: [u8; 4]) -> Result<Layer> {
     Ok(Layer::group("Fill", layers(&triangles(points, &[])?, color)))
@@ -223,6 +268,21 @@ pub fn region(picture: &[u8], size: [usize; 2], start: [usize; 2], tolerance: u8
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lines_get_a_width_and_round_corners() {
+        let points = [DVec2::ZERO, DVec2::new(100.0, 0.0), DVec2::new(100.0, 50.0)];
+        let line = stroke(&points, 10.0, [1, 2, 3, 255]).unwrap();
+        assert_eq!(line.children().len(), 3);
+        let first = line.children()[0].transform.matrix();
+        assert!(first.transform_point2(DVec2::new(-64.0, -64.0)).distance(DVec2::new(0.0, -5.0)) < 1e-9);
+        assert!(first.transform_point2(DVec2::new(64.0, 64.0)).distance(DVec2::new(100.0, 5.0)) < 1e-9);
+        assert!(stroke(&points[..1], 10.0, [0; 4]).is_err());
+        for closed in [false, true] {
+            let round = smooth(&points, closed);
+            assert!(points.iter().all(|p| round.iter().any(|q| q.distance(*p) < 1e-9)), "{closed}");
+        }
+    }
 
     fn sum(t: &[[DVec2; 3]]) -> f64 {
         t.iter().map(|t| area(t).abs()).sum()

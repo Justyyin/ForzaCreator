@@ -14,6 +14,7 @@ pub mod project;
 pub mod save;
 pub mod shapes;
 pub mod sides;
+pub mod svg;
 
 use glam::{DAffine2, DMat2, DVec2};
 

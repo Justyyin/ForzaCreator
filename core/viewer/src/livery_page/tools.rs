@@ -21,6 +21,10 @@ pub(super) enum Tool {
     Outline,
     /// Fills an enclosed area
     Bucket,
+    /// A line with a width
+    Line,
+    /// Takes a color from the picture
+    Pipette,
 }
 
 /// Dialog for a new livery
@@ -166,6 +170,20 @@ impl LiveryPage {
             }
             return;
         }
+        if self.tool == Tool::Pipette {
+            if let Some(p) = pointer.filter(|_| response.clicked()) {
+                match self.color_at(p) {
+                    Some(color) => {
+                        self.color = color;
+                        self.tool = Tool::Select;
+                        shared.status = format!("Color #{:02X}{:02X}{:02X}", color[0], color[1], color[2]);
+                    }
+                    None => shared.status = "There is no color here.".into(),
+                }
+            }
+            return;
+        }
+        let line = self.tool == Tool::Line;
         let mut close = ui.input(|i| i.key_pressed(egui::Key::Enter)) || response.double_clicked();
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.outline.clear();
@@ -175,7 +193,7 @@ impl LiveryPage {
             if response.dragged_by(egui::PointerButton::Primary) && far {
                 self.outline.push(p);
             } else if response.clicked() && !close {
-                if self.outline.len() > 2 && self.outline[0].distance(p) < near {
+                if !line && self.outline.len() > 2 && self.outline[0].distance(p) < near {
                     close = true;
                 } else if far {
                     self.outline.push(p);
@@ -184,9 +202,24 @@ impl LiveryPage {
         }
         // A line drawn freely closes when the button is let go.
         close |= response.drag_stopped() && self.outline.len() > 8;
-        if close && self.outline.len() > 2 {
-            let points = fill::simplify(&std::mem::take(&mut self.outline), 0.8 / self.zoom);
-            match fill::polygon(&points, self.color) {
+        if close && self.outline.len() > if line { 1 } else { 2 } {
+            let mut points = std::mem::take(&mut self.outline);
+            if self.smooth {
+                points = fill::smooth(&points, !line);
+            }
+            let tolerance = 0.8 / self.zoom;
+            let result = if line {
+                // The function treats its points as closed, so the way back is left out again.
+                let end = points[points.len() - 1];
+                let mut open = fill::simplify(&points, tolerance);
+                if let Some(at) = open.iter().rposition(|p| *p == end) {
+                    open.truncate(at + 1);
+                }
+                fill::stroke(&open, self.width, self.color)
+            } else {
+                fill::polygon(&fill::simplify(&points, tolerance), self.color)
+            };
+            match result {
                 Ok(layer) => self.insert_filled(layer),
                 Err(e) => shared.error(e.0),
             }
