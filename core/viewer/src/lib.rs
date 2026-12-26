@@ -23,6 +23,7 @@ mod motion_panel;
 mod neon_panel;
 mod fxb_page;
 mod kit;
+mod layout_panel;
 mod lights_page;
 mod livery_car;
 mod livery_page;
@@ -47,6 +48,7 @@ mod validator_page;
 mod wheel_page;
 #[cfg(target_os = "macos")]
 mod vibrancy;
+mod uv_panel;
 mod view;
 mod viewer_page;
 mod zip_page;

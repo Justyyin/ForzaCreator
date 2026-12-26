@@ -1,10 +1,32 @@
 //! Orbit camera. Forza uses a left-handed system with Y up.
 
 use forzacreator_formats::glam::{Mat4, Vec2, Vec3};
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Turns around the model
+    Inspect,
+    /// Looks around and moves with the keys
+    Walk,
+    /// Stays in its place and only looks around
+    Fixed,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camera {
+    pub mode: Mode,
+    /// Turns on over the top, as with a ball under the hand
+    pub trackball: bool,
+    /// Turns around the point under the pointer
+    pub around_pointer: bool,
+    pub zoom_to_pointer: bool,
+    /// Keeps turning a little after letting go
+    pub inertia: bool,
+    /// Nearest and farthest visible distance in meters, otherwise chosen by the size of the model
+    pub clip: Option<[f32; 2]>,
+    /// Smallest and largest distance to the target in meters
+    pub limits: Option<[f32; 2]>,
     pub target: Vec3,
     pub distance: f32,
     pub yaw: f32,
@@ -22,6 +44,13 @@ pub struct Camera {
 impl Default for Camera {
     fn default() -> Self {
         Self {
+            mode: Mode::Inspect,
+            trackball: false,
+            around_pointer: false,
+            zoom_to_pointer: false,
+            inertia: false,
+            clip: None,
+            limits: None,
             target: Vec3::ZERO,
             distance: 6.0,
             yaw: 0.65,
@@ -44,8 +73,12 @@ impl Camera {
     /// Right and up direction of the picture.
     pub fn axes(&self) -> (Vec3, Vec3) {
         let forward = -self.backward();
-        let right = Vec3::Y.cross(forward).normalize_or(Vec3::X);
+        let right = self.top().cross(forward).normalize_or(Vec3::X);
         (right, forward.cross(right))
+    }
+    /// The side that is up; turned over the top, the model stands on its head.
+    fn top(&self) -> Vec3 {
+        if self.pitch.cos() < 0.0 { Vec3::NEG_Y } else { Vec3::Y }
     }
     pub fn eye(&self) -> Vec3 {
         self.target + self.backward() * self.distance
@@ -66,12 +99,19 @@ impl Camera {
 
     pub fn view_projection(&self, aspect: f32) -> Mat4 {
         let reach = self.reach();
-        let view = Mat4::look_at_lh(self.eye(), self.target, Vec3::Y);
+        let view = Mat4::look_at_lh(self.eye(), self.target, self.top());
         if self.orthographic {
             let h = self.view_height() / 2.0;
             return Mat4::orthographic_lh(-h * aspect, h * aspect, -h, h, -reach, reach) * view;
         }
-        let near = (self.distance - self.radius * 2.0).max(reach / 5_000.0);
+        let mut near = (self.distance - self.radius * 2.0).max(reach / 5_000.0);
+        let mut reach = reach;
+        if self.mode != Mode::Inspect {
+            near = reach / 5_000.0;
+        }
+        if let Some([first, last]) = self.clip {
+            (near, reach) = (first.max(0.001), last);
+        }
         Mat4::perspective_lh(self.half_angle() * 2.0, aspect, near, reach.max(near * 2.0)) * view
     }
 
@@ -85,8 +125,51 @@ impl Camera {
 
     pub fn orbit(&mut self, delta: Vec2) {
         let delta = delta * 0.008 * self.rotation_speed;
+        if self.trackball && self.mode == Mode::Inspect {
+            self.yaw += if self.pitch.cos() < 0.0 { -delta.x } else { delta.x };
+            self.pitch = (self.pitch + delta.y + PI).rem_euclid(PI * 2.0) - PI;
+            // Exactly from above there is no up.
+            if self.pitch.cos().abs() < 1e-3 {
+                self.pitch += 2e-3;
+            }
+            return;
+        }
         self.yaw += delta.x;
         self.pitch = (self.pitch + delta.y).clamp(-FRAC_PI_2 + 0.01, FRAC_PI_2 - 0.01);
+    }
+
+    /// Turns so that `point` stays where it is on the screen.
+    pub fn orbit_around(&mut self, delta: Vec2, point: Vec3) {
+        let offset = self.target - point;
+        let (right, up) = self.axes();
+        let kept = [right, up, self.backward()].map(|a| offset.dot(a));
+        self.orbit(delta);
+        let (right, up) = self.axes();
+        self.target = point + right * kept[0] + up * kept[1] + self.backward() * kept[2];
+    }
+
+    /// Turns the head: the eye stays, the target moves.
+    pub fn look(&mut self, delta: Vec2) {
+        let eye = self.eye();
+        self.orbit(Vec2::new(delta.x, delta.y) * 0.5);
+        self.target = eye - self.backward() * self.distance;
+    }
+
+    /// Steps to the right, up and forward in meters.
+    pub fn walk(&mut self, step: Vec3) {
+        let (right, _) = self.axes();
+        let backward = self.backward();
+        let ahead = Vec3::new(-backward.x, 0.0, -backward.z).normalize_or(Vec3::Z);
+        self.target += right * step.x + Vec3::Y * step.y + ahead * step.z;
+    }
+
+    /// Zooms and keeps the point under the pointer; see [`Self::ray`] for `point`.
+    pub fn zoom_at(&mut self, amount: f32, point: Vec2, aspect: f32) {
+        let height = self.view_height();
+        self.zoom(amount);
+        let (right, up) = self.axes();
+        let shift = (height - self.view_height()) / 2.0;
+        self.target += (right * point.x * aspect + up * point.y) * shift;
     }
 
     /// Looks at the target from a direction, as the sides of the view cube do.
@@ -105,7 +188,12 @@ impl Camera {
 
     pub fn zoom(&mut self, amount: f32) {
         let factor = (-amount * self.zoom_speed).exp();
-        self.distance = (self.distance * factor).clamp(self.radius * 0.01, self.radius * 40.0);
+        if self.mode != Mode::Inspect {
+            self.field_of_view = (self.field_of_view * factor).clamp(10.0, 120.0);
+            return;
+        }
+        let [low, high] = self.limits.unwrap_or([self.radius * 0.01, self.radius * 40.0]);
+        self.distance = (self.distance * factor).clamp(low, high.max(low));
     }
 
     /// Ray through a point of the view, from (-1,-1) at the bottom left to (1,1).
@@ -134,6 +222,32 @@ mod tests {
             let p = camera.view_projection(1.5).project_point3(camera.target + right * 0.1 + up * 0.1);
             assert!(p.x > 0.0 && p.y > 0.0, "{p}");
         }
+    }
+
+    #[test]
+    fn points_and_the_eye_stay_where_they_should() {
+        let screen = |c: &Camera, p: Vec3| c.view_projection(1.5).project_point3(p).truncate();
+        let point = Vec3::new(0.6, 0.4, -0.3);
+        let mut camera = Camera::default();
+        let before = screen(&camera, point);
+        camera.orbit_around(Vec2::new(40.0, 20.0), point);
+        assert!(screen(&camera, point).distance(before) < 1e-3);
+        // The point of the target plane under the pointer
+        let pointer = Vec2::new(0.4, -0.2);
+        let (origin, direction) = camera.ray(pointer, 1.5);
+        let under = origin + direction * ((camera.target - origin).dot(camera.backward()) / direction.dot(camera.backward()));
+        camera.zoom_at(0.5, pointer, 1.5);
+        assert!(screen(&camera, under).distance(pointer) < 1e-3);
+        let eye = camera.eye();
+        camera.look(Vec2::new(30.0, -10.0));
+        assert!(camera.eye().distance(eye) < 1e-4);
+        // Over the top nothing jumps.
+        camera = Camera { trackball: true, pitch: 1.5, ..Default::default() };
+        for _ in 0..200 {
+            camera.orbit(Vec2::new(0.0, 5.0));
+            assert!(camera.view_projection(1.5).is_finite());
+        }
+        assert!(camera.pitch.abs() <= PI);
     }
 
     #[test]

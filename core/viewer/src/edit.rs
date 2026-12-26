@@ -8,11 +8,15 @@ use eframe::egui::{self, Color32, FontId, Rect, Stroke, Ui, vec2};
 use forzacreator_formats::{
     bundle::OwnedBundle,
     carbin,
-    glam::{Mat4, Vec3},
+    glam::{Mat4, Vec2, Vec3},
     scene::{Location, placed_bounds},
     transform::{self, Edit},
+    uv,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 /// What a change applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -24,7 +28,28 @@ pub enum Target {
     Mesh(usize, usize),
 }
 
-pub type Edits = BTreeMap<Target, Edit>;
+/// Everything that is not saved yet
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Edits {
+    pub moves: BTreeMap<Target, Edit>,
+    /// New texture layouts by model, mesh and channel
+    pub uvs: BTreeMap<(usize, usize, usize), Arc<Vec<Vec2>>>,
+    /// Other materials by model and mesh
+    pub materials: BTreeMap<(usize, usize), usize>,
+}
+
+impl Edits {
+    pub fn is_empty(&self) -> bool {
+        self.moves.is_empty() && self.uvs.is_empty() && self.materials.is_empty()
+    }
+}
+
+/// What the files have, for meshes that were changed
+#[derive(Default)]
+pub struct Originals {
+    uvs: BTreeMap<(usize, usize, usize), Arc<Vec<Vec2>>>,
+    materials: BTreeMap<(usize, usize), (Option<usize>, String)>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -59,7 +84,7 @@ impl View {
     }
 
     fn matrix_of(&self, target: Target) -> Mat4 {
-        self.edits.get(&target).map_or(Mat4::IDENTITY, Edit::matrix)
+        self.edits.moves.get(&target).map_or(Mat4::IDENTITY, Edit::matrix)
     }
 
     /// Change of one mesh inside its modelbin.
@@ -96,7 +121,7 @@ impl View {
         if let Some(wheel) = placed.wheel {
             return self.matrix_of(Target::Instance(wheel)) * placed.transform;
         }
-        if self.edits.is_empty() {
+        if self.edits.moves.is_empty() {
             return placed.transform;
         }
         self.matrix_of(Target::Instance(instance)) * placed.transform * self.inner(placed.model, mesh)
@@ -104,7 +129,7 @@ impl View {
 
     /// The change of the target, or an empty one around its middle.
     pub fn edit_of(&self, target: Target) -> Edit {
-        if let Some(edit) = self.edits.get(&target) {
+        if let Some(edit) = self.edits.moves.get(&target) {
             return *edit;
         }
         let scene = &self.loaded.scene;
@@ -121,11 +146,57 @@ impl View {
 
     pub fn set_edit(&mut self, target: Target, edit: Edit, step: &str) {
         if edit.is_empty() {
-            self.edits.remove(&target);
+            self.edits.moves.remove(&target);
         } else {
-            self.edits.insert(target, edit);
+            self.edits.moves.insert(target, edit);
         }
         self.history.changed(&self.edits, step);
+    }
+
+    /// Undo and redo; the shown meshes follow.
+    pub fn step(&mut self, back: bool) {
+        if back { self.history.undo(&mut self.edits) } else { self.history.redo(&mut self.edits) }
+        self.follow();
+    }
+
+    pub fn set_uvs(&mut self, model: usize, mesh: usize, channel: usize, uvs: Vec<Vec2>, step: &str) {
+        self.edits.uvs.insert((model, mesh, channel), Arc::new(uvs));
+        self.history.changed(&self.edits, step);
+        self.follow();
+    }
+    pub fn set_material(&mut self, model: usize, mesh: usize, material: usize) {
+        self.edits.materials.insert((model, mesh), material);
+        self.history.changed(&self.edits, "");
+        self.follow();
+    }
+
+    /// Brings the shown meshes in line with the changes.
+    fn follow(&mut self) {
+        let Self { edits, originals, loaded, .. } = self;
+        for key in edits.uvs.keys() {
+            let mesh = &loaded.scene.models[key.0].model.meshes[key.1];
+            originals.uvs.entry(*key).or_insert_with(|| Arc::new(mesh.uvs.get(key.2).cloned().unwrap_or_default()));
+        }
+        for (key, before) in &originals.uvs {
+            let new = edits.uvs.get(key).unwrap_or(before);
+            if let Some(uvs) = loaded.scene.models[key.0].model.meshes[key.1].uvs.get_mut(key.2) {
+                uvs.clone_from(new);
+            }
+        }
+        for key in edits.materials.keys() {
+            let mesh = &loaded.scene.models[key.0].model.meshes[key.1];
+            originals.materials.entry(*key).or_insert_with(|| (mesh.material, mesh.material_name.clone()));
+        }
+        for (key, before) in &originals.materials {
+            let model = &mut loaded.scene.models[key.0].model;
+            let new = match edits.materials.get(key) {
+                Some(m) => (Some(*m), model.materials.get(*m).map(|m| m.name.clone()).unwrap_or_default()),
+                None => before.clone(),
+            };
+            (model.meshes[key.1].material, model.meshes[key.1].material_name) = new;
+            loaded.looks[key.0][key.1] = loaded.scene.look(key.0, &loaded.scene.models[key.0].model.meshes[key.1]);
+        }
+        self.reshaped |= !(self.originals.uvs.is_empty() && self.originals.materials.is_empty());
     }
 
     /// Places the values of a target live in: the car, or the modelbin of the selected part.
@@ -233,7 +304,7 @@ impl View {
     pub fn changed_files(&self) -> Result<Vec<(Source, Vec<u8>)>, String> {
         let scene = &self.loaded.scene;
         let mut meshes: BTreeMap<usize, HashMap<usize, Mat4>> = BTreeMap::new();
-        for target in self.edits.keys() {
+        for target in self.edits.moves.keys() {
             let (Target::Model(m) | Target::Mesh(m, _)) = *target else { continue };
             let all = meshes.entry(m).or_default();
             for (k, mesh) in scene.models[m].model.meshes.iter().enumerate() {
@@ -243,19 +314,31 @@ impl View {
                 }
             }
         }
+        for m in self.edits.uvs.keys().map(|k| k.0).chain(self.edits.materials.keys().map(|k| k.0)) {
+            meshes.entry(m).or_default();
+        }
         let mut files = Vec::new();
         for (m, changes) in meshes {
+            let number = |k: usize| scene.models[m].model.meshes[k].number;
             let source = source(&scene.models[m].location);
             if !source.name().to_lowercase().ends_with(".modelbin") {
                 return Err("Models from 3D programs are saved with Export: choose FBX, GLB or OBJ there.".into());
             }
             let result = OwnedBundle::parse(&source.read()?).and_then(|mut bundle| {
-                transform::apply(&mut bundle, &changes)?;
+                if !changes.is_empty() {
+                    transform::apply(&mut bundle, &changes)?;
+                }
+                for ((_, k, channel), uvs) in self.edits.uvs.iter().filter(|e| e.0.0 == m) {
+                    uv::write(&mut bundle, number(*k), *channel, uvs)?;
+                }
+                for ((_, k), material) in self.edits.materials.iter().filter(|e| e.0.0 == m) {
+                    uv::set_material(&mut bundle, number(*k), *material)?;
+                }
                 bundle.write()
             });
             files.push((source.clone(), result.map_err(|e| format!("{}: {e}", source.name()))?));
         }
-        let placed: Vec<usize> = self.edits.keys().filter_map(|t| if let Target::Instance(i) = t { Some(*i) } else { None }).collect();
+        let placed: Vec<usize> = self.edits.moves.keys().filter_map(|t| if let Target::Instance(i) = t { Some(*i) } else { None }).collect();
         if !placed.is_empty() {
             let location = scene.car_location.as_ref().ok_or("The car file (.carbin) is missing")?;
             let source = source(location);
@@ -326,9 +409,27 @@ mod tests {
             let now = after.transform((placed, k)).transform_point3(after.mesh((placed, k)).positions[0]);
             assert!(now.distance(*point) < 1e-3, "mesh {k}: {now} instead of {point}");
         }
-        view.history.undo(&mut view.edits);
-        view.history.undo(&mut view.edits);
+        view.step(true);
+        view.step(true);
         assert!(view.edits.is_empty());
+        // Texture layouts and materials: shown at once, taken back by undo, and in the saved file.
+        let mut view = load();
+        let before = view.mesh((placed, 0)).uvs[0].clone();
+        let moved: Vec<Vec2> = before.iter().map(|v| *v + Vec2::splat(0.25)).collect();
+        view.set_uvs(model, 0, 0, moved.clone(), "");
+        let other = view.loaded.scene.models[model].model.materials.len() - 1;
+        view.set_material(model, 0, other);
+        assert_eq!((&view.mesh((placed, 0)).uvs[0], view.mesh((placed, 0)).material), (&moved, Some(other)));
+        let files = view.changed_files().unwrap();
+        assert_eq!(files.len(), 1);
+        view.step(true);
+        view.step(true);
+        assert_eq!(view.mesh((placed, 0)).uvs[0], before);
+        let Source::File(path) = &files[0].0 else { panic!() };
+        std::fs::write(path, &files[0].1).unwrap();
+        let after = load();
+        assert_eq!(after.mesh((placed, 0)).material, Some(other));
+        assert!(after.mesh((placed, 0)).uvs[0].iter().zip(&moved).all(|(a, b)| a.distance(*b) < 1e-3));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

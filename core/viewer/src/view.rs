@@ -2,7 +2,7 @@
 
 use crate::{
     camera::Camera,
-    edit::Edits,
+    edit::{Edits, Originals},
     kit::History,
     loader::Loaded,
     render::{Draw, Lamp, LineVertex, Renderer, Scenery, Shading, Studio},
@@ -15,6 +15,7 @@ use forzacreator_formats::{
     obj,
     physics::{Definition, Shape},
     scene::placed_bounds,
+    uv,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -33,6 +34,11 @@ pub struct Options {
     pub grid: bool,
     pub wireframe: bool,
     pub normals: bool,
+    /// Colors the parts by their layout for rain, dirt and snow
+    pub from_above: bool,
+    /// Shows moved parts where the file has them
+    pub before: bool,
+    pub pivots: bool,
     pub boxes: bool,
     pub lights: bool,
     pub locators: bool,
@@ -185,6 +191,9 @@ impl Default for Options {
             grid: true,
             wireframe: false,
             normals: false,
+            from_above: false,
+            before: false,
+            pivots: false,
             boxes: false,
             lights: false,
             locators: false,
@@ -229,6 +238,9 @@ pub struct View {
     pub whole_model: bool,
     /// Changes that are not saved yet
     pub edits: Edits,
+    pub(crate) originals: Originals,
+    /// Texture layouts or materials changed: the graphics card needs them again
+    pub reshaped: bool,
     /// New colors for lamps of the car, by group
     pub own_colors: std::collections::BTreeMap<usize, Vec3>,
     /// Lights placed by the user
@@ -254,7 +266,7 @@ pub struct View {
 
 impl View {
     pub fn new(loaded: Loaded, options: Options) -> Self {
-        let (edits, history) = (Edits::new(), History::new(&Edits::new()));
+        let (edits, history) = (Edits::default(), History::new(&Edits::default()));
         let mut view = Self {
             loaded,
             options,
@@ -263,6 +275,8 @@ impl View {
             selected: None,
             whole_model: false,
             edits,
+            originals: Originals::default(),
+            reshaped: false,
             own_colors: Default::default(),
             neon: Vec::new(),
             lamp_sets: Vec::new(),
@@ -347,10 +361,22 @@ impl View {
         }
     }
 
-    pub fn export_items(&self, only_selected: bool) -> Vec<obj::Item> {
-        self.visible()
+    /// `all_lods` adds the other levels of detail of the parts that are shown.
+    pub fn export_items(&self, only_selected: bool, all_lods: bool) -> Vec<obj::Item> {
+        let mut shown: Vec<MeshId> = self.visible().collect();
+        if all_lods {
+            let scene = &self.loaded.scene;
+            let whole: HashSet<usize> = shown.iter().filter(|id| !only_selected || self.is_selected(**id)).map(|id| id.0).collect();
+            let more = (0..scene.instances.len()).filter(|i| whole.contains(i)).flat_map(|i| {
+                let meshes = &scene.models[scene.instances[i].model].model.meshes;
+                meshes.iter().enumerate().filter(|(_, m)| !m.shadow && !m.is_proxy()).map(move |(k, _)| (i, k))
+            });
+            shown = more.filter(|id| !self.hidden.contains(id)).collect();
+        }
+        shown
+            .into_iter()
             .filter(|id| self.loaded.scene.instances[id.0].wheel.is_none())
-            .filter(|&id| !only_selected || self.is_selected(id))
+            .filter(|&id| !only_selected || all_lods || self.is_selected(id))
             .map(|id| obj::Item {
                 model: self.loaded.scene.instances[id.0].model,
                 mesh: id.1,
@@ -375,6 +401,28 @@ impl View {
                 let place = |p: Vec3| transform.transform_point3(p);
                 if options.boxes {
                     box_lines(mesh.min, mesh.max, place, [1.0, 0.75, 0.2, 0.9], &mut lines);
+                }
+                if options.from_above && !mesh.shadow {
+                    // Green: rain, dirt and snow fit. Orange: another layout. Red: missing.
+                    let color = match uv::from_above(mesh) {
+                        uv::FromAbove::Good => [0.3, 0.85, 0.4, 0.55],
+                        uv::FromAbove::Wrong => [1.0, 0.6, 0.15, 0.7],
+                        uv::FromAbove::Missing => [1.0, 0.2, 0.2, 0.7],
+                    };
+                    mesh_lines(mesh, place, color, &mut lines);
+                }
+                if options.before {
+                    let before = &self.loaded.scene.instances[id.0];
+                    let old = before.wheel.map_or(before.transform, |_| transform);
+                    if old != transform {
+                        mesh_lines(mesh, |p| old.transform_point3(p), [0.3, 0.55, 1.0, 0.6], &mut lines);
+                    }
+                }
+                if options.pivots {
+                    let at = place(Vec3::ZERO);
+                    for (way, color) in [(Vec3::X, [1.0, 0.3, 0.3, 1.0]), (Vec3::Y, [0.3, 1.0, 0.3, 1.0]), (Vec3::Z, [0.35, 0.5, 1.0, 1.0])] {
+                        push_line(at, at + transform.transform_vector3(way).normalize_or_zero() * 0.06, color, &mut lines);
+                    }
                 }
                 if options.normals {
                     let turn = normal_matrix(transform);
@@ -719,6 +767,17 @@ fn grid() -> Vec<LineVertex> {
         push_line(Vec3::new(i, 0.0, -end), Vec3::new(i, 0.0, end), color, &mut lines);
     }
     lines
+}
+
+/// Edges of the triangles, thinned out for large meshes.
+fn mesh_lines(mesh: &Mesh, place: impl Fn(Vec3) -> Vec3, color: [f32; 4], lines: &mut Vec<LineVertex>) {
+    let triangles = mesh.indices.as_chunks::<3>().0;
+    for t in triangles.iter().step_by((triangles.len() / 6_000).max(1)) {
+        let [a, b, c] = t.map(|i| place(mesh.positions[i as usize]));
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            push_line(from, to, color, lines);
+        }
+    }
 }
 
 fn box_lines(min: Vec3, max: Vec3, place: impl Fn(Vec3) -> Vec3, color: [f32; 4], lines: &mut Vec<LineVertex>) {

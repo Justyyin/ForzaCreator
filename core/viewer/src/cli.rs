@@ -106,7 +106,7 @@ fn info(file: &Path) -> Result<(), String> {
 
 fn export(out: &Path, file: &Path) -> Result<(), String> {
     let view = open(file)?;
-    let summary = obj::export(&view.loaded.scene, &view.export_items(false), out, view.options.paint)
+    let summary = obj::export(&view.loaded.scene, &view.export_items(false, false), out, view.options.paint)
         .map_err(|e| e.to_string())?;
     for warning in &summary.warnings {
         eprintln!("Note: {warning}");

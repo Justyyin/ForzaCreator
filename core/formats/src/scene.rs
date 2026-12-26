@@ -20,6 +20,7 @@ use crate::{
 };
 use glam::{Mat4, Vec2, Vec3};
 use std::{
+    sync::Mutex,
     collections::HashMap,
     path::{Path, PathBuf},
 };
@@ -93,6 +94,10 @@ pub struct Scene {
     /// By normalized path, with the name as written in the file.
     sources: HashMap<String, (String, Source)>,
     base_materials: HashMap<String, Material>,
+    /// Folder of the game, for textures and materials all cars share
+    game: Option<PathBuf>,
+    /// Files of the game that were looked up
+    shared: Mutex<HashMap<String, Option<Location>>>,
     /// Wheels stored without their real size
     wheels: Vec<(usize, WheelSize)>,
 }
@@ -540,17 +545,55 @@ impl Scene {
         Some(data.and_then(|d| if crate::bxml::is_bxml(&d) { crate::bxml::parse(&d) } else { xml::parse(&xml::decode_text(&d)?) }))
     }
 
+    /// Reads textures and materials the car does not bring along from the game.
+    pub fn use_game(&mut self, game: Option<&Path>) {
+        self.game = game.map(Path::to_owned);
+        self.shared = Mutex::default();
+        let bases: Vec<String> = self.models.iter().flat_map(|m| &m.model.materials).filter_map(|m| m.base.clone()).collect();
+        for base in bases {
+            let key = normalize(&base);
+            if !self.base_materials.contains_key(&key)
+                && let Some(material) = self.of_game(&base).and_then(|l| read_location(&l).ok()).and_then(|d| Material::parse(&d).ok())
+            {
+                self.base_materials.insert(key, material);
+            }
+        }
+    }
+
+    fn of_game(&self, path: &str) -> Option<Location> {
+        let root = self.game.as_ref()?;
+        let key = normalize(path);
+        if let Some(known) = self.shared.lock().ok()?.get(&key) {
+            return known.clone();
+        }
+        // Paths of the game start in its folder "media".
+        let bare = key.trim_start_matches("game:/").trim_start_matches('/');
+        let places = [bare.to_owned(), format!("media/{bare}")];
+        let found = places.iter().find_map(|p| crate::assets::locate(root, p)).map(|(file, entry)| match entry {
+            Some(entry) => Location::Zip(file, entry),
+            None => Location::File(file),
+        });
+        self.shared.lock().ok()?.insert(key, found.clone());
+        found
+    }
+
     pub fn has_texture(&self, path: &str) -> bool {
-        self.find_source(path).is_some()
+        self.find_source(path).is_some() || self.of_game(path).is_some()
+    }
+    /// The texture comes from the folder of the game and not from the opened file.
+    pub fn is_shared_texture(&self, path: &str) -> bool {
+        self.find_source(path).is_none() && self.of_game(path).is_some()
     }
 
     pub fn texture_location(&self, path: &str) -> Option<Location> {
-        self.find_source(path).map(|s| self.location(s))
+        self.find_source(path).map(|s| self.location(s)).or_else(|| self.of_game(path))
     }
 
     pub fn load_texture(&self, path: &str) -> Result<Texture> {
-        let source = self.find_source(path).ok_or_else(|| Error(format!("Texture not in this file: {path}")))?;
-        let data = self.read(source)?;
+        let data = match self.find_source(path) {
+            Some(source) => self.read(source)?,
+            None => read_location(&self.of_game(path).ok_or_else(|| Error(format!("Texture not in this file: {path}")))?)?,
+        };
         if inspect(&data) == Kind::MaybeEncrypted {
             return err(encrypted_message(file_name(path)));
         }
@@ -563,6 +606,17 @@ impl Scene {
         let material = mesh.material.and_then(|i| materials.get(i)).unwrap_or(&fallback);
         let base = material.base.as_ref().and_then(|b| self.base_materials.get(&normalize(b)));
         material.look(&mesh.name, mesh.transparent, base)
+    }
+}
+
+fn read_location(location: &Location) -> Result<Vec<u8>> {
+    match location {
+        Location::File(path) => Ok(std::fs::read(path)?),
+        Location::Zip(path, name) => {
+            let archive = Archive::open(path)?;
+            let entry = archive.find(name).ok_or_else(|| Error(format!("{name} is no longer in the archive")))?;
+            archive.extract(entry)
+        }
     }
 }
 

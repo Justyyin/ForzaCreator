@@ -4,6 +4,7 @@ use crate::{
     app::Shared,
     data::Page,
     kit::{self, History, Source, Tab, ToolPage, command},
+    layout_panel,
     materials_page::{material_editor, read_json},
     theme::{self, Kind, strong},
 };
@@ -80,7 +81,10 @@ impl ToolPage for ModelbinPage {
             Ok(bundle) => {
                 self.message = format!("Bundle v{}.{}", bundle.version.0, bundle.version.1);
                 let history = History::new(&bundle);
-                self.files.push(Open { source, bundle, history, view: View::Meshes, selected: 0 });
+                // For pictures
+                let layouts = std::env::var("FORZACREATOR_DEMO").is_ok_and(|d| d == "uv");
+                let view = if layouts { View::Layouts } else { View::Meshes };
+                self.files.push(Open { source, bundle, history, view, selected: 0 });
                 self.active = self.files.len() - 1;
             }
             Err(e) => shared.error(format!("{}: {e}", source.name())),
@@ -122,7 +126,11 @@ impl ToolPage for ModelbinPage {
                 }
             });
             match file.view {
-                View::Layouts => kit::columns(ui, &[1.0], |ui, _| layouts(ui, &file.bundle)),
+                View::Layouts => kit::columns(ui, &[1.0], |ui, _| {
+                    if let Some(key) = layouts(ui, shared, &mut file.bundle) {
+                        file.history.changed(&file.bundle, &key);
+                    }
+                }),
                 _ => kit::columns(ui, &[1.0, 1.8], |ui, i| if i == 0 { self.list(ui) } else { self.form(ui, shared) }),
             }
         });
@@ -514,7 +522,9 @@ fn bones(ui: &mut Ui, skeleton: &mut Skeleton, selected: &mut usize, copied: &mu
     });
 }
 
-fn layouts(ui: &mut Ui, bundle: &OwnedBundle) {
+/// Returns the changed place for the undo history.
+fn layouts(ui: &mut Ui, shared: &mut Shared, bundle: &mut OwnedBundle) -> Option<String> {
+    let mut changed = None;
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         if let Some(info) = bundle.first(tag::MODEL).and_then(|b| ModelInfo::read(b).ok()) {
             ui.label(strong("Counts", 14.0));
@@ -523,11 +533,30 @@ fn layouts(ui: &mut Ui, bundle: &OwnedBundle) {
                 info.meshes, info.buffers, info.layouts, info.materials, info.min_lod, info.max_lod
             ));
         }
-        for blob in bundle.blobs.iter().filter(|b| b.tag == tag::VERTEX_LAYOUT) {
-            let Ok(layout) = Layout::read(blob) else { continue };
-            kit::heading(ui, &format!("Vertex layout {}  (flags 0x{:X})", blob.id().unwrap_or(0), layout.flags));
-            let names = layout.elements.iter().map(|e| format!("{}{} (slot {}, format {})", layout.name_of(e), e.index, e.slot, e.format));
-            ui.add(egui::Label::new(names.collect::<Vec<_>>().join("   ")).wrap());
+        let meshes: Vec<(String, Mesh)> = places(bundle, tag::MESH)
+            .into_iter()
+            .filter_map(|i| Some((bundle.blobs[i].name().unwrap_or_default(), Mesh::read(&bundle.blobs[i]).ok()?)))
+            .collect();
+        for place in places(bundle, tag::VERTEX_LAYOUT) {
+            let blob = &mut bundle.blobs[place];
+            let Ok(mut layout) = Layout::read(blob) else { continue };
+            let id = blob.id().unwrap_or(0);
+            let users: Vec<_> = meshes.iter().filter(|m| m.1.layout == id as i32).collect();
+            let mut strides: Vec<(u32, u32)> = users.iter().flat_map(|m| &m.1.streams).map(|s| (s.slot, s.stride)).collect();
+            strides.sort();
+            strides.dedup();
+            let title = format!("Vertex layout {id}: {} elements, used by {} meshes", layout.elements.len(), users.len());
+            let open = meshes.len() < 20;
+            egui::CollapsingHeader::new(strong(title, 13.0)).id_salt(place).default_open(open).show(ui, |ui| {
+                let names: Vec<&str> = users.iter().map(|m| m.0.as_str()).collect();
+                ui.add(egui::Label::new(RichText::new(names.join("  ·  ")).size(12.0)).truncate());
+                if layout_panel::show(ui, shared, &mut layout, &strides) {
+                    match layout.write(blob) {
+                        Ok(()) => changed = Some(format!("layout{place}")),
+                        Err(e) => shared.error(e.to_string()),
+                    }
+                }
+            });
         }
         kit::heading(ui, "Buffers");
         egui::Grid::new("buffers").striped(true).num_columns(5).spacing([24.0, 6.0]).show(ui, |ui| {
@@ -553,4 +582,5 @@ fn layouts(ui: &mut Ui, bundle: &OwnedBundle) {
             }
         });
     });
+    changed
 }

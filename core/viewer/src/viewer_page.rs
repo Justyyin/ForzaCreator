@@ -2,6 +2,7 @@
 
 use crate::{
     app::Shared,
+    camera::Mode,
     data::Page,
     edit::{Grab, Tool},
     kit::{self, Watch},
@@ -9,6 +10,7 @@ use crate::{
     neon_panel::{NeonPanel, Outcome},
     loader::{self, Loaded},
     render::{Renderer, Shading},
+    uv_panel::{self, UvPanel},
     theme::{self, COMPACT, Kind, menu_item, palette, sized_button, strong},
     view::{MeshId, Options, SCENES, View},
 };
@@ -21,7 +23,7 @@ use eframe::{
 use egui_phosphor::regular as icon;
 use forzacreator_formats::{
     export,
-    glam::{Vec2, Vec3},
+    glam::{Mat4, Vec2, Vec3},
     obj,
     scene::file_name,
 };
@@ -78,13 +80,47 @@ pub struct ViewerPage {
     /// Asked before unsaved changes are lost
     closing: Option<Closing>,
     show_uv: bool,
-    uv_channel: usize,
+    uv: UvPanel,
+    exporting: ExportOptions,
+    show_export: bool,
+    /// Saved files that are read again
+    waiting: Vec<PathBuf>,
+    /// Point the camera turns around while dragging
+    pivot: Option<Vec3>,
+    /// Movement that goes on after letting go
+    spin: Vec2,
     settings_open: bool,
     settings_tab: SettingsTab,
     snap: bool,
     neon: NeonPanel,
     /// Folder of the game, for the tires all cars share
     game: Option<PathBuf>,
+}
+
+/// Choices of the window "Export Options"
+#[derive(Clone, PartialEq)]
+struct ExportOptions {
+    choice: export::Choice,
+    /// All levels of detail instead of the shown one
+    all_lods: bool,
+    scale: f32,
+    /// Z instead of Y points up
+    z_up: bool,
+    /// One file for every part of the car
+    parts: bool,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self { choice: export::Choice::default(), all_lods: false, scale: 1.0, z_up: false, parts: false }
+    }
+}
+
+impl ExportOptions {
+    fn matrix(&self) -> Mat4 {
+        let turn = if self.z_up { Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2) } else { Mat4::IDENTITY };
+        turn * Mat4::from_scale(Vec3::splat(self.scale))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -163,7 +199,12 @@ impl ViewerPage {
             drags: 0,
             closing: None,
             show_uv: false,
-            uv_channel: 0,
+            uv: UvPanel::default(),
+            exporting: ExportOptions::default(),
+            show_export: false,
+            waiting: Vec::new(),
+            pivot: None,
+            spin: Vec2::ZERO,
             settings_open: true,
             settings_tab: SettingsTab::Scene,
             snap: false,
@@ -220,6 +261,7 @@ impl ViewerPage {
 
     pub fn receive(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         self.follow(ctx, shared);
+        self.next_waiting(ctx);
         let game = shared.settings.game_paths.get("FH6").filter(|p| !p.is_empty()).map(PathBuf::from);
         if self.game != game {
             self.game = game;
@@ -317,7 +359,7 @@ impl ViewerPage {
     fn ask_before_closing(&mut self, ctx: &egui::Context) {
         let Some(what) = self.closing else { return };
         let answer = kit::dialog(ctx, "Unsaved changes", "Discard changes", true, |ui| {
-            ui.label("Parts were moved, turned or scaled. Without saving, these changes are lost.");
+            ui.label("The file was changed. Without saving, these changes are lost.");
         });
         if let Some(discard) = answer {
             self.closing = None;
@@ -355,14 +397,40 @@ impl ViewerPage {
             }
             return;
         }
-        for (source, bytes) in &files {
-            if let Err(e) = source.write(bytes) {
-                return shared.error(e);
-            }
+        if let Err(e) = write_changes(&files) {
+            return shared.error(e);
         }
         let path = tab.path.clone();
         shared.saved(&path);
         self.open(ctx, path);
+    }
+
+    /// Saves every open file with changes. The files stay open; their changes are now part of them.
+    fn save_all(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        let changed: Vec<usize> = (0..self.tabs.len()).filter(|i| !self.tabs[*i].view.edits.is_empty()).collect();
+        let mut saved = Vec::new();
+        for i in changed {
+            let tab = &self.tabs[i];
+            match tab.view.changed_files().and_then(|files| write_changes(&files)) {
+                Ok(()) => saved.push(tab.path.clone()),
+                Err(e) => {
+                    shared.error(format!("{}: {e}", kit::file_name(&tab.path)));
+                    break;
+                }
+            }
+        }
+        saved.iter().for_each(|p| shared.saved(p));
+        self.waiting.extend(saved);
+        self.next_waiting(ctx);
+    }
+
+    /// Reads the next saved file again; one file is read at a time.
+    fn next_waiting(&mut self, ctx: &egui::Context) {
+        if self.loading.is_none()
+            && let Some(path) = self.waiting.pop()
+        {
+            self.open(ctx, path);
+        }
     }
 
     fn close(&mut self, index: usize) {
@@ -394,7 +462,10 @@ impl ViewerPage {
     fn export(&mut self, shared: &mut Shared, only_selected: bool, extension: &str) {
         let color = if self.options.single_color { self.options.color } else { self.options.paint };
         let Some(tab) = self.tabs.get(self.active) else { return };
-        let items = tab.view.export_items(only_selected);
+        let options = &self.exporting;
+        let matrix = options.matrix();
+        let mut items = tab.view.export_items(only_selected, options.all_lods);
+        items.iter_mut().for_each(|i| i.transform = matrix * i.transform);
         if items.is_empty() {
             shared.error(if only_selected { "Select a part first." } else { "Nothing is visible." });
             return;
@@ -404,28 +475,78 @@ impl ViewerPage {
         let label = extension.to_uppercase();
         let Some(path) = kit::pick_save(&format!("{name}.{extension}"), &label, extension) else { return };
         let scene = &tab.view.loaded.scene;
-        let result = match extension {
-            "fbx" => export::export(scene, &items, &path, export::Kind::Fbx, color),
-            "glb" => export::export(scene, &items, &path, export::Kind::Glb, color),
-            _ => obj::export(scene, &items, &path, color),
-        };
-        match result {
-            Ok(summary) => {
-                shared.saved(&path);
-                shared.status = format!(
-                    "Exported {} meshes, {} triangles, {} textures to {}",
-                    summary.meshes,
-                    summary.triangles,
-                    summary.textures,
-                    path.display()
-                );
-                if !summary.warnings.is_empty() {
-                    let list = summary.warnings.iter().take(5).cloned().collect::<Vec<_>>().join("\n");
-                    shared.error(format!("The model was exported, but {} textures are missing:\n{list}", summary.warnings.len()));
-                }
-            }
-            Err(e) => shared.error(e.to_string()),
+        let mut files: BTreeMap<PathBuf, Vec<obj::Item>> = BTreeMap::new();
+        for item in items {
+            let file = if options.parts {
+                let part = file_name(&scene.models[item.model].path);
+                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+                path.with_file_name(format!("{stem}_{}.{extension}", part.rsplit_once('.').map_or(part, |p| p.0)))
+            } else {
+                path.clone()
+            };
+            files.entry(file).or_default().push(item);
         }
+        // The question of the save window was only about the chosen name.
+        let taken = files.keys().filter(|f| **f != path && f.exists()).count();
+        if taken > 0 {
+            return shared.error(format!("{taken} of the files for the parts already exist in this folder. Choose an empty folder."));
+        }
+        let mut total = obj::Summary::default();
+        for (path, items) in &files {
+            let result = match extension {
+                "fbx" => export::export(scene, items, path, export::Kind::Fbx, color, &options.choice),
+                "glb" => export::export(scene, items, path, export::Kind::Glb, color, &options.choice),
+                _ => obj::export(scene, items, path, color),
+            };
+            match result {
+                Ok(summary) => {
+                    total.meshes += summary.meshes;
+                    total.triangles += summary.triangles;
+                    total.textures += summary.textures;
+                    total.warnings.extend(summary.warnings);
+                }
+                Err(e) => return shared.error(format!("{}: {e}", path.display())),
+            }
+        }
+        if let Some(first) = files.keys().next() {
+            shared.saved(first);
+        }
+        let place = if files.len() == 1 { path.display().to_string() } else { format!("{} files", files.len()) };
+        shared.status =
+            format!("Exported {} meshes, {} triangles, {} textures to {place}", total.meshes, total.triangles, total.textures);
+        if !total.warnings.is_empty() {
+            let list = total.warnings.iter().take(5).cloned().collect::<Vec<_>>().join("\n");
+            shared.error(format!("The model was exported, but {} textures are missing:\n{list}", total.warnings.len()));
+        }
+    }
+
+    fn export_window(&mut self, ctx: &egui::Context) {
+        let o = &mut self.exporting;
+        egui::Window::new("Export Options").open(&mut self.show_export).resizable(false).default_width(330.0).show(ctx, |ui| {
+            ui.checkbox(&mut o.all_lods, "All levels of detail").on_hover_text("Otherwise only the level that is shown");
+            ui.checkbox(&mut o.parts, "One file for every model").on_hover_text("The names of the models are added to the file name");
+            ui.checkbox(&mut o.z_up, "Z points up").on_hover_text("Turns the model for programs that do not do this themselves");
+            ui.horizontal(|ui| {
+                ui.label("Scale");
+                ui.add(egui::DragValue::new(&mut o.scale).speed(0.01).range(0.0001..=10_000.0).max_decimals(4));
+                for (label, value) in [("Meters", 1.0), ("Centimeters", 100.0)] {
+                    ui.selectable_value(&mut o.scale, value, label);
+                }
+            });
+            theme::line(ui);
+            ui.label(RichText::new("FBX and GLB").size(12.0).color(palette(ui).secondary));
+            ui.horizontal(|ui| {
+                for (i, on) in o.choice.channels.iter_mut().enumerate() {
+                    ui.checkbox(on, format!("UV{i}"));
+                }
+            });
+            ui.checkbox(&mut o.choice.colors, "Vertex colors");
+            ui.checkbox(&mut o.choice.textures, "Textures");
+            theme::line(ui);
+            if theme::button(ui, "", "Default Values", Kind::Standard).clicked() {
+                *o = ExportOptions::default();
+            }
+        });
     }
 
     fn screenshot(&mut self, shared: &mut Shared) {
@@ -460,7 +581,7 @@ impl ViewerPage {
             }
         })
         .on_hover_text("Open files");
-        let dirty = self.tabs.get(self.active).is_some_and(|t| !t.view.edits.is_empty());
+        let dirty = self.tabs.iter().any(|t| !t.view.edits.is_empty());
         ui.add_enabled_ui(dirty, |ui| {
             theme::menu(ui, icon::FLOPPY_DISK, text("Save"), COMPACT, |ui| {
                 if menu_item(ui, icon::FLOPPY_DISK, "Save").clicked() {
@@ -471,18 +592,22 @@ impl ViewerPage {
                     self.save(&ctx, shared, true);
                     ui.close();
                 }
+                if menu_item(ui, icon::FLOPPY_DISK, "Save All").on_hover_text("Every open file with changes").clicked() {
+                    self.save_all(&ctx, shared);
+                    ui.close();
+                }
             })
-            .on_hover_text("Write moved, turned and scaled parts into their files");
+            .on_hover_text("Write the changes into their files");
         });
         if let Some(tab) = self.tabs.get_mut(self.active) {
-            let View { edits, history, .. } = &mut tab.view;
+            let history = &tab.view.history;
             for (symbol, hint, possible, back) in [
                 (icon::ARROW_COUNTER_CLOCKWISE, "Undo", history.can_undo(), true),
                 (icon::ARROW_CLOCKWISE, "Redo", history.can_redo(), false),
             ] {
                 ui.add_enabled_ui(possible, |ui| {
                     if sized_button(ui, symbol, "", Kind::Ghost, vec2(0.0, COMPACT)).on_hover_text(hint).clicked() {
-                        if back { history.undo(edits) } else { history.redo(edits) }
+                        tab.view.step(back);
                         self.redraw = true;
                     }
                 });
@@ -505,6 +630,10 @@ impl ViewerPage {
             theme::menu(ui, icon::EXPORT, text("Export"), COMPACT, |ui| {
                 if menu_item(ui, icon::CAMERA, "Screenshot (PNG)...").clicked() {
                     self.screenshot(shared);
+                    ui.close();
+                }
+                if menu_item(ui, icon::SLIDERS_HORIZONTAL, "Export Options...").clicked() {
+                    self.show_export = true;
                     ui.close();
                 }
                 theme::line(ui);
@@ -587,6 +716,10 @@ impl ViewerPage {
                 ui.checkbox(&mut self.options.wireframe, "Wireframe");
                 ui.checkbox(&mut self.options.normals, "Normals");
                 ui.checkbox(&mut self.options.boxes, "Bounding Boxes");
+                ui.checkbox(&mut self.options.pivots, "Pivots").on_hover_text("Where the parts have their own zero point");
+                ui.checkbox(&mut self.options.before, "Before My Changes").on_hover_text("Blue lines show moved parts in their old place");
+                let hint = "Layout for rain, dirt and snow (UV4): green fits, orange is not seen from above, red is missing";
+                ui.checkbox(&mut self.options.from_above, "Weather Layout").on_hover_text(hint);
                 theme::line(ui);
                 ui.label(RichText::new("Split view").size(12.0).color(palette(ui).secondary));
                 let before = self.split;
@@ -778,6 +911,11 @@ impl ViewerPage {
             }
             tab.view.loaded.damaged = true;
             self.upload = true;
+        } else if what == "uv" {
+            let first = tab.view.visible().next();
+            tab.view.selected = first;
+            (self.show_uv, self.show_export, self.settings_tab) = (true, true, SettingsTab::Camera);
+            (self.options.from_above, self.options.pivots) = (true, true);
         } else if what == "motion" {
             let mut bones = vec![Bone { name: "<root>".into(), parent: -1, world: Mat4::IDENTITY }];
             let mut tracks = Vec::new();
@@ -927,6 +1065,39 @@ impl ViewerPage {
         theme::line(ui);
         ui.checkbox(&mut camera.orthographic, "Orthographic Mode");
         slider(ui, "Field of View (°)", &mut camera.field_of_view, 10.0..=120.0);
+        theme::line(ui);
+        ui.label(strong("Camera Mode", 13.0));
+        for (mode, label, hint) in [
+            (Mode::Inspect, "Inspect", "Turns around the model"),
+            (Mode::Walk, "Walk Around", "Drag to look around, W A S D to walk, Q and E for down and up, Shift is faster"),
+            (Mode::Fixed, "Fixed Position", "The camera stays in its place and only looks around"),
+        ] {
+            ui.radio_value(&mut camera.mode, mode, label).on_hover_text(hint);
+        }
+        ui.add_enabled_ui(camera.mode == Mode::Inspect, |ui| {
+            ui.checkbox(&mut camera.trackball, "Turn Over the Top").on_hover_text("Like a trackball: the model can also stand on its head");
+            ui.checkbox(&mut camera.around_pointer, "Rotate Around the Pointer");
+            ui.checkbox(&mut camera.zoom_to_pointer, "Zoom to the Pointer");
+            ui.checkbox(&mut camera.inertia, "Inertia");
+        });
+        theme::line(ui);
+        for (label, value, default) in [
+            ("Own Clipping Distances", &mut camera.clip, [0.05, 100.0]),
+            ("Own Zoom Limits", &mut camera.limits, [0.2, 50.0]),
+        ] {
+            let mut on = value.is_some();
+            if ui.checkbox(&mut on, label).changed() {
+                *value = on.then_some(default);
+            }
+            if let Some([low, high]) = value {
+                ui.horizontal(|ui| {
+                    ui.label("From");
+                    ui.add(egui::DragValue::new(low).speed(0.01).range(0.001..=1_000.0).suffix(" m"));
+                    ui.label("to");
+                    ui.add(egui::DragValue::new(high).speed(0.1).range(*low + 0.01..=100_000.0).suffix(" m"));
+                });
+            }
+        }
         self.redraw |= before != *camera;
     }
 
@@ -971,6 +1142,7 @@ impl ViewerPage {
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, shared));
         self.notes(ui.ctx());
         self.uv_window(ui.ctx());
+        self.export_window(ui.ctx());
         self.ask_before_closing(ui.ctx());
     }
 
@@ -999,12 +1171,13 @@ impl ViewerPage {
             return;
         }
         if key(shift, Key::Z) || key(Modifiers::COMMAND, Key::Y) {
-            self.change(|v| v.history.redo(&mut v.edits));
+            self.change(|v| v.step(false));
         } else if key(Modifiers::COMMAND, Key::Z) {
-            self.change(|v| v.history.undo(&mut v.edits));
+            self.change(|v| v.step(true));
         }
+        let walking = self.tabs.get(self.active).is_some_and(|t| t.view.camera.mode == Mode::Walk);
         for (letter, tool) in [(Key::G, Tool::Move), (Key::R, Tool::Turn), (Key::S, Tool::Scale)] {
-            if key(Modifiers::NONE, letter) {
+            if !(walking && letter == Key::S) && key(Modifiers::NONE, letter) {
                 self.tool = (self.tool != Some(tool)).then_some(tool);
             }
         }
@@ -1099,7 +1272,7 @@ impl ViewerPage {
 
     /// Values of the selected part, below the tree.
     fn properties(&mut self, ui: &mut Ui) {
-        let mut changed = None;
+        let (mut changed, mut material) = (None, None);
         let Some(tab) = self.tabs.get(self.active) else { return };
         let p = palette(ui);
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 8));
@@ -1146,6 +1319,20 @@ impl ViewerPage {
                             changed = Some((target, edit));
                         }
                     }
+                    if instance.wheel.is_none() && model.path.to_lowercase().ends_with(".modelbin") && !model.model.materials.is_empty() {
+                        ui.label(strong("Material", 12.0));
+                        let list = uv_panel::materials(view, instance.model);
+                        let mut now = mesh.material;
+                        let text = now.and_then(|m| list.get(m)).map_or(mesh.material_name.as_str(), |m| &m.1);
+                        egui::ComboBox::from_id_salt("mesh-material").width(ui.available_width()).selected_text(text).show_ui(ui, |ui| {
+                            for (i, name) in &list {
+                                ui.selectable_value(&mut now, Some(*i), name);
+                            }
+                        });
+                        if now != mesh.material {
+                            material = now.map(|m| (instance.model, id.1, m));
+                        }
+                    }
                     ui.add_space(4.0);
                     egui::Grid::new("properties").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
                         let size = mesh.max - mesh.min;
@@ -1169,7 +1356,11 @@ impl ViewerPage {
                         }
                         if let Some(texture) = &look.diffuse_texture {
                             ui.label(RichText::new("Texture").size(12.0).color(p.secondary));
-                            let found = if view.loaded.scene.has_texture(texture) { "" } else { "  (not in this file)" };
+                            let found = if view.loaded.scene.has_texture(texture) {
+                                if view.loaded.scene.is_shared_texture(texture) { "  (from the game folder)" } else { "" }
+                            } else {
+                                "  (not found)"
+                            };
                             let text = format!("{}{found}", file_name(texture));
                             ui.add(egui::Label::new(RichText::new(text).size(12.0)).wrap()).on_hover_text(texture);
                             ui.end_row();
@@ -1180,6 +1371,9 @@ impl ViewerPage {
         });
         if let Some((target, edit)) = changed {
             self.change(|v| v.set_edit(target, edit, "fields"));
+        }
+        if let Some((model, mesh, material)) = material {
+            self.change(|v| v.set_material(model, mesh, material));
         }
     }
 
@@ -1200,41 +1394,8 @@ impl ViewerPage {
 
     /// Texture layout of the selected mesh.
     fn uv_window(&mut self, ctx: &egui::Context) {
-        let Some(view) = self.tabs.get(self.active).map(|t| &t.view) else { return };
-        egui::Window::new("UV Maps").open(&mut self.show_uv).default_size([460.0, 520.0]).show(ctx, |ui| {
-            let Some(id) = view.selected else {
-                ui.label("Select a mesh to see its texture layout.");
-                return;
-            };
-            let mesh = view.mesh(id);
-            ui.horizontal(|ui| {
-                for channel in 0..mesh.uvs.len() {
-                    ui.selectable_value(&mut self.uv_channel, channel, format!("UV{channel}"));
-                }
-                ui.label(RichText::new(&mesh.name).color(palette(ui).secondary));
-            });
-            let Some(uvs) = mesh.uvs.get(self.uv_channel).filter(|uv| uv.len() == mesh.positions.len()) else {
-                ui.label("This mesh does not have this channel.");
-                return;
-            };
-            let side = ui.available_width().min(ui.available_height().max(200.0));
-            let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
-            ui.painter().rect_filled(rect, 4.0, Color32::from_black_alpha(120));
-            // Layouts outside of 0 to 1 are shown completely.
-            let (low, high) = uvs.iter().fold((Vec2::ZERO, Vec2::ONE), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
-            let size = (high - low).max_element();
-            let at = |p: Vec2| rect.min + vec2(p.x - low.x, p.y - low.y) / size * side;
-            let square = Rect::from_min_max(at(Vec2::ZERO), at(Vec2::ONE));
-            ui.painter().rect_stroke(square, 0.0, Stroke::new(1.0, Color32::from_gray(120)), egui::StrokeKind::Inside);
-            const MOST: usize = 20_000;
-            let line = Stroke::new(0.6, Color32::from_rgb(150, 205, 255));
-            let triangles = mesh.indices.as_chunks::<3>().0;
-            let shapes = triangles.iter().step_by(triangles.len() / MOST + 1).map(|t| {
-                let points = t.map(|i| at(uvs[i as usize])).to_vec();
-                egui::Shape::closed_line(points, line)
-            });
-            ui.painter().extend(shapes);
-        });
+        let Some(view) = self.tabs.get_mut(self.active).map(|t| &mut t.view) else { return };
+        egui::Window::new("UV Maps").open(&mut self.show_uv).default_size([520.0, 640.0]).show(ctx, |ui| self.uv.show(ui, view));
     }
 
     fn viewport(&mut self, ui: &mut Ui, shared: &mut Shared) {
@@ -1300,14 +1461,55 @@ impl ViewerPage {
         if drag != Vec2::ZERO {
             // Left and right button turn, the middle one or Shift moves.
             let pan = response.dragged_by(egui::PointerButton::Middle) || ui.input(|i| i.modifiers.shift);
-            if pan { view.camera.pan(drag / size.y) } else { view.camera.orbit(drag) }
+            if response.drag_started() {
+                let origin = ui.input(|i| i.pointer.press_origin()).map(|p| vec(p - rect.min) / vec(size));
+                let surface = origin.and_then(|p| view.surface(Vec2::new(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0), aspect));
+                self.pivot = surface.map(|s| s.0).filter(|_| view.camera.around_pointer);
+            }
+            self.spin = Vec2::ZERO;
+            match (view.camera.mode, self.pivot) {
+                (Mode::Fixed, _) => view.camera.look(drag),
+                _ if pan => view.camera.pan(drag / size.y),
+                (Mode::Walk, _) => view.camera.look(drag),
+                (Mode::Inspect, Some(point)) => view.camera.orbit_around(drag, point),
+                (Mode::Inspect, None) => {
+                    view.camera.orbit(drag);
+                    self.spin = drag;
+                }
+            }
             self.redraw = true;
+        } else if response.dragged() {
+            // Held still before letting go
+            self.spin = Vec2::ZERO;
+        } else if view.camera.inertia && self.spin.length() > 0.05 {
+            view.camera.orbit(self.spin);
+            self.spin *= (-5.0 * ui.input(|i| i.stable_dt).min(0.1)).exp();
+            self.redraw = true;
+            ui.ctx().request_repaint();
+        }
+        if view.camera.mode == Mode::Walk && response.contains_pointer() && !ui.ctx().egui_wants_keyboard_input() {
+            let (keys, fast, dt) = ui.input(|i| {
+                let held = |key| if i.key_down(key) && !i.modifiers.command { 1.0 } else { 0.0 };
+                let side = |plus, minus| held(plus) - held(minus);
+                (Vec3::new(side(Key::D, Key::A), side(Key::E, Key::Q), side(Key::W, Key::S)), i.modifiers.shift, i.stable_dt.min(0.1))
+            });
+            if keys != Vec3::ZERO {
+                view.camera.walk(keys * dt * if fast { 6.0 } else { 2.0 });
+                self.redraw = true;
+                ui.ctx().request_repaint();
+            }
         }
         if response.hovered() {
             let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let amount = scroll * 0.004 + pinch.ln();
             if amount != 0.0 {
-                view.camera.zoom(amount);
+                match response.hover_pos().filter(|_| view.camera.zoom_to_pointer && view.camera.mode == Mode::Inspect) {
+                    Some(p) => {
+                        let p = vec(p - rect.min) / vec(size);
+                        view.camera.zoom_at(amount, Vec2::new(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0), aspect);
+                    }
+                    None => view.camera.zoom(amount),
+                }
                 self.redraw = true;
             }
         }
@@ -1326,6 +1528,53 @@ impl ViewerPage {
                 reveal_in_tree(view, &mut tab.open_nodes);
             }
             self.redraw = true;
+        }
+        if response.secondary_clicked()
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            let point = vec(pointer - rect.min) / vec(size);
+            view.selected = view.pick(Vec2::new(point.x * 2.0 - 1.0, 1.0 - point.y * 2.0), aspect);
+            reveal_in_tree(view, &mut tab.open_nodes);
+            self.redraw = true;
+        }
+        if view.selected.is_some() {
+            response.context_menu(|ui| {
+                let Some(id) = view.selected else { return };
+                let mesh = view.mesh(id);
+                let model = &view.loaded.scene.models[view.loaded.scene.instances[id.0].model];
+                ui.label(strong(&mesh.name, 12.0));
+                for (label, value) in
+                    [("Copy Mesh Name", &mesh.name), ("Copy Material Name", &mesh.material_name), ("Copy Modelbin Path", &model.path)]
+                {
+                    if menu_item(ui, icon::COPY, label).clicked() {
+                        ui.ctx().copy_text(value.clone());
+                        ui.close();
+                    }
+                }
+                if menu_item(ui, icon::FOLDER_OPEN, shared.platform.reveal_label).clicked() {
+                    (shared.platform.reveal)(&tab.path);
+                    ui.close();
+                }
+                theme::line(ui);
+                for (symbol, label, action) in [
+                    (icon::CROSSHAIR, "Focus", None),
+                    (icon::EYE_SLASH, "Hide", Some(View::hide_selected as fn(&mut View))),
+                    (icon::CORNERS_OUT, "Isolate", Some(View::isolate_selected as fn(&mut View))),
+                ] {
+                    if menu_item(ui, symbol, label).clicked() {
+                        match action {
+                            Some(action) => action(view),
+                            None => view.frame_selected(aspect),
+                        }
+                        self.redraw = true;
+                        ui.close();
+                    }
+                }
+                if menu_item(ui, icon::GRID_FOUR, "UV Maps").clicked() {
+                    self.show_uv = true;
+                    ui.close();
+                }
+            });
         }
         if response.double_clicked() {
             view.frame_selected(aspect);
@@ -1350,6 +1599,7 @@ impl ViewerPage {
             view.selected = view.selected.filter(|id| view.listed().any(|l| l == *id));
             self.redraw = true;
         }
+        self.upload |= std::mem::take(&mut view.reshaped);
         if self.upload {
             self.renderer.set_scene(&view.loaded);
             self.upload = false;
@@ -1610,6 +1860,10 @@ struct RowResult {
     toggled: bool,
     checked: bool,
     clicked: bool,
+}
+
+fn write_changes(files: &[(kit::Source, Vec<u8>)]) -> Result<(), String> {
+    files.iter().try_for_each(|(source, bytes)| source.write(bytes))
 }
 
 /// Arrow, check box, icon and name. `open` is None for entries without children.

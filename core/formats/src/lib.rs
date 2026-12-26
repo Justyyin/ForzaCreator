@@ -46,6 +46,7 @@ pub mod texture_write;
 pub mod minizip;
 pub mod tires;
 pub mod transform;
+pub mod uv;
 pub mod validate;
 pub mod weather;
 pub mod xbox;

@@ -36,6 +36,7 @@ pub fn load(path: &Path, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
 pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
     let mut scene = Scene::open(path, &|text| progress(text.to_owned()))?;
     scene.add_tires(game);
+    scene.use_game(game);
     let looks: Vec<Vec<Look>> = scene
         .models
         .iter()
@@ -52,7 +53,7 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
     wanted.retain(|path| scene.has_texture(path));
     let mut warnings = scene.warnings.clone();
     if wanted.len() < total {
-        warnings.push(format!("{} textures are not in this file; those surfaces show their color", total - wanted.len()));
+        warnings.push(format!("{} textures were not found; those surfaces show their color", total - wanted.len()));
     }
 
     let next = AtomicUsize::new(0);

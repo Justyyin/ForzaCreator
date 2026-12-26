@@ -22,8 +22,23 @@ pub enum Kind {
     Glb,
 }
 
+/// What goes into an exported file
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choice {
+    /// UV channels that are written
+    pub channels: [bool; 5],
+    pub colors: bool,
+    pub textures: bool,
+}
+
+impl Default for Choice {
+    fn default() -> Self {
+        Self { channels: [true; 5], colors: true, textures: true }
+    }
+}
+
 /// Writes the file; an FBX gets its textures as PNG files in a folder next to it, a GLB contains them.
-pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint: [f32; 3]) -> Result<Summary> {
+pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint: [f32; 3], choice: &Choice) -> Result<Summary> {
     if items.is_empty() {
         return err("Nothing to export: no mesh is visible");
     }
@@ -43,7 +58,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
                 let leaf = file_name(&mesh.material_name);
                 let name = unique(&mut names, clean(leaf.strip_suffix(".materialbin").unwrap_or(leaf)));
                 let color = if look.car_paint { Vec3::from(car_paint) } else { look.color.unwrap_or(Vec3::splat(0.8)) };
-                surfaces.push(Surface { name: name.clone(), color, opacity: look.alpha, texture: look.diffuse_texture.clone() });
+                surfaces.push(Surface { name: name.clone(), color, opacity: look.alpha, texture: look.diffuse_texture.clone().filter(|_| choice.textures) });
                 known.insert(key, name.clone());
                 name
             }
@@ -66,10 +81,12 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
             uvs: mesh
                 .uvs
                 .iter()
-                .filter(|uv| uv.len() == mesh.positions.len())
+                .enumerate()
+                .filter(|(i, uv)| uv.len() == mesh.positions.len() && choice.channels.get(*i) != Some(&false))
+                .map(|(_, uv)| uv)
                 .map(|uv| uv.iter().map(|p| Vec2::new(p.x, 1.0 - p.y)).collect())
                 .collect(),
-            colors: mesh.colors.clone(),
+            colors: mesh.colors.clone().filter(|_| choice.colors),
             indices,
             ..Geometry::default()
         });

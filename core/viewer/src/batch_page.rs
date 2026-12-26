@@ -147,7 +147,7 @@ fn convert(source: &Source, target: &Path, o: &Options) -> Result<String, String
             let loaded = crate::loader::load(path, &|_| {}).map_err(|e| e.to_string())?;
             let view = crate::view::View::new(loaded, crate::view::Options::default());
             let kind = if o.work == Work::Glb { export::Kind::Glb } else { export::Kind::Fbx };
-            let s = export::export(&view.loaded.scene, &view.export_items(false), target, kind, view.options.paint).map_err(|e| e.to_string())?;
+            let s = export::export(&view.loaded.scene, &view.export_items(false, false), target, kind, view.options.paint, &export::Choice::default()).map_err(|e| e.to_string())?;
             Ok(format!("{} meshes, {} triangles", s.meshes, s.triangles))
         }
     }
