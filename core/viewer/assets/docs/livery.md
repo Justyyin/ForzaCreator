@@ -46,3 +46,13 @@ Simple shapes are built in. The exact shapes and letters belong to the game and 
 ## Save of the game
 
 **Save of the game** opens the save folder of the Microsoft Store version and adds the livery to it (FH3, FH4, FH5 and FM7; vinyl groups for FH4 and FH5), or the `User_` folder of the Azimuth emulator (liveries for FH2, FH3, FM5 and FM6). Close the game first. In the Microsoft Store version, the index of the save is copied next to its folder before it changes.
+
+## Drawing tools
+
+- **Draw and fill** closes an outline and fills it. **Line** draws a line with a width. **Round** makes curves through the points.
+- **Pick color** takes a color from the layers or the guide picture.
+- **Guide** lays a picture under or over the drawing. It is not saved in the project.
+- **Snap** stops moved layers at the edges and middles of others.
+- With several layers selected: align them, or make the gaps between them equal.
+- Ctrl+C, Ctrl+X and Ctrl+V copy layers, also to another side of the car. Ctrl+A selects all. Arrow keys nudge by 1, with Shift by 10.
+- **SVG** writes the shown side as a vector picture for other programs.

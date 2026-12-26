@@ -1206,6 +1206,11 @@ impl ToolPage for NeonPage {
                 self.lamps_demo("scene/new_headlightL_a.modelbin", Vec3::new(-0.6, 0.62, 2.0));
                 self.lamps_demo("scene/new_headlightR_a.modelbin", Vec3::new(0.6, 0.62, 2.0));
             }
+            Ok("cockpit") => {
+                self.cockpit();
+                let front = |x: f32| Neon { center: Vec3::new(x, 0.62, 2.1), shine: Vec3::Z, color: [Vec3::new(0.9, 0.95, 1.0); 2], reach: 2.5, ..Neon::new(Shape::Single, "Headlight".into()) };
+                self.add(vec![front(-0.62), front(0.62)]);
+            }
             Ok("dots") => {
                 self.sample();
                 self.stage.view.iter_mut().flat_map(|v| &mut v.neon).for_each(|n| n.dots = true);

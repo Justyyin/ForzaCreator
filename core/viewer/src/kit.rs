@@ -260,7 +260,7 @@ impl Source {
                     let text = e.to_string();
                     if text.contains("method 21") {
                         return format!(
-                            "The game stores {} with LZX compression, which cannot be written. Extract the car ZIP in \
+                            "The game stores {} with LZX compression, which cannot be replaced inside the ZIP. Extract the car ZIP in \
                              the Zip Viewer, edit the unpacked file and build a new ZIP. The archive was not changed.",
                             self.name()
                         );

@@ -1,3 +1,18 @@
+## ForzaCreator 0.5.0
+
+- Notes for every mod: `Update.md` lists all changes, `Error.md` every problem with its cause and solution. Both are written by themselves.
+- Auto Carbin: fills the carbin of a car from its modelbins, in the Carbin Editor and at every build of a project.
+- Assistant: chat with Claude, Codex or Gemini, give them tasks, and keep everything as notes in Obsidian.
+- Projects: a whole mod in one file, built at the press of a button.
+- Light Editor: the new name of Neon Light, with cockpit lights. The underglow kit was removed.
+- Livery: lines, curves, align, snap, copy and paste, guide pictures, color picker and SVG export.
+- 3D Viewer: edits UVs and materials, more camera modes and export options, Save All.
+- Wheel Maker: stands in the main menu and composes menu pictures with text.
+- Forza Mod Tool: Animation Swap, more of the Save Editor and DB Browser, merging of game files and widebody kits, FH2 and FH5.
+- New tools: Texture Baker, Batch Tool and Backups. The Modelbin Creator calculates lower levels of detail.
+- Unsaved work is offered again after a crash. A Blender add-on sends models to the app.
+- Help pages are rewritten for the Mac and Linux.
+
 ## ForzaCreator 0.4.0
 
 - Livery: changes the paint, starts new liveries for eight games, fills outlines and areas, shows the logos of the game, and saves into saves of the Microsoft Store version and of Azimuth. Liveries of FH2, FH3 and Motorsport 5 to 7 can be written back.

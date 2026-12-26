@@ -40,7 +40,7 @@ These messages appear in an error window. Every window has Copy details and Open
 
 **Why it happens:** The system refused access to "the file". The file may be write-protected or owned by another user account.
 
-**How to fix it:** Check the file properties, or run the app from a folder you own (not Program Files).
+**How to fix it:** Check the file properties, or choose a folder of your own.
 
 ### Path Not Found: The folder or file was not found.
 
@@ -76,7 +76,7 @@ These messages appear in an error window. Every window has Copy details and Open
 
 **Why it happens:** "the file" is longer than the system allows for this operation.
 
-**How to fix it:** Move the files to a short folder such as C:\Mods and try again.
+**How to fix it:** Move the files to a folder with a shorter path and try again.
 
 ### Unsupported Format: This format or version is not supported.
 
@@ -84,19 +84,7 @@ These messages appear in an error window. Every window has Copy details and Open
 
 **How to fix it:** Make sure the file is decrypted and comes from a supported game (FH2 to FH6, FM5 to FM2023). Files from other games can often be converted with the Conversion Tool first.
 
-### Missing Component: A required program file is missing.
-
-**Why it happens:** A component the app needs could not be loaded ((shown in the message)).
-
-**How to fix it:** Extract the full release archive again, or use the self-contained release, which includes all runtimes.
-
 ## Start and window problems
-
-### The app opens but stays empty or shows "Cannot locate resource"
-
-**Why it happens:** The program files do not belong together, usually because the exe was renamed or files from two versions are mixed. WinUI looks for its resource file (.pri) under the name of the exe.
-
-**How to fix it:** Does not concern Mac and Linux.
 
 ### "Game not found" or a grey game status in the title bar
 
@@ -104,23 +92,11 @@ These messages appear in an error window. Every window has Copy details and Open
 
 **How to fix it:** Open Settings > Game folders and pick the game folder (the one that contains "media"). The dot turns green when the game is found.
 
-### The 3D Viewer stays black or falls back to HelixToolkit
-
-**Why it happens:** The experimental Direct3D 11 renderer could not start on this graphics card or driver.
-
-**How to fix it:** Settings > Show advanced settings > Renderer: choose HelixToolkit. Update the graphics driver. On laptops set "High performance" for ForzaCreator in Windows graphics settings.
-
 ### Textures are missing in the 3D Viewer
 
 **Why it happens:** Shared textures live in the game library, not in the car ZIP.
 
 **How to fix it:** Set up the game folder. In the 3D Viewer, Materials > Textures: keep Use Library Textures on.
-
-### ZIPs from the game cannot be read
-
-**Why it happens:** Game archives use LZX compression (method 21); the decoder xcompress64.dll is missing.
-
-**How to fix it:** Does not concern Mac and Linux.
 
 ## Modelbin Creator and in-game look
 
@@ -171,10 +147,6 @@ How to fix it: Rebuild the ZIP from your source files with Create Zip. If the so
 **ARC-003**  
 Why it happens: A file in the ZIP uses a compression method this app cannot read, so it was not checked.  
 How to fix it: Rebuild the ZIP with Create Zip, which uses a method the game and this app both read.
-
-**ARC-004**  
-Why it happens: The file uses the game's LZX compression, but the decompressor (xcompress64.dll) is missing, so it could not be read.  
-How to fix it: Only concerns the Windows version; here the decoder is built in.
 
 **ARC-005**  
 Why it happens: A file name in the ZIP tries to leave the mod folder or uses a reserved Windows name. Games and tools refuse such entries.  

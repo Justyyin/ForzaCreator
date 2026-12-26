@@ -76,3 +76,7 @@ The page tells you what needs a second look before you convert: no target rim ye
 - The preview is a shape preview. The shader of the game is the truth: test one wheel in the game before you convert a whole set.
 - Dish rims keep their proportions: the width of the model is stretched to the normalized width, and the game scales it to the width of the car.
 - A model with split normals or sheets drawn from both sides is handled; normals that the OBJ file does not carry are calculated per part with hard edges.
+
+## Menu picture
+
+**Compose a menu picture** puts the rim on a background of your choice, with up to four texts. Save it as PNG, or use it directly for the replaced rim.

@@ -293,7 +293,7 @@ pub const STEPS: [Step; 7] = [
 ];
 
 /// Shortcuts that work in this version. "Ctrl" is the Command key on a Mac.
-pub const SHORTCUTS: [(&str, &str, &str); 23] = [
+pub const SHORTCUTS: [(&str, &str, &str); 29] = [
     ("Everywhere", "Ctrl+K", "Search tools, tasks and recent files"),
     ("Everywhere", "F1", "Show this list of shortcuts"),
     ("Everywhere", "Drag and drop", "Drop a file on the window to open it in the right tool"),
@@ -305,6 +305,7 @@ pub const SHORTCUTS: [(&str, &str, &str); 23] = [
     ("3D Viewer", "H", "Hide the selected part"),
     ("3D Viewer", "I", "Isolate the selected part"),
     ("3D Viewer", "U", "Unhide hidden parts"),
+    ("3D Viewer", "W A S D", "Walk, when the camera is set to Walk"),
     ("Editors", "Ctrl+O", "Open a file"),
     ("Editors", "Ctrl+S", "Save"),
     ("Editors", "Ctrl+Shift+S", "Save under a new name"),
@@ -317,6 +318,11 @@ pub const SHORTCUTS: [(&str, &str, &str); 23] = [
     ("Light Editor", "Return", "End the strip that is being drawn"),
     ("Livery", "Ctrl+D", "Duplicate the selected layers"),
     ("Livery", "Ctrl+G", "Group the selected layers"),
+    ("Livery", "Ctrl+A", "Select all layers of the side"),
+    ("Livery", "Ctrl+C / Ctrl+X / Ctrl+V", "Copy, cut and paste layers"),
+    ("Livery", "Arrows", "Nudge the selected layers; with Shift ten times as far"),
+    ("Assistant", "Return", "Send the message"),
+    ("Assistant", "Shift+Return", "Start a new line"),
 ];
 
 macro_rules! doc {
@@ -330,6 +336,9 @@ pub const DOCS: &[(&str, &str, &str, &str)] = &[
     doc!("Tutorial", icon::BOOK_OPEN, "tutorial.md"),
     doc!("Getting Started", icon::ROCKET_LAUNCH, "getting-started.md"),
     doc!("Errors FAQ", icon::WARNING, "errors-faq.md"),
+    doc!("Notes for every mod", icon::NOTE_PENCIL, "mod-notes.md"),
+    doc!("Projects", icon::BRIEFCASE, "projects.md"),
+    doc!("Assistant", icon::CHAT_CIRCLE_DOTS, "assistant.md"),
     doc!("3D Viewer", icon::CUBE, "3d-viewer.md"),
     doc!("Light Editor", icon::LIGHTBULB_FILAMENT, "light-editor.md"),
     doc!("Livery", icon::PAINT_BRUSH_BROAD, "livery.md"),
@@ -338,14 +347,17 @@ pub const DOCS: &[(&str, &str, &str, &str)] = &[
     doc!("Wheel Maker", icon::TIRE, "wheel-maker.md"),
     doc!("Swatchbin Viewer", icon::IMAGE, "swatchbin-viewer.md"),
     doc!("Conversion Tool", icon::ARROWS_LEFT_RIGHT, "conversion-tool.md"),
-    doc!("Create Zip", icon::FILE_ZIP, "create-zip.md"),
+    doc!("Zip Viewer", icon::FILE_ZIP, "create-zip.md"),
     doc!("Lights Editor", icon::LIGHTBULB, "lights-editor.md"),
     doc!("Manufacturer Colors", icon::PALETTE, "manufacturer-colors.md"),
     doc!("Physics Definition", icon::LIGHTNING, "physics-definition.md"),
     doc!("FXB Viewer", icon::CHART_BAR, "fxb-viewer.md"),
     doc!("BXML Editor", icon::FILE_CODE, "bxml-editor.md"),
+    doc!("Forza Mod Tool", icon::WRENCH, "mod-tool.md"),
+    doc!("More tools", icon::STACK_PLUS, "tools-more.md"),
     doc!("Car Scene XML", icon::FILE_TEXT, "car-scene-xml.md"),
     doc!("String Tables", icon::LIST_BULLETS, "stringtable.md"),
+    doc!("File formats", icon::FILE_MAGNIFYING_GLASS, "formats.md"),
 ];
 
 pub const CHANGELOG: &str = include_str!("../assets/docs/changelogs.md");

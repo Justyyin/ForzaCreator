@@ -18,7 +18,7 @@ Animation Compression Library and Realtime Math by Nicholas Frechette (https://g
 animations. MIT License, see core/acl/vendor.
 SQLite: public domain.
 Phosphor Icons: MIT License, Copyright (c) 2023 Phosphor Icons.
-Inter typeface: SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors. Only in the Linux version.
+Inter typeface: SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors.
 Rust libraries: listed in Cargo.lock, each under its own license (mostly MIT or Apache 2.0).
 
 The text of the MIT License follows.

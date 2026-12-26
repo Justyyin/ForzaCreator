@@ -663,7 +663,7 @@ pub fn docs(ui: &mut Ui, shared: &mut Shared, state: &mut Docs) {
                 ui.label(strong(title, 13.0));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if button(ui, icon::ARROW_SQUARE_OUT, "View on GitHub", Kind::Standard).clicked() {
-                        shared.open_url(&format!("{}/blob/Main/docs/{file}", data::GITHUB));
+                        shared.open_url(&format!("{}/blob/main/core/viewer/assets/docs/{file}", data::GITHUB));
                     }
                 });
             });
@@ -675,9 +675,6 @@ pub fn docs(ui: &mut Ui, shared: &mut Shared, state: &mut Docs) {
                 ui.vertical(|ui| {
                     ui.set_width((ui.available_width() - 40.0).min(860.0));
                     ui.add_space(24.0);
-                    if state.selected > 2 {
-                        caption(ui, "Written for the Windows version. Some pictures and buttons look different here.", 12.0);
-                    }
                     crate::markdown::show(ui, text);
                     ui.add_space(48.0);
                 });

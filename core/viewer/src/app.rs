@@ -1007,7 +1007,7 @@ fn welcome(ui: &mut Ui, shared: &mut Shared, hide: &mut bool) -> bool {
         let ready: Vec<&str> =
             pages::all_pages().filter(|p| p.tool().ready && !matches!(p, Page::Home | Page::Support)).map(|p| p.tool().title).collect();
         let bullets = [
-            "New: Light Editor, Livery, a winter landscape for the 3D views and updates from inside the app. Bugs may still be present.".to_owned(),
+            "New: Update.md and Error.md for every mod, Auto Carbin, an Assistant with Claude, Codex and Gemini, notes in Obsidian, and the Light Editor. Bugs may still be present.".to_owned(),
             format!("Tools: {}.", ready.join(", ")),
             "Check out the Paris Club Discord for support and suggestions.".to_owned(),
         ];

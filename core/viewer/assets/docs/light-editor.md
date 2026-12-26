@@ -14,14 +14,14 @@ Gives light to a car: cockpit lights, single lights and strips, working beams fo
 
 - **Select**: click a light to select it, drag it to move it. A white dot is a corner of a strip and slides along the body.
 - **Single**: one click on the car places one light.
-- **Strip**: every click adds a point. With *Follow the surface between points* the strip hugs the body. Return or Esc ends it.
+- **Strip**: every click adds a point. With **Follow the surface between points** the strip hugs the body. Return or Esc ends it.
 - **Cockpit**: a warm light in the cabin that the cockpit camera shows too. **Inside** above the view looks at it from the driver's seat.
 
 Hold X, Y or Z while dragging to move in one direction only. The arrow keys and Page Up / Page Down nudge the selection.
 
 ## Turns on with
 
-New lights are copies of a lamp of the car and switch on with it. Choose the lamp under *Behaviour*. *Plate light* uses the lamp above the license plate.
+New lights are copies of a lamp of the car and switch on with it. Choose the lamp under **Behaviour**. **Plate light** uses the lamp above the license plate.
 
 ## Star dots
 

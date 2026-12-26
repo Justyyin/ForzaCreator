@@ -35,6 +35,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/forzacreator"
 cp LICENSE core/viewer/assets/third-party.txt "$app/Contents/Resources/"
 cp core/livery/LICENSE "$app/Contents/Resources/LICENSE-AGPL.txt"
+cp core/viewer/assets/fonts/Inter-LICENSE.txt "$app/Contents/Resources/LICENSE-Inter.txt"
 sed "s/@VERSION@/$version/g" mac/Info.plist > "$app/Contents/Info.plist"
 
 work=$(mktemp -d)

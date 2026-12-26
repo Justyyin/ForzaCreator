@@ -1,121 +1,222 @@
-<p align="center"><img src="core/viewer/assets/icon.png" width="128" alt="Logo von ForzaCreator"></p>
-<h1 align="center">ForzaCreator</h1>
-<p align="center">Werkzeuge für Dateien aus Forza Horizon und Forza Motorsport, für Mac und Linux.<br><a href="README.md">English</a> · <a href="https://github.com/Justyyin/ForzaCreator/releases">Download</a></p>
+<p align="center"><img src="docs/pictures/banner.png" alt="ForzaCreator" width="100%"></p>
 
-![Neon Light](docs/pictures/neon-light.png)
+<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <b>Deutsch</b></p>
 
-ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Liveries und Auto-Datenbanken der Forza-Spiele, zeigt sie in 3D, ändert sie und schreibt sie zurück. Es ist der Neubau von ForzaTech Studio EXT in Rust. Die Oberfläche ist Englisch.
+<p align="center">
+<a href="https://github.com/Justyyin/ForzaCreator/releases/latest"><img src="https://img.shields.io/github/v/release/Justyyin/ForzaCreator?style=flat-square&color=0a84ff&label=Version" alt="Version"></a>
+<img src="https://img.shields.io/badge/macOS-12%2B-48484c?style=flat-square&logo=apple&logoColor=white" alt="macOS 12%2B">
+<img src="https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-48484c?style=flat-square&logo=linux&logoColor=white" alt="Linux x86__64 %7C ARM64">
+<img src="https://img.shields.io/badge/Rust-open%20source-48484c?style=flat-square&logo=rust&logoColor=white" alt="Rust open source">
+<a href="#credits-und-lizenzen"><img src="https://img.shields.io/badge/license-MIT%20%2B%20AGPL--3.0-48484c?style=flat-square" alt="license MIT %2B AGPL--3.0"></a>
+</p>
+
+<p align="center"><b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/ForzaCreator-macos.zip">Für Mac laden</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/ForzaCreator/releases">Alle Versionen</a></p>
+
+ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Datenbanken der Forza-Spiele, zeigt sie in 3D, ändert sie und schreibt sie zurück. Eine App, mehr als 30 Werkzeuge, ohne weitere Installation. Es ist der Neubau von ForzaTech Studio EXT in Rust. Die Oberfläche der App ist Englisch.
 
 > [!IMPORTANT]
-> Dies ist ein inoffizielles Fanprojekt ohne Verbindung zu Playground Games, Turn 10 Studios, Xbox Game Studios oder Microsoft. Es enthält keine Spieldateien und keine Schlüssel und entschlüsselt nichts. Du brauchst dein eigenes Spiel. Mods können gegen die Nutzungsbedingungen verstoßen; du nutzt sie auf eigene Gefahr.
+> Dies ist ein inoffizielles Fanprojekt ohne Verbindung zu Playground Games, Turn 10 Studios, Xbox Game Studios oder Microsoft. Es enthält keine Spieldateien und keine Schlüssel und entschlüsselt nichts. Du brauchst dein eigenes Spiel. Mods können gegen die Nutzungsbedingungen verstoßen; du verwendest sie auf eigenes Risiko.
 
-**Inhalt:** [Installieren](#installieren) · [Was es kann](#was-es-kann) · [Spiele und Dateien](#spiele-und-dateien) · [Deine Dateien sind sicher](#deine-dateien-sind-sicher) · [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) · [Bekannte Grenzen](#bekannte-grenzen) · [Selbst bauen](#selbst-bauen) · [Der Quellcode](#der-quellcode) · [Fragen](#fragen) · [Mitwirkende und Lizenzen](#mitwirkende-und-lizenzen)
+## Inhalt
+
+| Start | Werkzeuge | Details |
+| :-- | :-- | :-- |
+| [Neu in 0.5.0](#neu-in-050) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
+| [Installieren](#installieren) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
+| [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
+| [Fragen](#fragen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) | [Bekannte Grenzen](#bekannte-grenzen) |
+| [Credits und Lizenzen](#credits-und-lizenzen) | [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) |
+
+## Neu in 0.5.0
+
+| | |
+| :-- | :-- |
+| **Update.md und Error.md** | Die App schreibt jede Änderung eines Mods auf, und jedes Problem mit Ursache und Lösung. Ganz von selbst. |
+| **Auto Carbin** | Füllt die `.carbin` eines Autos aus seinen Modellen, im Editor oder bei jedem Bauen. |
+| **Projekte** | Ein ganzer Mod in einer Datei, auf Knopfdruck gebaut. |
+| **Assistant** | Mit Claude, Codex oder Gemini chatten, Aufgaben geben und alles als Notizen in Obsidian behalten. |
+| **Light Editor** | Der neue Name von Neon Light, jetzt mit Cockpit-Licht. Das Unterbodenlicht wurde entfernt. |
+| **Livery** | Linien, Kurven, Ausrichten, Einrasten, Kopieren und Einfügen, Vorlagenbilder, Pipette, SVG-Export. |
+| **3D Viewer** | Bearbeitet UVs und Materialien, mehr Kameraarten und Exportoptionen. |
+| **Außerdem** | Animation Swap, Texture Baker, Batch Tool, Backups, ein Blender-Add-on, Zusammenführen von Spieldateien, neue Hilfeseiten. |
+
+Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelogs.md) (Englisch).
 
 ## Installieren
 
-| System | Ordner | Paket |
-| --- | --- | --- |
-| Mac, ab macOS 12, Apple und Intel | [MacOS ForzaCreator](MacOS%20ForzaCreator) | `ForzaCreator-macos.zip` |
-| Linux, x86_64 | [Linux ForzaCreator](Linux%20ForzaCreator) | `forzacreator-linux-x86_64.tar.gz` |
-| Linux, ARM64 | [Linux ForzaCreator](Linux%20ForzaCreator) | `forzacreator-linux-aarch64.tar.gz` |
+<table>
+<tr>
+<td width="50%" valign="top">
 
-In jedem Ordner liegt eine eigene Anleitung.
+**Mac** · ab macOS 12, Apple und Intel
 
-## Was es kann
+1. Lade [ForzaCreator-macos.zip](https://github.com/Justyyin/ForzaCreator/releases/latest/download/ForzaCreator-macos.zip) und öffne es.
+2. Lege die App in den Ordner *Programme*.
+3. Öffne sie einmal und erlaube sie unter *Systemeinstellungen > Datenschutz & Sicherheit > Dennoch öffnen*. Die App hat kein kostenpflichtiges Apple-Zertifikat.
 
-Alles hier steckt in einer App. Zieh eine Datei irgendwo auf das Fenster, dann öffnet sie sich im passenden Werkzeug. Die Oberfläche ist Englisch.
+[Mehr zur Mac-Version](MacOS%20ForzaCreator)
 
-### 3D Viewer
+</td>
+<td width="50%" valign="top">
+
+**Linux** · ab glibc 2.28, Vulkan oder OpenGL
+
+1. Lade das Paket für [x86_64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-x86_64.tar.gz) oder [ARM64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-aarch64.tar.gz).
+2. Entpacke es.
+3. Starte im Ordner `./install.sh`. Root ist nicht nötig.
+
+[Mehr zur Linux-Version](Linux%20ForzaCreator)
+
+</td>
+</tr>
+</table>
+
+Einmal am Tag fragt die App bei GitHub nach der neuesten Versionsnummer. Gibt es eine neuere, fragt sie dich, prüft die SHA-256-Summe des Pakets und ersetzt sich selbst. Das lässt sich abschalten.
+
+## Dein erster Mod
+
+![Startseite](docs/pictures/home.png)
+
+1. **Game Setup:** Wähle den Ordner deines Spiels. Von dort kommen Texturen und Reifen.
+2. **3D Viewer:** Öffne ein Auto-ZIP, klicke ein Teil an und exportiere es als FBX.
+3. **Blender:** Ändere es und exportiere es als FBX mit Maßstab 1.00.
+4. **Projects:** Wähle das Auto-ZIP, ziehe FBX und Texturen auf die Seite, klicke auf *Build Mod*.
+5. **Error.md:** Lies, was die Prüfung gefunden hat und wie du es löst.
+
+In der App gibt es dazu den *First Mod Guide* und Hilfeseiten für jedes Werkzeug.
+
+> [!TIP]
+> Ziehe eine beliebige Datei auf das Fenster, und sie öffnet sich im passenden Werkzeug. Cmd+K (Strg+K unter Linux) findet jedes Werkzeug und die letzten Dateien.
+
+## Projekte und Notizen
+
+![Projects](docs/pictures/projects.png)
+
+Ein Projekt hält Modelle, Texturen, ihre Einstellungen und das zugehörige Auto in einer Datei zusammen. *Build Mod* macht aus FBX, OBJ und GLB Modelbins und aus Bildern Texturen, schreibt den Mod und prüft ihn. Auf Wunsch baut die App neu, sobald dein 3D-Programm speichert.
+
+**Neben jedem Mod liegen zwei Dateien, die die App selbst schreibt.** Das gilt auch für die einzelnen Editoren, ohne Projekt:
+
+```markdown
+# Update.md                                # Error.md
+- Added `scene/hood_a.modelbin`            - Datei, Datum und was nicht stimmt
+- Changed `scene/car.carbin`               - Cause: warum es passiert
+- Removed `textures/old.swatchbin`         - Solution: was zu tun ist
+```
+
+Erledigte Probleme wandern zu *solved*. Die Dateien liegen neben dem ZIP, nie darin. Ihr Text ist Englisch.
+
+### Auto Carbin
+
+![Auto Carbin](docs/pictures/auto-carbin.png)
+
+Ein Auto zeigt nur Modelle, die in seiner `.carbin` stehen. Auto Carbin trägt sie für dich ein: Es liest alle Modelbins eines Autos, ordnet neue dem passenden Teil zu, übernimmt Knochen und Wetter-Schalter von verwandten Modellen und berichtigt Materiallisten und falsche Pfade. Deine übrigen Einstellungen bleiben.
+
+## 3D Viewer
+
 ![3D Viewer](docs/pictures/3d-viewer.png)
 
-- Öffnet Auto-ZIPs, entpackte Ordner, `.modelbin`, `.carbin`, FBX, OBJ und GLB.
-- Acht Szenen: Dark, Sunset, Day, Overcast, Night, Studio, Winter und Neon. Himmel, Horizont, Boden, Raster, Spiegelung, Sonne, Schatten und Bildton lassen sich einzeln einstellen.
-- Nebel, Regen, fallender Schnee und Schnee auf dem Boden. Auf dem Auto liegt nie Schnee.
-- Verschiebt, dreht und skaliert Teile und speichert das in den Dateien, mit Rückgängig. Explosionsansicht, UV-Maps, Drahtgitter, Normalen, LODs, Skelett, Locators, Lichter und Kollisionsformen.
-- Zeigt die beschädigte Form von Teilen, die Reifen und die Werksfarben eines Autos.
-- Teilt die Ansicht: Original neben deinen Änderungen oder oben, vorne und Seite zugleich.
-- Exportiert FBX, GLB, OBJ und PNG.
+| Ansehen | Ändern | Exportieren |
+| :-- | :-- | :-- |
+| Auto-ZIPs, Ordner, `.modelbin`, `.carbin`, FBX, OBJ, GLB | Teile verschieben, drehen, skalieren | FBX, GLB, OBJ, PNG |
+| Nebel, Regen, Schneefall, Schnee am Boden | UVs bearbeiten | UV-Kanäle, Farben, Texturen und LODs wählbar |
+| Reifen, Werksfarben, Schäden | Materialien zuweisen | Nur die Auswahl oder alles |
+| Skelett, Locators, Lichter, Kollisionsformen | Rückgängig und Wiederholen | Live-Vorschau mit Blender |
+| Geteilte Ansicht: Original neben deinen Änderungen | Eine Datei oder alle speichern | |
 
-![Winterszene](docs/pictures/winter.png)
+![Die acht Szenen](docs/pictures/scenes.png)
 
-**So geht es:** Klicke auf *Open* und wähle ein Auto-ZIP. Ziehen dreht die Ansicht, Umschalt und Ziehen verschiebt sie, Scrollen zoomt. Klicke ein Teil an und ändere es mit den Knöpfen oben links. Rechts unter *Settings* findest du Szene, Licht, Wetter und Animation. *Save* schreibt deine Änderungen in die Dateien.
+Acht Szenen, in denen sich alles einzeln einstellen lässt: Himmel, Horizont, Boden, Raster, Spiegelung, Sonne, Schatten und Bildton.
 
-#### Animationen
+<details>
+<summary><b>Animationen</b></summary>
+
 ![Animation](docs/pictures/animation.png)
 
 Öffne zuerst ein Auto, dann *Settings > Animation > Open animation*. `.clipd` und `.gr2` enthalten die Bewegung, `.skeld` das Skelett. Die Seite zeigt, wie viele Spuren einen Knochen des Autos gefunden haben. Du kannst abspielen, anhalten, wiederholen und verlangsamen.
 
-### Neon Light
-![Neon Light](docs/pictures/neon-light.png)
+</details>
 
-Unterbodenlicht mit einem Klick, Streifen entlang der Karosserie, einzelne Lichter, Verläufe und Muster. Ändert auch die Farben der eigenen Lampen des Autos.
+## Light Editor
 
-1. Klicke auf *Open car* und wähle ein Auto-ZIP, das `Lights.bin` und `LightPresets.bin` enthält.
-2. Klicke auf *Underglow*. Vier Streifen erscheinen und sind ausgewählt.
-3. Stelle rechts Farbe, Helligkeit und Leuchten ein.
-4. Klicke auf *Save car*. Du bekommst ein neues ZIP, das Original bleibt unberührt.
+![Light Editor](docs/pictures/light-editor.png)
 
-#### Star dots (Sternpunkte)
-![Star dots](docs/pictures/star-dots.png)
+Cockpit-Licht, einzelne Lichter und Streifen am Auto, mit Farben, Verläufen und Mustern. Auch die Farben der eigenen Lampen des Autos lassen sich ändern. Du bekommst immer ein neues ZIP, das Original bleibt unberührt.
 
-Bedeckt ein Dach oder jede andere Fläche mit kleinen Punkten: als Sternenhimmel, als Logo oder beides. Das Ergebnis ist eine OBJ. Mach daraus mit dem Modelbin Creator eine Modelbin, füge sie mit dem Carbin Editor ins Auto ein und gib ihr ein leuchtendes Material.
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/lamps.png" alt="Lamps: eigene Lampen"><br><b>Lamps: eigene Lampen</b><br>Funktionierendes Licht für selbst gebaute Scheinwerfer und Rücklichter. Es sind Kopien der eigenen Lichter des Autos, und sie schalten mit ihnen.</td>
+<td width="50%" valign="top"><img src="docs/pictures/star-dots.png" alt="Star dots: Sternenhimmel"><br><b>Star dots: Sternenhimmel</b><br>Ein Sternenhimmel im Dach, dein Logo aus Punkten oder beides. Das Ergebnis ist eine OBJ für den Modelbin Creator.</td>
+</tr>
+</table>
 
-#### Lamps (eigene Lampen)
-![Lamps](docs/pictures/lamps.png)
+## Livery
 
-Gibt einem selbst gebauten Scheinwerfer- oder Rücklichtmodell funktionierendes Licht. Die Lichter sind Kopien der eigenen Lampen des Autos und schalten mit ihnen. Wähle die Lampe, von der kopiert wird, wähle dein Modell, klicke auf die Außenseite der Lampe und stelle die Richtung ein.
-
-### Livery
 ![Livery](docs/pictures/livery.png)
 
-Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte, mit Ebenen, Gruppen, Masken und Transformationen. Wandelt Bilder in Formen um, füllt Umrisse und Flächen, ändert den Lack und beginnt neue Lackierungen für acht Spiele.
+Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte.
 
-1. Klicke auf *Open* und wähle die Datei `C_livery` oder `C_group` des Spiels oder ein `.3so`-Projekt.
-2. Bei einem ganzen Auto wählst du unter *Side* die Seite.
-3. Klicke auf *3D preview on the car*, dann auf *Open car*. Das Auto zeigt jede Änderung beim Zeichnen.
-4. Klicke auf *Export for the game* und wähle einen leeren Ordner. Mit *Save of the game* kommt die Lackierung direkt in einen Spielstand der Microsoft-Store-Version (FH3, FH4, FH5, FM7) oder des Emulators Azimuth (FH2, FH3, FM5, FM6). Das Verzeichnis des Spielstands sichert die App vorher daneben.
+- **Zeichnen:** Formen, Stift, Linien, Kurven, gefüllte Flächen, Bilder als Formen
+- **Anordnen:** Ebenen, Gruppen, Masken, Ausrichten, Verteilen, Einrasten, Kopieren zwischen den Seiten
+- **Ansehen:** jede Änderung sofort auf einem 3D-Auto
+- **Exportieren:** für das Spiel, als SVG oder direkt in Spielstände der Microsoft-Store-Version (FH3, FH4, FH5, FM7) und von Azimuth (FH2, FH3, FM5, FM6)
 
-Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben liest die App die neue Datei zur Kontrolle wieder ein und vergleicht sie. Passt etwas nicht, wird nichts gespeichert. Vom Ersteller gesperrte Lackierungen werden nicht geöffnet.
+Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben liest die App die neue Datei zur Kontrolle wieder ein und vergleicht sie. Vom Ersteller gesperrte Lackierungen werden nicht geöffnet.
 
-### Wheel Maker
+## Wheel Maker
+
 ![Wheel Maker](docs/pictures/wheel-maker.png)
 
-Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfelge aus Forza Horizon 6: findet die Achse, teilt in Zonen, ergänzt Oberflächen, Logos, Gravuren und gebackene Schatten und zeichnet das Menübild.
+Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfelge aus Forza Horizon 6. Er findet die Achse, teilt die Felge in Zonen, ergänzt Oberflächen, Logos, Gravuren und gebackene Schatten und gestaltet das Menübild mit deinem eigenen Text.
 
-1. Füge deine Felge hinzu und prüfe in der Vorschau, dass sie nach außen zeigt.
-2. Wähle die Serienfelge, die sie ersetzt.
-3. Sieh die Zonen durch: Felge, Lippe, Nabe, Muttern und so weiter.
-4. Wandle um. Du bekommst ein ZIP mit dem Namen der Serienfelge.
+## Assistant
 
-### Editoren
-![Carbin Editor](docs/pictures/carbin-editor.png)
-![Modelbin Editor](docs/pictures/modelbin-editor.png)
-![Lights Editor](docs/pictures/lights-editor.png)
+![Assistant](docs/pictures/assistant.png)
+
+Chatte mit Claude, Codex oder Gemini oder gib ihnen eine Liste von Aufgaben für deinen Mod. Die Seite startet das Kommandozeilenprogramm des Anbieters mit deinem eigenen Konto; ForzaCreator speichert keine Schlüssel. Verbindest du einen Obsidian-Vault, landen Chats, Aufgaben und gespeicherte Dateien dort als Notizen. Das Bild zeigt ein Beispiel.
+
+> [!NOTE]
+> Was du schreibst und die Dateien, die der Assistent liest, gehen an diesen Anbieter. Dateien ändert er nur, wenn du es erlaubst.
+
+## Auto-Datenbank und Spielstände
+
+![Save Editor](docs/pictures/save-editor.png)
 
 | Werkzeug | Zweck |
-| --- | --- |
-| Carbin Editor | Teile, Modelle, Pfade und Wetter-Schalter eines Autos |
-| Lights Editor | Scheinwerfer, Rück- und Bremslichter mit ihren Einstellungen |
+| :-- | :-- |
+| Car Editor | Preise, Motorumbauten, Leistung, Felgen, Reifen, Fahrwerk, Widebody-Kits |
+| DB Browser | Alle Tabellen, mit Suche, Filtern und SQL |
+| Merge Database | Überträgt deine Änderungen auf eine neue Spielversion |
+| Save Editor | Credits, Skillpunkte, Wheelspins, Einstellungen und Garage eines entschlüsselten FH6-Spielstands oder eines FH2-Spielstands von Azimuth |
+| Animation Swap | Tür-, Hauben-, Flügel- und Fahrwerksanimationen aus einem anderen Auto |
+
+> [!WARNING]
+> Mit geänderten Spielständen oder Datenbanken online zu spielen kann zu einer Sperre führen. Behalte Kopien deiner Originale.
+
+## Alle Werkzeuge
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/carbin-editor.png" alt="Carbin Editor"><br><b>Carbin Editor</b><br>Teile, Modelle, Pfade und Wetter-Schalter eines Autos</td>
+<td width="50%" valign="top"><img src="docs/pictures/modelbin-editor.png" alt="Modelbin Editor"><br><b>Modelbin Editor</b><br>Meshes, Materialien und LOD-Schalter</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/lights-editor.png" alt="Lights Editor"><br><b>Lights Editor</b><br>Die Lampen eines Autos und ihre Einstellungen, Wert für Wert</td>
+<td width="50%" valign="top"><img src="docs/pictures/home.png" alt="Alles in einer App"><br><b>Alles in einer App</b><br>Suche, letzte Dateien und deine angehefteten Werkzeuge</td>
+</tr>
+</table>
+
+| Werkzeug | Zweck |
+| :-- | :-- |
 | Manufacturer Colors | Werksfarben |
 | Physics Definition Creator | Kollisionsformen |
-| Modelbin Editor | Meshes, Materialien und LOD-Schalter |
-| Modelbin Creator | Baut Modelbins aus FBX, OBJ und GLB |
+| Modelbin Creator | Baut Modelbins aus FBX, OBJ und GLB und berechnet die niedrigeren Detailstufen |
 | Conversion Tool | Wandelt Autos und Modelle zwischen Spielen um, kopiert fehlende Materialien mit und ergänzt Vertexdaten, die die Shader brauchen |
 | Swatchbin Editor | Zeigt, erstellt und ersetzt Texturen (BC1, BC3, BC4, BC5, BC7) |
 | Material Extractor, Materials & Shaders, FXB Editor | Materialien, Shader-Werte und Effekte |
-| Mod Validator | Findet Fehler, bevor das Spiel es tut |
+| Mod Validator | Findet Fehler, bevor das Spiel es tut, mit einer Lösung für jeden |
 | Zip Viewer | Öffnet, entpackt und baut die ZIPs des Spiels, auch mit LZX |
-| Car Editor, DB Browser, Merge Database | Die Auto-Datenbank: Preise, Motorumbauten, Leistung, Räder, Reifen, Fahrwerk, Widebody-Kits, SQL und das Übertragen von Mods auf eine neue Spielversion |
-| Save Editor | Credits, Skillpunkte, Wheelspins, Einstellungen und Garage eines entschlüsselten FH6-Spielstands oder eines FH2-Spielstands von Azimuth |
+| Texture Baker, Batch Tool, Backups | Normal Maps aus feinen Modellen, viele Dateien auf einmal und jede Kopie, die die App gemacht hat |
 | BXML Editor, Car Scene XML, String Tables | XML- und Textdateien |
-
-### Save Editor
-![Save Editor](docs/pictures/save-editor.png)
-
-Öffne ein entschlüsseltes `C_ProfileData` aus FH6 oder den Ordner `User_` eines FH2-Spielstands, ändere die Werte und klicke auf *Save a copy*. Das Original bleibt unberührt. Mit geänderten Spielständen online zu spielen kann zu einer Sperre führen.
-
-### Updates
-Einmal am Tag fragt die App bei GitHub nach der Versionsnummer des neuesten Releases. Gibt es eine neuere, fragt sie dich, lädt das Paket, prüft die SHA-256-Summe und ersetzt sich selbst. Auf der Seite Update lässt sich das abschalten. Über dich oder deine Dateien wird nichts gesendet.
 
 ## Spiele und Dateien
 
@@ -135,7 +236,8 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 | `.bxml`, `.xml`, `.str` | Einstellungen und Texte | ja | ja |
 | `C_group`, `.3so` | Vinylgruppen | ja | ja |
 | `C_livery` | Lackierung eines ganzen Autos | ja | ja |
-| `.clipd`, `.skeld`, `.gr2` | Animationen | ja, siehe Grenzen | nein |
+| `.clipd`, `.skeld` | Animationen und Skelette | ja, siehe Grenzen | ja, siehe Grenzen |
+| `.gr2` | Animationen | ja, siehe Grenzen | nein |
 | `.slt`, `.sqlite`, `.db` | Auto-Datenbank, entschlüsselt | ja | ja |
 | `C_ProfileData` | Spielstand aus FH6, entschlüsselt | ja | ja |
 | `commit` mit `data` | Spielstand aus FH2 (Azimuth) | ja | ja |
@@ -144,8 +246,8 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 ## Deine Dateien sind sicher
 
 - Bevor die App eine Datei überschreibt, legt sie ein Backup in ihrem Einstellungsordner an. Klappt das Backup nicht, wird nichts geschrieben.
-- Neon Light und der Wheel Maker erzeugen immer eine neue Datei.
-- Alles passiert auf deinem Computer. Ins Internet geht die App nur für die Updateprüfung.
+- Der Light Editor und der Wheel Maker erzeugen immer eine neue Datei.
+- Alles passiert auf deinem Computer. Ins Internet geht die App nur für die Updateprüfung. Der Assistant startet ein Programm seines Anbieters, das deine Fragen und die gelesenen Dateien dorthin sendet.
 
 ## Tastenkürzel und Befehlszeile
 
@@ -161,6 +263,9 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 
 ## Bekannte Grenzen
 
+> [!NOTE]
+> Dies ist eine Beta. Was nicht getestet ist, steht hier offen.
+
 - Getestet mit Dateien, die das ursprüngliche C#-Programm für neun Spiele erzeugt hat, noch nicht mit vielen echten Spieldateien.
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
 - Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
@@ -170,11 +275,17 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 - Lackierungen lassen sich direkt in Spielstände der Microsoft-Store-Version und von Azimuth speichern. Die Spielstände von FH6 und der Steam-Versionen sind nicht öffentlich beschrieben; nimm dort *Export for the game*.
 - Bei gepackten `.gr2` von Konsolen probiert die App alle bekannten Byte-Reihenfolgen. Ergibt keine lesbare Daten, sagt sie es.
 - Der Save Editor, das Speichern in einen Spielstand, das Mitkopieren von Materialien, gepackte `.gr2` und Xbox-Texturen sind nur mit selbst gebauten Dateien getestet.
+- Auto Carbin ist nur mit selbst gebauten Dateien getestet. Es wählt das Teil eines neuen Modells nach dem Dateinamen, prüfe es also.
+- Der Assistant folgt den Anleitungen der drei Programme, wurde aber noch nicht mit einem echten Konto ausprobiert.
 - Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines Materials im Zielspiel, nimmt es dort das ähnlichste Material und schreibt das ins Protokoll.
 - Die Linux-Pakete wurden auf einem Mac gebaut und liefen noch nie auf einem echten Linux-Rechner.
 - Die Mac-App hat kein Apple-Zertifikat, deshalb fragt macOS vor dem ersten Start nach.
 
-## Selbst bauen
+## Für Entwickler
+
+Der komplette Quelltext liegt in diesem Repository: rund 68.000 Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts nachgeladen, und es gibt keine geschlossenen Teile.
+
+### Selbst bauen
 
 Du brauchst [Rust](https://rustup.rs), auf dem Mac dazu die Xcode Command Line Tools, unter Linux einen C-Compiler.
 
@@ -200,11 +311,20 @@ Linux:
 
 Das Ergebnis liegt in `dist`. Tests: `cargo test`. Ohne Fenster: `forzacreator --help`.
 
-## Der Quellcode
+### Wie es zusammenhängt
 
-Der komplette Quellcode ist offen und liegt in diesem Repository: rund 41.000 Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts von anderswo nachgeladen, und es gibt keine geschlossenen Teile.
+```mermaid
+flowchart LR
+    mac["mac"] --> viewer
+    linux["linux"] --> viewer["core/viewer<br>Fenster, Seiten, 3D-Ansicht"]
+    viewer --> formats["core/formats<br>Dateiformate"]
+    viewer --> gamedb["core/gamedb<br>Auto-Datenbank"]
+    viewer --> livery["core/livery<br>Lackierungen"]
+    viewer --> acl["core/acl<br>Animationen"]
+```
 
-### Aufbau
+<details>
+<summary><b>Aufbau</b></summary>
 
 | Ordner | Inhalt |
 | --- | --- |
@@ -218,7 +338,10 @@ Der komplette Quellcode ist offen und liegt in diesem Repository: rund 41.000 Ze
 
 `mac` und `linux` benutzen `core/viewer`, und das benutzt die anderen Teile. Nie umgekehrt. Deshalb lassen sich die Formate auch in anderen Programmen verwenden.
 
-### Der Weg eines Autos durch das Programm
+</details>
+
+<details>
+<summary><b>Der Weg eines Autos durch das Programm</b></summary>
 
 1. `formats/zip.rs` öffnet das Archiv und entpackt einzelne Dateien, auch LZX.
 2. `formats/scene.rs` sucht die `.carbin` und liest, welche Modelle zum Auto gehören (`carbin.rs`) und wo sie sitzen.
@@ -227,7 +350,10 @@ Der komplette Quellcode ist offen und liegt in diesem Repository: rund 41.000 Ze
 5. `viewer/view.rs` entscheidet, was sichtbar ist, `render.rs` zeichnet es mit wgpu, `shader.wgsl` macht Licht, Spiegelung und Wetter.
 6. Beim Speichern ändern `edit.rs` und `formats/transform.rs` nur die Bytes, die zur Änderung gehören.
 
-### Was liegt wo
+</details>
+
+<details>
+<summary><b>Was liegt wo</b></summary>
 
 | Du willst ändern | Hier nachsehen |
 | --- | --- |
@@ -235,49 +361,93 @@ Der komplette Quellcode ist offen und liegt in diesem Repository: rund 41.000 Ze
 | Rückgängig, Dialoge, Eingabefelder für alle Seiten | `viewer/src/kit.rs` |
 | Menü, Suchwörter, welches Werkzeug welche Datei öffnet | `viewer/src/data.rs` |
 | Szenen und Wetter | `viewer/src/view.rs`, `shader.wgsl` |
-| Neon Light | `viewer/src/neon_page.rs` und Ordner `neon_page`, `formats/src/neon.rs`, `stardots.rs`, `lamps.rs` |
+| Update.md und Error.md | `viewer/src/journal.rs` |
+| Auto Carbin | `formats/src/autocarbin.rs`, `viewer/src/carbin_auto.rs` |
+| Assistant und Obsidian | `viewer/src/assistant.rs`, `assistant_page.rs`, `vault.rs` |
+| Light Editor | `viewer/src/neon_page.rs` und Ordner `neon_page`, `formats/src/neon.rs`, `stardots.rs`, `lamps.rs` |
 | Dateien der Lackierungen | `livery/src/game.rs` (Vinylgruppe), `car.rs` (ganzes Auto), `project.rs` (`.3so`) |
 | Lackierung auf dem Auto | `livery/src/sides.rs`, `viewer/src/livery_car.rs` |
 | Animationen | `formats/src/animation.rs`, `viewer/src/motion_panel.rs` |
 | Umwandeln zwischen Spielen | `formats/src/convert.rs` |
 | Updates | `viewer/src/update.rs` |
 
-### Regeln, denen der Code folgt
+</details>
+
+<details>
+<summary><b>Regeln, denen der Code folgt</b></summary>
 
 - **Eine Beschreibung für beide Richtungen.** `formats/codec.rs` beschreibt viele Formate nur einmal und nutzt das zum Lesen und Schreiben. So können beide nicht auseinanderlaufen.
 - **Unbekanntes bleibt erhalten.** Was das Programm nicht versteht, wird aufbewahrt und unverändert zurückgeschrieben.
 - **Kaputte Dateien ergeben eine Fehlermeldung, keinen Absturz.** Vor jedem Lesen wird die Länge geprüft.
 - **Nichts vortäuschen.** Funktionen, die es noch nicht gibt, sind sichtbar, aber abgeschaltet.
 
-### Eine Seite hinzufügen
+</details>
+
+<details>
+<summary><b>Eine Seite hinzufügen</b></summary>
 
 1. Schreibe einen Typ, der `ToolPage` aus `kit.rs` umsetzt: `show` zeichnet die Seite, `open` nimmt eine Datei an.
 2. Trage ihn in `tool` in `app.rs` und in `TOOLS` in `data.rs` ein.
 3. `page_tests.rs` zeichnet sie dann ohne Fenster. Mit `FORZACREATOR_PICTURES=ordner` bekommst du ein Bild jeder Seite.
 
-### Tests
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
 
 ```bash
 cargo test --workspace
 ```
 
-Mehr als 100 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/tests/data` enthalten keine Spieldaten; das ursprüngliche C#-Programm hat sie geschrieben, und die Tests vergleichen beide Programme miteinander.
+Mehr als 170 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/tests/data` enthalten keine Spieldaten; das ursprüngliche C#-Programm hat sie geschrieben, und die Tests vergleichen beide Programme miteinander.
+
+</details>
 
 ## Fragen
 
-**Wird es eine Windows-Version geben?** Nein. ForzaCreator gibt es nur für Mac und Linux, eine Windows-Version ist nicht geplant.
+<details>
+<summary><b>Wird es eine Windows-Version geben?</b></summary>
 
-**macOS sagt, der Entwickler lasse sich nicht prüfen.** Öffne *Systemeinstellungen > Datenschutz & Sicherheit* und klicke auf *Dennoch öffnen*. Das ist nur einmal nötig.
+Nein. ForzaCreator gibt es nur für Mac und Linux, eine Windows-Version ist nicht geplant.
 
-**Eine Datei wird als verschlüsselt gemeldet.** Dateien direkt aus dem Spielordner sind das oft. ForzaCreator entschlüsselt nichts.
+</details>
 
-**Die Lackierung liegt falsch auf dem Auto.** Nimm das Auto-ZIP des Spiels: Dessen Ordner `LiveryMasks` sagt, wohin jede Seite gehört. Andere Modelle werden nur grob bedeckt.
+<details>
+<summary><b>macOS sagt, der Entwickler lasse sich nicht prüfen.</b></summary>
 
-**Ein gespeichertes Auto erscheint nicht im Spiel.** Prüfe es mit dem *Mod Validator* und behalte den Namen der Originaldatei.
+Öffne *Systemeinstellungen > Datenschutz & Sicherheit* und klicke auf *Dennoch öffnen*. Das ist nur einmal nötig.
 
-**Etwas ist kaputt oder fehlt.** Öffne bitte ein [Issue](https://github.com/Justyyin/ForzaCreator/issues) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
+</details>
 
-## Mitwirkende und Lizenzen
+<details>
+<summary><b>Eine Datei wird als verschlüsselt gemeldet.</b></summary>
+
+Dateien direkt aus dem Spielordner sind das oft. ForzaCreator entschlüsselt nichts.
+
+</details>
+
+<details>
+<summary><b>Die Lackierung liegt falsch auf dem Auto.</b></summary>
+
+Nimm das Auto-ZIP des Spiels: Dessen Ordner `LiveryMasks` sagt, wohin jede Seite gehört. Andere Modelle werden nur grob bedeckt.
+
+</details>
+
+<details>
+<summary><b>Ein gespeichertes Auto erscheint nicht im Spiel.</b></summary>
+
+Prüfe es mit dem *Mod Validator* und behalte den Namen der Originaldatei.
+
+</details>
+
+<details>
+<summary><b>Etwas ist kaputt oder fehlt.</b></summary>
+
+Öffne bitte ein [Issue](https://github.com/Justyyin/ForzaCreator/issues) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
+
+</details>
+
+## Credits und Lizenzen
 
 ForzaCreator wird von [Justyn](https://github.com/Justyyin) entwickelt · [justyin-dev.de](https://justyin-dev.de/)
 

@@ -2,7 +2,7 @@
     ("ARC-001", "Archive", "The ZIP or folder could not be opened at all, so nothing inside it was checked.", "Make sure the file is not open in another program and is a real ZIP. Re-create it with Zip Viewer > Create Zip if it was built with another tool."),
     ("ARC-002", "Archive", "A file inside the ZIP is damaged: its checksum or size does not match. The game may crash or show missing parts.", "Rebuild the ZIP from your source files with Create Zip. If the source file itself is damaged, export it again from the tool you made it with."),
     ("ARC-003", "Archive", "A file in the ZIP uses a compression method this app cannot read, so it was not checked.", "Rebuild the ZIP with Create Zip, which uses a method the game and this app both read."),
-    ("ARC-004", "Archive", "The file uses the game's LZX compression, but the decompressor (xcompress64.dll) is missing, so it could not be read.", "Keep xcompress64.dll next to the app (it ships with the app) and validate again."),
+    ("ARC-004", "Archive", "The file uses the LZX compression of the games and could not be unpacked, so it was not checked.", "Take the file from the original archive again, or rebuild the ZIP with Create Zip."),
     ("ARC-005", "Archive", "A file name in the ZIP tries to leave the mod folder or uses a reserved Windows name. Games and tools refuse such entries.", "Rename the file inside the mod folder and rebuild the ZIP."),
     ("ARC-006", "Archive", "The same file name appears more than once in the ZIP. Which copy the game loads is not defined.", "Remove the extra copies and rebuild the ZIP so every file exists once."),
     ("ARC-007", "Archive", "Some files are compressed. This is normal and only listed for information.", "Nothing to do."),

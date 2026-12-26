@@ -30,6 +30,7 @@ rm -rf "dist/$name"
 mkdir -p "dist/$name"
 cp "$binary" linux/install.sh linux/forzacreator.desktop LICENSE core/viewer/assets/third-party.txt "dist/$name/"
 cp core/livery/LICENSE "dist/$name/LICENSE-AGPL.txt"
+cp core/viewer/assets/fonts/Inter-LICENSE.txt "dist/$name/LICENSE-Inter.txt"
 cp core/viewer/assets/icon.png "dist/$name/forzacreator.png"
 chmod +x "dist/$name/forzacreator" "dist/$name/install.sh"
 owner=(--uid 0 --gid 0 --uname root --gname root)
