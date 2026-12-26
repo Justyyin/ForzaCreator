@@ -72,8 +72,8 @@ fn sum(data: &[u8]) -> String {
     Sha256::digest(data).iter().map(|b| format!("{b:02X}")).collect()
 }
 
-pub fn to_json(data: &[u8]) -> Result<String> {
-    let Some(p) = places(data) else { return err("This skeleton has a layout that is not supported") };
+fn bones(data: &[u8]) -> Option<Vec<Bone>> {
+    let p = places(data)?;
     let float = |at: usize| f32::from_le_bytes(*data[at..].first_chunk().expect("inside the file"));
     let bones = (0..p.count).map(|i| {
         let at = p.transforms + i * 32;
@@ -86,7 +86,11 @@ pub fn to_json(data: &[u8]) -> Result<String> {
             rotation: [16, 20, 24, 28].map(|o| float(at + o)),
         }
     });
-    let bones = bones.collect();
+    Some(bones.collect())
+}
+
+pub fn to_json(data: &[u8]) -> Result<String> {
+    let Some(bones) = bones(data) else { return err("This skeleton has a layout that is not supported") };
     let document = Document { format: FORMAT.into(), original_sha256: sum(data), original_base64: base64::encode(data), bones };
     serde_json::to_string_pretty(&document).map_err(|e| Error(e.to_string()))
 }

@@ -21,24 +21,24 @@ ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Da
 
 | Start | Werkzeuge | Details |
 | :-- | :-- | :-- |
-| [Neu in 0.5.0](#neu-in-050) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
+| [Neu in 0.6.0](#neu-in-060) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
 | [Installieren](#installieren) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
 | [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
 | [Fragen](#fragen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) | [Bekannte Grenzen](#bekannte-grenzen) |
 | [Credits und Lizenzen](#credits-und-lizenzen) | [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) |
 
-## Neu in 0.5.0
+## Neu in 0.6.0
+
+Geprüft mit einem vollständigen, echten Auto-Mod für Forza Horizon 6: einem Porsche 911 Turbo S mit 103 Modellen und 105 Texturen. Jedes Modell und jede Textur, die ohne Änderung gelesen und wieder geschrieben wird, ist danach Byte für Byte gleich. Alle Autobilder auf dieser Seite zeigen ihn.
 
 | | |
 | :-- | :-- |
-| **Update.md und Error.md** | Die App schreibt jede Änderung eines Mods auf, und jedes Problem mit Ursache und Lösung. Ganz von selbst. |
-| **Auto Carbin** | Füllt die `.carbin` eines Autos aus seinen Modellen, im Editor oder bei jedem Bauen. |
-| **Projekte** | Ein ganzer Mod in einer Datei, auf Knopfdruck gebaut. |
-| **Assistant** | Mit Claude, Codex oder Gemini chatten, Aufgaben geben und alles als Notizen in Obsidian behalten. |
-| **Light Editor** | Der neue Name von Neon Light, jetzt mit Cockpit-Licht. Das Unterbodenlicht wurde entfernt. |
-| **Livery** | Linien, Kurven, Ausrichten, Einrasten, Kopieren und Einfügen, Vorlagenbilder, Pipette, SVG-Export. |
-| **3D Viewer** | Bearbeitet UVs und Materialien, mehr Kameraarten und Exportoptionen. |
-| **Außerdem** | Animation Swap, Texture Baker, Batch Tool, Backups, ein Blender-Add-on, Zusammenführen von Spieldateien, neue Hilfeseiten. |
+| **Echte Oberflächen** | Carbon, Forged Carbon, Leder, Metall, Reifen, Bremsscheiben, Logos und Embleme, gezeichnet mit den Texturen des Autos für Rauheit, Relief und Transparenz. |
+| **Carbon oder Forged Carbon?** | Klicke ein Teil an, und der 3D Viewer sagt, woraus es besteht und welche Texturen es benutzt. |
+| **Xbox-Texturen** | Cube-Maps, Volumen und Bilderlisten lassen sich öffnen und Bild für Bild ersetzen. |
+| **Auto Carbin** | Entfernt nie Einträge eines Autos, Lackwerte bleiben also erhalten. |
+| **Animationen** | Die Seite sagt, welche Knochen ein Clip bewegt und wann kein Teil daran hängt. |
+| **Aufgeräumtes Menü** | Update steht in der Liste. Hilfe, Support und Change Logs sind in den Einstellungen. |
 
 Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelogs.md) (Englisch).
 
@@ -83,7 +83,7 @@ Einmal am Tag fragt die App bei GitHub nach der neuesten Versionsnummer. Gibt es
 4. **Projects:** Wähle das Auto-ZIP, ziehe FBX und Texturen auf die Seite, klicke auf *Build Mod*.
 5. **Error.md:** Lies, was die Prüfung gefunden hat und wie du es löst.
 
-In der App gibt es Hilfeseiten für jedes Werkzeug.
+*Settings > Help* erklärt jedes Werkzeug (Englisch).
 
 > [!TIP]
 > Ziehe eine beliebige Datei auf das Fenster, und sie öffnet sich im passenden Werkzeug. Cmd+K (Strg+K unter Linux) findet jedes Werkzeug und die letzten Dateien.
@@ -109,11 +109,31 @@ Erledigte Probleme wandern zu *solved*. Die Dateien liegen neben dem ZIP, nie da
 
 ![Auto Carbin](docs/pictures/auto-carbin.png)
 
-Ein Auto zeigt nur Modelle, die in seiner `.carbin` stehen. Auto Carbin trägt sie für dich ein: Es liest alle Modelbins eines Autos, ordnet neue dem passenden Teil zu, übernimmt Knochen und Wetter-Schalter von verwandten Modellen und berichtigt Materiallisten und falsche Pfade. Deine übrigen Einstellungen bleiben.
+Ein Auto zeigt nur Modelle, die in seiner `.carbin` stehen. Auto Carbin trägt sie für dich ein: Es liest alle Modelbins eines Autos, ordnet neue dem passenden Teil zu, übernimmt Knochen und Wetter-Schalter von verwandten Modellen ergänzt fehlende Materialien und berichtigt falsche Pfade. Es entfernt nie etwas, und deine übrigen Einstellungen bleiben.
 
 ## 3D Viewer
 
 ![3D Viewer](docs/pictures/3d-viewer.png)
+
+### Woraus ein Teil besteht
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/forged-carbon.jpg" alt="Forged Carbon"><br><b>Forged Carbon</b><br>Gepresste Fasern, anhand der Textur des Autos von gewebtem Carbon unterschieden</td>
+<td width="50%" valign="top"><img src="docs/pictures/wheel-close.jpg" alt="Felgen, Reifen und Bremsen"><br><b>Felgen, Reifen und Bremsen</b><br>Bremssättel, Scheiben, Profil und Flanke</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/interior.jpg" alt="Innenraum"><br><b>Innenraum</b><br>Leder, gewebtes und geschmiedetes Carbon, Instrumente und Embleme</td>
+<td width="50%" valign="top"><img src="docs/pictures/back.jpg" alt="Von jeder Seite"><br><b>Von jeder Seite</b><br>Lichter, Auspuff, Spoiler und Diffusor</td>
+</tr>
+</table>
+
+Klicke ein Teil an, und *Model Properties* nennt seine Oberfläche, zum Beispiel *Forged carbon* oder *Carbon fiber (woven)*, und listet seine Texturen auf.
+
+> [!TIP]
+> Viele Materialien benutzen Texturen, die in der gemeinsamen Bibliothek des Spiels liegen und nicht im Auto: Leder, Carbon, Reifen, manche Embleme. Wähle unter *Settings > Game folders* den Ordner des Spiels, dann lädt der Viewer die echten. Ohne ihn zeichnet er diese Oberflächen selbst und markiert die Texturen mit *only in the game*.
+
+### Was du tun kannst
 
 | Ansehen | Ändern | Exportieren |
 | :-- | :-- | :-- |
@@ -132,7 +152,7 @@ Acht Szenen, in denen sich alles einzeln einstellen lässt: Himmel, Horizont, Bo
 
 ![Animation](docs/pictures/animation.png)
 
-Öffne zuerst ein Auto, dann *Settings > Animation > Open animation*. `.clipd` und `.gr2` enthalten die Bewegung, `.skeld` das Skelett. Die Seite zeigt, wie viele Spuren einen Knochen des Autos gefunden haben. Du kannst abspielen, anhalten, wiederholen und verlangsamen.
+Öffne zuerst ein Auto, dann *Settings > Animation > Open animation*. `.clipd` und `.gr2` enthalten die Bewegung, `.skeld` das Skelett. Die Seite zeigt, wie viele Spuren einen Knochen des Autos gefunden haben und welche Knochen der Clip bewegt. Du kannst abspielen, anhalten, wiederholen und verlangsamen. Das Bild zeigt den Drehzahlmesser des Autos mit seiner eigenen Animation.
 
 </details>
 
@@ -211,7 +231,7 @@ Chatte mit Claude, Codex oder Gemini oder gib ihnen eine Liste von Aufgaben für
 | Physics Definition Creator | Kollisionsformen |
 | Modelbin Creator | Baut Modelbins aus FBX, OBJ und GLB und berechnet die niedrigeren Detailstufen |
 | Conversion Tool | Wandelt Autos und Modelle zwischen Spielen um, kopiert fehlende Materialien mit und ergänzt Vertexdaten, die die Shader brauchen |
-| Swatchbin Editor | Zeigt, erstellt und ersetzt Texturen (BC1, BC3, BC4, BC5, BC7) |
+| Swatchbin Editor | Zeigt, erstellt und ersetzt Texturen (BC1, BC3, BC4, BC5, BC7), auch einzelne Seiten einer Cube-Map oder Schichten eines Volumens |
 | Material Extractor, Materials & Shaders, FXB Editor | Materialien, Shader-Werte und Effekte |
 | Mod Validator | Findet Fehler, bevor das Spiel es tut, mit einer Lösung für jeden |
 | Zip Viewer | Öffnet, entpackt und baut die ZIPs des Spiels, auch mit LZX |
@@ -261,21 +281,24 @@ forzacreator --render ZIEL.png DATEI [SZENE]  Bild der 3D-Ansicht speichern
 forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 ```
 
+`FORZACREATOR_CAMERA=yaw,pitch,distance,x,y,z` und `FORZACREATOR_SIZE=width,height` bestimmen die Ansicht von `--render`. So sind die Nahaufnahmen auf dieser Seite entstanden.
+
 ## Bekannte Grenzen
 
 > [!NOTE]
 > Dies ist eine Beta. Was nicht getestet ist, steht hier offen.
 
-- Getestet mit Dateien, die das ursprüngliche C#-Programm für neun Spiele erzeugt hat, noch nicht mit vielen echten Spieldateien.
+- Getestet mit einem vollständigen Auto-Mod für Forza Horizon 6 und mit Dateien, die das ursprüngliche C#-Programm für neun Spiele erzeugt hat, noch nicht mit vielen echten Spieldateien.
+- Der 3D Viewer führt die Shader des Spiels nicht aus. Er zeichnet Oberflächen aus ihren Texturen und Werten; das Bild kommt dem Spiel nahe, ist aber nicht identisch.
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
 - Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
-- ZIPs mit Methode 22 lassen sich nicht lesen; das Format hat noch niemand beschrieben.
-- Xbox-Texturen: Cube-Maps, Volumen und Texturen mit mehreren Ebenen lassen sich nicht lesen. Ein neues Bild braucht eine vorhandene Xbox-Textur, deren Größe und Format es übernimmt.
-- Autolackierungen, Animationen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
+- ZIPs mit Methode 22 sind mit Schlüsseln des Spiels verschlüsselt. ForzaCreator enthält keine Schlüssel und kann sie deshalb nicht öffnen.
+- Xbox-Texturen: Ein neues Bild braucht eine vorhandene Xbox-Textur, deren Größe und Format es übernimmt.
+- Autolackierungen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
 - Lackierungen lassen sich direkt in Spielstände der Microsoft-Store-Version und von Azimuth speichern. Die Spielstände von FH6 und der Steam-Versionen sind nicht öffentlich beschrieben; nimm dort *Export for the game*.
 - Bei gepackten `.gr2` von Konsolen probiert die App alle bekannten Byte-Reihenfolgen. Ergibt keine lesbare Daten, sagt sie es.
 - Der Save Editor, das Speichern in einen Spielstand, das Mitkopieren von Materialien, gepackte `.gr2` und Xbox-Texturen sind nur mit selbst gebauten Dateien getestet.
-- Auto Carbin ist nur mit selbst gebauten Dateien getestet. Es wählt das Teil eines neuen Modells nach dem Dateinamen, prüfe es also.
+- Auto Carbin wählt das Teil eines neuen Modells nach dem Dateinamen, prüfe es also.
 - Der Assistant folgt den Anleitungen der drei Programme, wurde aber noch nicht mit einem echten Konto ausprobiert.
 - Shader kann das Conversion Tool nicht umwandeln. Fehlt der Shader eines Materials im Zielspiel, nimmt es dort das ähnlichste Material und schreibt das ins Protokoll.
 - Die Linux-Pakete wurden auf einem Mac gebaut und liefen noch nie auf einem echten Linux-Rechner.
@@ -283,7 +306,7 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 
 ## Für Entwickler
 
-Der komplette Quelltext liegt in diesem Repository: rund 68.000 Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts nachgeladen, und es gibt keine geschlossenen Teile.
+Der komplette Quelltext liegt in diesem Repository: rund 70.000 Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts nachgeladen, und es gibt keine geschlossenen Teile.
 
 ### Selbst bauen
 

@@ -413,7 +413,14 @@ impl ToolPage for ProjectPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let open = self.open.get_or_insert_with(|| Open::new(None, Project::default()));
+        if let Some(open) = &mut self.open {
+            // Short paths for pictures
+            let short = |p: &mut PathBuf| *p = Path::new("/mods/porsche").join(p.file_name().unwrap());
+            open.project.paths().for_each(short);
+            self.selected = usize::MAX;
+            return;
+        }
+        let open = self.open.insert(Open::new(None, Project::default()));
         for name in ["/mods/hood.fbx", "/mods/hood_nrml.png", "/mods/seat.glb", "/mods/lights.bin"] {
             open.add(Path::new(name));
         }

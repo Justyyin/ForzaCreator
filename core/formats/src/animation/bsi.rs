@@ -7,7 +7,7 @@ use crate::{
     err, model,
     reader::Reader,
 };
-use glam::{Mat4, Quat};
+use glam::{Mat4, Quat, Vec3};
 
 pub const MAGIC: u32 = 0xB1A4_14CC;
 const ANIMATION: u64 = 0xCBE9_77A8_5A54_EB5E;
@@ -151,19 +151,23 @@ fn clip(object: &Object, name: &str) -> Result<Clip> {
             scale: curve(3, &|r| r.scale.to_vec()),
         }
     });
-    Ok(Clip { name: name.into(), duration, tracks: tracks.collect() })
+    Ok(Clip { name: name.into(), duration, additive: field(11) == [1], tracks: tracks.collect() })
 }
 
 fn skeleton(object: &Object, name: String) -> Option<Skeleton> {
     let [ids, parents, places, ..] = object.fields[..] else { return None };
     let ids = identifiers(ids);
     let (_, parents) = list(parents, &[2])?;
-    let (size, places) = list(places, &[64, 40])?;
+    let (size, places) = list(places, &[64, 40, 32])?;
     let bones = ids.iter().zip(parents.as_chunks::<2>().0).zip(places.chunks_exact(size)).enumerate();
     let bones = bones.map(|(i, ((hash, parent), place))| {
         let mut r = Reader::new(place);
         let local = if size == 64 {
             r.matrix()?
+        } else if size == 32 {
+            // Files of FH6
+            let (position, scale) = (r.vec3()?, r.f32()?);
+            Mat4::from_scale_rotation_translation(Vec3::splat(scale), Quat::from_vec4(r.vec4()?).normalize(), position)
         } else {
             let position = r.vec3()?;
             let rotation = Quat::from_vec4(r.vec4()?);
@@ -238,7 +242,7 @@ mod tests {
         let empty = || many(0, &[]);
         let animation = pack(ANIMATION, &[
             many(packed.len(), &packed), empty(), empty(), empty(), empty(), empty(), many(1, &id), empty(), empty(),
-            11u32.to_le_bytes().to_vec(), 1f32.to_le_bytes().to_vec(), vec![0], vec![1],
+            11u32.to_le_bytes().to_vec(), 1f32.to_le_bytes().to_vec(), vec![1], vec![1],
         ]);
         // A table with one entry
         let key = name_hash("anchor_butt").to_le_bytes();
@@ -247,9 +251,17 @@ mod tests {
         assert_eq!(content.clips.len(), 1, "{:?}", content.notes);
         let clip = &content.clips[0];
         assert_eq!((clip.name.as_str(), clip.tracks[0].name.as_str(), clip.duration), ("anchor_butt", "anchor_brake", 1.0));
+        assert!(clip.additive);
         let mut v = [0.0; 4];
         clip.tracks[0].position.at(0.55, &mut v);
         assert!((v[1] - 0.55).abs() < 2e-3);
+
+        // FH6 stores place, scale and rotation in 32 bytes.
+        let places: Vec<u8> = [1f32, 2.0, 3.0, 2.0, 0.0, 0.0, 0.0, 1.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let small = pack(SKELETON, &[[&1u32.to_le_bytes()[..], &id].concat(), [&1u32.to_le_bytes()[..], &(-1i16).to_le_bytes()].concat(), [&1u32.to_le_bytes()[..], &places].concat()]);
+        let content = super::super::read(&file(&pack(7, &[small])), "car.skeld").unwrap();
+        let bone = &content.skeletons[0].bones[0];
+        assert_eq!((bone.position, bone.local().transform_vector3(Vec3::X), bone.parent), (Vec3::new(1.0, 2.0, 3.0), Vec3::X * 2.0, None));
 
         let places: Vec<u8> = [1f32, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0].iter().flat_map(|v| v.to_le_bytes()).collect();
         let bones = pack(SKELETON, &[many(1, &id), many(1, &(-1i16).to_le_bytes()), many(1, &places)]);

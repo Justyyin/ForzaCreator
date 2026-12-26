@@ -21,24 +21,24 @@ ForzaCreator opens cars, models, textures, lights, liveries and car databases of
 
 | Start | Tools | Details |
 | :-- | :-- | :-- |
-| [New in 0.5.0](#new-in-050) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
+| [New in 0.6.0](#new-in-060) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
 | [Install](#install) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
 | [Your first mod](#your-first-mod) | [Light Editor](#light-editor) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Shortcuts and command line](#shortcuts-and-command-line) |
 | [Questions](#questions) | [Assistant](#assistant) · [Car database](#car-database-and-saves) | [Known limits](#known-limits) |
 | [Credits and licenses](#credits-and-licenses) | [All tools](#all-tools) | [For developers](#for-developers) |
 
-## New in 0.5.0
+## New in 0.6.0
+
+Checked with a complete, real Forza Horizon 6 car mod: a Porsche 911 Turbo S with 103 models and 105 textures. Every model and texture that is read and written again without changes comes out byte for byte the same. All pictures of cars on this page show it.
 
 | | |
 | :-- | :-- |
-| **Update.md and Error.md** | The app writes down every change of a mod, and every problem with its cause and solution. By itself. |
-| **Auto Carbin** | Fills the `.carbin` of a car from its models, in the editor or at every build. |
-| **Projects** | A whole mod in one file, built at the press of a button. |
-| **Assistant** | Chat with Claude, Codex or Gemini, give them tasks, keep everything as notes in Obsidian. |
-| **Light Editor** | The new name of Neon Light, now with cockpit lights. The underglow kit was removed. |
-| **Livery** | Lines, curves, align, snap, copy and paste, guide pictures, color picker, SVG export. |
-| **3D Viewer** | Edits UVs and materials, more camera modes and export options. |
-| **More** | Animation Swap, Texture Baker, Batch Tool, Backups, a Blender add-on, merging of game files, new help pages. |
+| **Real surfaces** | Carbon, forged carbon, leather, metal, tires, brake discs, logos and emblems, drawn with the roughness, relief and alpha textures of the car. |
+| **Carbon or forged carbon?** | Click a part, and the 3D Viewer says what it is made of and which textures it uses. |
+| **Xbox textures** | Cube maps, volumes and lists of pictures can be opened and replaced one by one. |
+| **Auto Carbin** | Never removes entries of a car, so paint values stay. |
+| **Animations** | The page says which bones a clip moves, and when no part hangs on them. |
+| **Tidier menu** | Update stands in the list. Help, Support and Change Logs are in the settings. |
 
 The full list is in the [change log](core/viewer/assets/docs/changelogs.md).
 
@@ -83,7 +83,7 @@ Once a day the app asks GitHub for the latest version number. If there is a newe
 4. **Projects:** choose the car ZIP, drop your FBX and textures on the page, click *Build Mod*.
 5. **Error.md:** read what the check found and how to solve it.
 
-The app has help pages for every tool.
+*Settings > Help* explains every tool.
 
 > [!TIP]
 > Drop any file on the window and it opens in the right tool. Cmd+K (Ctrl+K on Linux) finds every tool and recent file.
@@ -109,11 +109,31 @@ Problems that are gone move to *solved*. The files lie beside the ZIP, never ins
 
 ![Auto Carbin](docs/pictures/auto-carbin.png)
 
-A car only shows models that are listed in its `.carbin`. Auto Carbin enters them for you: it reads all modelbins of a car, puts new ones into the right part, takes bone and weather flags over from related models, and corrects lists of materials and wrong paths. Your other settings stay.
+A car only shows models that are listed in its `.carbin`. Auto Carbin enters them for you: it reads all modelbins of a car, puts new ones into the right part, takes bone and weather flags over from related models, adds missing materials and corrects wrong paths. It never removes anything, and your other settings stay.
 
 ## 3D Viewer
 
 ![3D Viewer](docs/pictures/3d-viewer.png)
+
+### What it is made of
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/forged-carbon.jpg" alt="Forged carbon"><br><b>Forged carbon</b><br>Pressed chips, told apart from woven carbon by the texture the car uses</td>
+<td width="50%" valign="top"><img src="docs/pictures/wheel-close.jpg" alt="Rims, tires and brakes"><br><b>Rims, tires and brakes</b><br>Calipers, discs, tread and sidewall</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/interior.jpg" alt="Interior"><br><b>Interior</b><br>Leather, woven and forged carbon, gauges and emblems</td>
+<td width="50%" valign="top"><img src="docs/pictures/back.jpg" alt="Every side"><br><b>Every side</b><br>Lights, exhausts, spoiler and diffuser</td>
+</tr>
+</table>
+
+Click a part and *Model Properties* names its surface, for example *Forged carbon* or *Carbon fiber (woven)*, and lists its textures.
+
+> [!TIP]
+> Many materials use textures that lie in the shared library of the game and not in the car: leather, carbon, tires, some emblems. Choose the game folder in *Settings > Game folders*, and the viewer loads the real ones. Without it, it draws these surfaces itself and marks the textures with *only in the game*.
+
+### What you can do
 
 | Look | Change | Export |
 | :-- | :-- | :-- |
@@ -132,7 +152,7 @@ Eight scenes, and every part of them can be changed: sky, horizon, ground, grid,
 
 ![Animation](docs/pictures/animation.png)
 
-Open a car first, then *Settings > Animation > Open animation*. `.clipd` and `.gr2` hold the movement, `.skeld` the skeleton. The page tells how many tracks found a bone of the car and lets you play, stop, repeat and slow down.
+Open a car first, then *Settings > Animation > Open animation*. `.clipd` and `.gr2` hold the movement, `.skeld` the skeleton. The page tells how many tracks found a bone of the car which bones the clip moves, and lets you play, stop, repeat and slow down. The picture shows the rev counter of the car running with its own animation.
 
 </details>
 
@@ -211,7 +231,7 @@ Chat with Claude, Codex or Gemini, or give them a list of tasks for your mod. Th
 | Physics Definition Creator | Collision shapes |
 | Modelbin Creator | Builds modelbins from FBX, OBJ and GLB, and calculates lower levels of detail |
 | Conversion Tool | Converts cars and models between games, copies missing materials along and adds the vertex data the shaders need |
-| Swatchbin Editor | Views, creates and replaces textures (BC1, BC3, BC4, BC5, BC7) |
+| Swatchbin Editor | Views, creates and replaces textures (BC1, BC3, BC4, BC5, BC7), also single sides of a cube map or slices of a volume |
 | Material Extractor, Materials & Shaders, FXB Editor | Materials, shader values and effects |
 | Mod Validator | Finds errors before the game does, with a solution for each |
 | Zip Viewer | Opens, unpacks and builds the ZIPs of the game, also with LZX |
@@ -261,21 +281,24 @@ forzacreator --render OUT.png FILE [SCENE]  save a picture of the 3D view
 forzacreator --extract FOLDER FILE.zip      unpack a car archive
 ```
 
+`FORZACREATOR_CAMERA=yaw,pitch,distance,x,y,z` and `FORZACREATOR_SIZE=width,height` set the view of `--render`. The close-ups on this page were made this way.
+
 ## Known limits
 
 > [!NOTE]
 > This is a beta. What has not been tested is written here openly.
 
-- Tested with files made by the original C# program for nine games, not yet with a wide range of real game files.
+- Tested with one complete car mod of Forza Horizon 6 and with files the original C# program made for nine games, not yet with a wide range of real game files.
+- The 3D Viewer does not run the shaders of the game. It draws surfaces from their textures and values, so the picture comes close to the game but is not identical.
 - Encrypted files straight from the game folder cannot be read.
 - Encrypted saves and databases have to be decrypted with the original Forza Mod Tool on Windows first, and encrypted there again.
-- ZIPs with method 22 cannot be read; nobody has described the format.
-- Xbox textures: cube maps, volumes and textures with several layers cannot be read. A new picture needs an existing Xbox texture, whose size and format it takes over.
-- Car liveries, animations, damage and the lights of own lamp models have only been tested with files made for that purpose, not with files of the game or in the game.
+- ZIPs with method 22 are encrypted with keys of the game. ForzaCreator contains no keys, so it cannot open them.
+- Xbox textures: a new picture needs an existing Xbox texture, whose size and format it takes over.
+- Car liveries, damage and the lights of own lamp models have only been tested with files made for that purpose, not with files of the game or in the game.
 - Liveries can be saved straight into saves of the Microsoft Store version and of Azimuth. The saves of FH6 and of the Steam versions are not publicly described; use *Export for the game* there.
 - For packed `.gr2` files of consoles, the app tries every known byte order. If none gives readable data, it says so.
 - The Save Editor, saving into a save of the game, the Conversion Tool's copying of materials, packed `.gr2` files and Xbox textures have only been tested with files made for that purpose.
-- Auto Carbin has only been tested with files made for that purpose. It chooses the part of a new model by its file name, so check it.
+- Auto Carbin chooses the part of a new model by its file name, so check it.
 - The Assistant follows the documentation of the three programs, but has not been tried with a real account yet.
 - The Conversion Tool cannot convert shaders. A material whose shader is missing in the target game is replaced by the most similar one there, and the log says so.
 - The Linux packages were built on a Mac and have not been started on a real Linux computer yet.
@@ -283,7 +306,7 @@ forzacreator --extract FOLDER FILE.zip      unpack a car archive
 
 ## For developers
 
-The complete source code is in this repository: about 68,000 lines of Rust and a small C++ bridge for animations. Nothing is loaded from elsewhere at run time and there are no closed parts.
+The complete source code is in this repository: about 70,000 lines of Rust and a small C++ bridge for animations. Nothing is loaded from elsewhere at run time and there are no closed parts.
 
 ### Build it yourself
 

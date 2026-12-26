@@ -123,7 +123,7 @@ fn usual_groups(s: &Scene, cabin: bool) -> i32 {
 }
 
 /// Enters the files into a carbin. Without one, a new car is made for `game`, a place in [`GAMES`].
-/// What is already set for a known model stays; only its materials and a wrong path are corrected.
+/// What is already set for a known model stays; only new materials are added and a wrong path is corrected.
 pub fn build(base: Option<Scene>, name: &str, game: usize, files: &[File]) -> Result<Outcome> {
     let new_car = base.is_none();
     let mut scene = base.unwrap_or_else(|| {
@@ -190,12 +190,11 @@ pub fn build(base: Option<Scene>, name: &str, game: usize, files: &[File]) -> Re
                 m.path.clone_from(&path);
                 notes.push("path corrected".to_owned());
             }
-            let before = m.material_indexes.len();
-            m.material_indexes.retain(|x| facts.materials.contains(&x.0));
-            let gone = before - m.material_indexes.len();
-            let fresh: Vec<_> = facts.materials.iter().filter(|n| !m.material_indexes.iter().any(|x| x.0 == **n)).map(|n| (n.clone(), 0)).collect();
-            if !fresh.is_empty() || gone > 0 {
-                notes.push(format!("materials: {} new, {gone} removed", fresh.len()));
+            // Entries the model does not have stay: cars of the game have such entries too, with paint values.
+            let listed = |n: &&String| m.material_indexes.iter().any(|x| x.0.eq_ignore_ascii_case(n));
+            let fresh: Vec<_> = facts.materials.iter().filter(|n| !listed(n)).map(|n| (n.clone(), 0)).collect();
+            if !fresh.is_empty() {
+                notes.push(format!("new materials: {}", fresh.iter().map(|f| f.0.as_str()).collect::<Vec<_>>().join(", ")));
             }
             m.material_indexes.extend(fresh);
         });
@@ -337,6 +336,22 @@ mod tests {
             let twice = build(Some(again), "", 0, &files("ref_fh6.modelbin", &[&first, &format!("scene/{sibling}"), "scene/thing.modelbin"])).unwrap();
             assert!(!twice.changed(), "{name}: {:?} {:?}", twice.added, twice.updated);
         }
+    }
+
+    #[test]
+    fn entries_of_the_carbin_are_never_removed() {
+        let mut base = Scene::parse(&data("scene_fh6.carbin")).unwrap();
+        let mut path = String::new();
+        let mut first = true;
+        base.for_each_model(|m| {
+            if std::mem::take(&mut first) {
+                m.material_indexes = vec![("carPaint".into(), 17_860_124_554_584_237_685)];
+                path = m.path.replace('\\', "/").split("/scene/").nth(1).map_or_else(|| m.file_name().to_owned(), |p| format!("scene/{p}"));
+            }
+        });
+        let out = build(Some(base), "", 0, &files("ref_fh6.modelbin", &[&path])).unwrap();
+        let now = &out.scene.models().next().unwrap().material_indexes;
+        assert!(now.contains(&("carPaint".into(), 17_860_124_554_584_237_685)) && now.len() > 1, "{now:?}");
     }
 
     #[test]

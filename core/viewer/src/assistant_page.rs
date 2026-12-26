@@ -711,12 +711,12 @@ impl ToolPage for AssistantPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        self.data = Data { folder: "/mods/skyline".into(), ..Data::default() };
+        self.data = Data { folder: "/mods/por_911turbos_23".into(), ..Data::default() };
         let id = self.new_chat("Check the carbin of my car for missing models");
         let answer = Message {
-            text: "Two models are missing:\n\n- `bumperF_a.modelbin`\n- `hood_b.modelbin`\n\nI corrected the paths in **skyline.xml**.".into(),
-            actions: vec!["Read skyline.xml".into(), "Edit skyline.xml".into()],
-            files: vec!["skyline.xml".into()],
+            text: "Two models are missing:\n\n- `bumperF_a.modelbin`\n- `hood_b.modelbin`\n\nI corrected the paths in **por_911turbos_23.xml**.".into(),
+            actions: vec!["Read por_911turbos_23.xml".into(), "Edit por_911turbos_23.xml".into()],
+            files: vec!["por_911turbos_23.xml".into()],
             time: 1_798_000_000,
             ..Message::default()
         };

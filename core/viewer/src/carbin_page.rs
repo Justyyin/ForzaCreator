@@ -255,6 +255,11 @@ impl ToolPage for CarbinPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
+        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("parts")
+            && let Some(file) = self.files.first_mut()
+        {
+            file.view = View::Parts(List::Standard);
+        }
         if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("auto") {
             self.auto = Some(Auto::demo(std::env::var("FORZACREATOR_AUTO").unwrap().into()));
         }

@@ -195,7 +195,7 @@ fn content(data: &[u8], pointer: usize, big: bool, order: Order) -> Result<Conte
             tracks.push(Track { hash: name_hash(&name), name, position, rotation, scale });
         }
         if !tracks.is_empty() {
-            content.clips.push(Clip { name: animation.text("Name"), duration, tracks });
+            content.clips.push(Clip { name: animation.text("Name"), duration, additive: false, tracks });
         }
     }
     Ok(content)

@@ -34,6 +34,8 @@ pub struct Track {
 pub struct Clip {
     pub name: String,
     pub duration: f32,
+    /// The tracks hold the difference to the resting pose, not places.
+    pub additive: bool,
     pub tracks: Vec<Track>,
 }
 
@@ -106,7 +108,7 @@ impl Curve {
     }
 
     /// Value at a time into `out`. Only call it for curves that are not still.
-    fn at(&self, time: f32, out: &mut [f32]) {
+    pub fn at(&self, time: f32, out: &mut [f32]) {
         let width = self.width.min(out.len());
         let points = self.controls.len() / self.width;
         let control = |i: isize| {
@@ -209,6 +211,12 @@ impl Rig {
     /// `linked` is a skeleton that belongs to the animation, `own` the one of the car.
     pub fn new(clip: &Clip, linked: Option<&Skeleton>, own: &Skeleton) -> Self {
         let mut bones = linked.unwrap_or(own).bones.clone();
+        // Skeletons of animations only know hashes; the car knows the names.
+        for bone in &mut bones {
+            if let Some(same) = own.bones.iter().find(|b| b.hash == bone.hash) {
+                bone.name.clone_from(&same.name);
+            }
+        }
         let mut by_name: HashMap<String, usize> = HashMap::new();
         let mut by_hash: HashMap<u64, usize> = HashMap::new();
         for (i, bone) in bones.iter().enumerate() {
@@ -242,7 +250,9 @@ impl Rig {
         }
         let tracks = clip.tracks.iter().map(|t| find(&by_name, &by_hash, t)).collect();
         let mut rig = Self { bones, tracks, by_name, still_root: linked.is_some(), start: Vec::new() };
-        rig.start = rig.pose(clip, 0.0, None).into_iter().map(|m| m.inverse()).collect();
+        // Differences are meant for the resting car: such clips may start with an open hood.
+        let still = Clip::default();
+        rig.start = rig.pose(if clip.additive { &still } else { clip }, 0.0, None).into_iter().map(|m| m.inverse()).collect();
         rig
     }
 
@@ -263,14 +273,17 @@ impl Rig {
             let mut v = [0.0; 9];
             if !track.position.is_still() {
                 track.position.at(time, &mut v);
-                position = Vec3::new(v[0], v[1], v[2]);
+                position = if clip.additive { rest.position } else { Vec3::ZERO } + Vec3::new(v[0], v[1], v[2]);
             }
             if !track.rotation.is_still() {
                 track.rotation.at(time, &mut v);
                 rotation = Quat::from_xyzw(v[0], v[1], v[2], v[3]);
                 rotation = if rotation.length_squared() > 1e-12 { rotation.normalize() } else { Quat::IDENTITY };
+                if clip.additive {
+                    rotation = rest.rotation * rotation;
+                }
             }
-            if !track.scale.is_still() {
+            if !track.scale.is_still() && !clip.additive {
                 track.scale.at(time, &mut v);
                 // Rows of a matrix for row vectors are columns here.
                 shape = match track.scale.width {
@@ -332,7 +345,7 @@ mod tests {
         let half = std::f32::consts::FRAC_1_SQRT_2;
         let rotation = Curve { degree: 1, width: 4, knots: vec![0.0, 2.0], controls: vec![0.0, 0.0, 0.0, 1.0, 0.0, half, 0.0, half] };
         let track = Track { name: "boneDoorLF".into(), rotation, ..Track::default() };
-        let clip = Clip { name: "open".into(), duration: 2.0, tracks: vec![track, Track { name: "nothing".into(), ..Track::default() }] };
+        let clip = Clip { name: "open".into(), duration: 2.0, additive: false, tracks: vec![track, Track { name: "nothing".into(), ..Track::default() }] };
         let rig = Rig::new(&clip, None, &own);
         assert_eq!(rig.tracks, [Some(1), None]);
         let door = rig.find("DoorLF").unwrap();
@@ -348,6 +361,23 @@ mod tests {
         let linked = Skeleton { name: "s".into(), bones: vec![own.bones[0].clone()] };
         let rig = Rig::new(&clip, Some(&linked), &own);
         assert_eq!((rig.bones.len(), rig.tracks[0]), (2, Some(1)));
+    }
+
+    #[test]
+    fn clips_of_differences_start_from_the_resting_car() {
+        let hinge = Vec3::new(0.0, 0.7, 0.7);
+        let own = Skeleton::of_model("car", &[bone("root", -1, Vec3::ZERO), bone("boneHood", 0, hinge)]);
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        // The clip closes the hood: it is open at the start, and its place is no difference at all.
+        let rotation = Curve { degree: 1, width: 4, knots: vec![0.0, 1.0], controls: vec![-half, 0.0, 0.0, half, 0.0, 0.0, 0.0, 1.0] };
+        let position = Curve { degree: 1, width: 3, knots: vec![0.0, 1.0], controls: vec![0.0; 6] };
+        let track = Track { name: "boneHood".into(), position, rotation, ..Track::default() };
+        let clip = Clip { name: "close".into(), duration: 1.0, additive: true, tracks: vec![track] };
+        let rig = Rig::new(&clip, None, &own);
+        let at = |time| rig.motion(&rig.pose(&clip, time, None))[1];
+        assert!(at(1.0).abs_diff_eq(Mat4::IDENTITY, 1e-5));
+        assert!(at(0.0).transform_point3(hinge).abs_diff_eq(hinge, 1e-5));
+        assert!(at(0.0).transform_point3(hinge + Vec3::Z).abs_diff_eq(hinge + Vec3::Y, 1e-5));
     }
 
     #[test]

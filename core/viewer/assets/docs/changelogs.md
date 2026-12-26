@@ -1,3 +1,13 @@
+## ForzaCreator 0.6.0
+
+- 3D Viewer: draws carbon, forged carbon, leather, metal, tires, brake discs, logos and emblems with all textures of the car. Model Properties names the surface of a part and its textures.
+- Animations: clips of hoods, trunks, flaps and wipers move around the right point, and the skeleton of the car is linked by itself. The page says which bones a clip moves and when no part hangs on them.
+- Swatchbin Editor: opens cube maps, volumes and lists of pictures, also of the Xbox, and replaces single pictures in them.
+- Auto Carbin: never removes materials of a car, so their paint values stay.
+- Saving models, textures and collision shapes of real FH6 cars changes nothing that was not edited.
+- Livery: the outline of a car shows only parts that carry a livery.
+- Menu: Update stands in the list. Help, Support and Change Logs are in the settings. The First Mod Guide was removed.
+
 ## ForzaCreator 0.5.0
 
 - Notes for every mod: `Update.md` lists all changes, `Error.md` every problem with its cause and solution. Both are written by themselves.

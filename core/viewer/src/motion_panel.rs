@@ -57,6 +57,14 @@ impl Default for MotionPanel {
     }
 }
 
+/// Name of a clip with the first bone it moves, because most clips have no name of their own
+fn clip_label(clip: &Clip) -> String {
+    match clip.tracks.iter().find(|t| !t.name.starts_with("0x") && t.name != "root") {
+        Some(track) => format!("{}: {}", clip.name, track.name),
+        None => clip.name.clone(),
+    }
+}
+
 impl MotionPanel {
     pub fn load(&mut self, view: &mut View, name: &str, data: &[u8]) -> Result<String, String> {
         let content = animation::read(data, name).map_err(|e| format!("{name}: {e}"))?;
@@ -143,8 +151,7 @@ impl MotionPanel {
             egui::ComboBox::from_id_salt("motion-own").width(wide.x).selected_text("From this car").show_ui(ui, |ui| {
                 for (name, location) in own {
                     if ui.selectable_label(false, kit::file_name(Path::new(&name))).clicked() {
-                        let source = Source::from(&location);
-                        message = Some(source.read().and_then(|data| self.load(view, &source.name(), &data)));
+                        message = Some(self.open_own(view, &Source::from(&location)));
                         changed = true;
                     }
                 }
@@ -160,9 +167,9 @@ impl MotionPanel {
             ui.add_space(6.0);
             let before = (self.clip, self.skeleton);
             ui.label(strong("Animation Clip", 13.0));
-            egui::ComboBox::from_id_salt("motion-clip").width(wide.x).selected_text(&self.clips[self.clip].name).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("motion-clip").width(wide.x).selected_text(clip_label(&self.clips[self.clip])).show_ui(ui, |ui| {
                 for (i, clip) in self.clips.iter().enumerate() {
-                    ui.selectable_value(&mut self.clip, i, &clip.name);
+                    ui.selectable_value(&mut self.clip, i, clip_label(clip));
                 }
             });
             if !self.skeletons.is_empty() {
@@ -198,7 +205,21 @@ impl MotionPanel {
         (changed, message)
     }
 
-    fn open(&mut self, view: &mut View, path: &Path) -> Result<String, String> {
+    /// Opens a file of the car itself. Clips also get the skeleton that belongs to them.
+    pub fn open_own(&mut self, view: &mut View, source: &Source) -> Result<String, String> {
+        let result = source.read().and_then(|data| self.load(view, &source.name(), &data))?;
+        if self.skeletons.is_empty() {
+            let own = view.loaded.scene.animations().into_iter().find(|a| a.0.to_lowercase().ends_with(".skeld"));
+            if let Some(source) = own.map(|a| Source::from(&a.1))
+                && let Err(e) = source.read().and_then(|data| self.load(view, &source.name(), &data))
+            {
+                self.notes.push(e);
+            }
+        }
+        Ok(result)
+    }
+
+    pub fn open(&mut self, view: &mut View, path: &Path) -> Result<String, String> {
         let data = std::fs::read(path).map_err(|e| e.to_string())?;
         self.load(view, &kit::file_name(path), &data)
     }
@@ -243,7 +264,22 @@ impl MotionPanel {
         let rig = self.rig.as_ref();
         let known = rig.map_or(0, |r| r.tracks.iter().flatten().count());
         theme::line(ui);
-        ui.label(format!("{known} of {} tracks have a bone. {} parts move.", clip.tracks.len(), self.parts.len()));
+        // Only parts on bones that this clip really moves count, not all that hang somewhere.
+        let mut moving = vec![false; rig.map_or(0, |r| r.bones.len())];
+        if let Some(rig) = rig {
+            for time in [0.25, 0.5, 0.75, 1.0].map(|t| t * duration) {
+                for (m, moving) in rig.motion(&rig.pose(clip, time, self.only)).iter().zip(&mut moving) {
+                    *moving |= !m.abs_diff_eq(Mat4::IDENTITY, 1e-4);
+                }
+            }
+        }
+        let parts = self.parts.iter().filter(|p| moving[p.1]).count();
+        ui.label(format!("{known} of {} tracks have a bone. {parts} parts move.", clip.tracks.len()));
+        if parts == 0 && !self.parts.is_empty() && moving.contains(&true) {
+            let names = rig.map_or(Vec::new(), |r| r.bones.iter().zip(&moving).filter(|b| *b.1).map(|b| b.0.name.as_str()).take(4).collect());
+            let text = format!("This clip moves {}, but no part of this car hangs on these bones. Set the bone of the parts in the Modelbin Editor.", names.join(", "));
+            ui.label(RichText::new(text).size(12.0).color(gray));
+        }
         if self.parts.is_empty() {
             let text = "No part of this car hangs on these bones. Link the skeleton of the car, or open the car the animation was made for.";
             ui.label(RichText::new(text).size(12.0).color(gray));
@@ -265,6 +301,15 @@ impl MotionPanel {
             self.pose(view);
         }
         changed
+    }
+
+    /// Shows a clip at a time, for pictures.
+    #[cfg(test)]
+    pub fn show_at(&mut self, view: &mut View, clip: usize, time: f32) {
+        self.clip = clip;
+        self.connect(view);
+        self.time = time;
+        self.pose(view);
     }
 
     /// Opens every part of the car that has the wanted word in its name, for pictures.
@@ -304,7 +349,7 @@ mod tests {
         let loaded = crate::loader::Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), damaged: false };
         let mut view = View::new(loaded, Default::default());
         let position = Curve { degree: 1, width: 3, knots: vec![0.0, 2.0], controls: vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0] };
-        let clip = Clip { name: "up".into(), duration: 2.0, tracks: vec![Track { name: "boneDoorLF".into(), position, ..Track::default() }] };
+        let clip = Clip { name: "up".into(), duration: 2.0, additive: false, tracks: vec![Track { name: "boneDoorLF".into(), position, ..Track::default() }] };
         let mut panel = MotionPanel::default();
         panel.demo(&mut view, clip, vec![Bone { name: "door_LF".into(), parent: -1, world: Mat4::IDENTITY }], 0.0);
         assert_eq!((panel.parts.len(), view.moved.len()), (1, 0));

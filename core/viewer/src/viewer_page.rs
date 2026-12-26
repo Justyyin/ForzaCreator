@@ -931,6 +931,13 @@ impl ViewerPage {
             tab.view.selected = first;
             (self.show_uv, self.show_export, self.settings_tab) = (true, true, SettingsTab::Camera);
             (self.options.from_above, self.options.pivots) = (true, true);
+        } else if what == "clip" {
+            let (_, clip) = tab.view.loaded.scene.animations().into_iter().find(|a| a.0.ends_with("clipd")).unwrap();
+            tab.motion.open_own(&mut tab.view, &crate::kit::Source::from(&clip)).unwrap();
+            let pick = std::env::var("FORZACREATOR_CLIP").unwrap_or_default();
+            let (clip, time) = pick.split_once(',').map_or((4, 0.9), |(c, t)| (c.parse().unwrap(), t.parse().unwrap()));
+            tab.motion.show_at(&mut tab.view, clip, time);
+            (self.settings_tab, self.options.skeleton) = (SettingsTab::Animation, true);
         } else if what == "motion" {
             let mut bones = vec![Bone { name: "<root>".into(), parent: -1, world: Mat4::IDENTITY }];
             let mut tracks = Vec::new();
@@ -946,7 +953,7 @@ impl ViewerPage {
                 let rotation = Curve { degree: 1, width: 4, knots: vec![0.0, 2.0], controls: [turn(0.0), turn(1.0)].concat() };
                 tracks.push(Track { name, rotation, ..Track::default() });
             }
-            tab.motion.demo(&mut tab.view, Clip { name: "suspension_test".into(), duration: 2.0, tracks }, bones, 1.1);
+            tab.motion.demo(&mut tab.view, Clip { name: "suspension_test".into(), duration: 2.0, additive: false, tracks }, bones, 1.1);
             (self.settings_tab, self.options.skeleton) = (SettingsTab::Animation, true);
         }
         self.redraw = true;
