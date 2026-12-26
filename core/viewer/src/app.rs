@@ -12,6 +12,7 @@ use crate::{
     convert_page::ConvertPage,
     creator_page::CreatorPage,
     database_pages::{BrowserPage, CarsPage, Shop},
+    animation_page::AnimationPage,
     merge_page::MergePage,
     save_page::SavePage,
     data::{self, NAVIGATION, Nav, Page, SHORTCUTS},
@@ -101,6 +102,7 @@ pub struct Shared {
     pub updater: Updater,
     /// The open car database
     pub shop: Shop,
+    pub thumbnails: crate::thumbnails::Thumbnails,
     /// The last errors, for a bug report
     pub errors: Vec<String>,
     /// A bug report that waits for the picture of the window
@@ -132,6 +134,7 @@ impl Shared {
             updater: Updater::default(),
             gpu: None,
             shop: Shop::default(),
+            thumbnails: Default::default(),
             errors: Vec::new(),
             report: None,
             listing: None,
@@ -808,6 +811,7 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::DbBrowser => Box::<BrowserPage>::default(),
             Page::DbMerge => Box::<MergePage>::default(),
             Page::DbSave => Box::<SavePage>::default(),
+            Page::AnimationSwap => Box::<AnimationPage>::default(),
             Page::Project => Box::<ProjectPage>::default(),
             Page::Bake => Box::<BakePage>::default(),
             Page::Batch => Box::<BatchPage>::default(),

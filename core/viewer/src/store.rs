@@ -33,6 +33,8 @@ pub struct Settings {
     pub default_game: String,
     /// Folder with the exact shapes for the Livery page
     pub livery_shapes: String,
+    /// Folder with pictures of the cars, instead of the ones of the game
+    pub thumbnails: String,
     /// Ask GitHub once a day for a new version
     pub check_updates: bool,
     /// Read files again when another program has saved them
@@ -65,6 +67,7 @@ impl Default for Settings {
             game_paths: BTreeMap::new(),
             default_game: String::new(),
             livery_shapes: String::new(),
+            thumbnails: String::new(),
             check_updates: true,
             live: true,
             autosave: 60,
@@ -139,6 +142,14 @@ impl Settings {
             }
             None => self.favourites.push(page),
         }
+    }
+
+    /// Where pictures of the cars are, and whether the user chose that folder
+    pub fn thumbnail_folder(&self) -> Option<(PathBuf, bool)> {
+        if !self.thumbnails.is_empty() {
+            return Some((PathBuf::from(&self.thumbnails), true));
+        }
+        self.connected_game().map(|g| (g.1, false))
     }
 
     /// Id and folder of the first game that is set up, newest first.

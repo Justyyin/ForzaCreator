@@ -464,7 +464,22 @@ impl CarsPage {
         let cars: Vec<i64> = self.chosen.iter().copied().collect();
         ScrollArea::vertical().id_salt("details").auto_shrink(false).show(ui, |ui| {
             self.ask(ui, shared);
-            ui.label(strong(names::friendly(&car.media), 17.0));
+            ui.horizontal(|ui| {
+                ui.label(strong(names::friendly(&car.media), 17.0));
+                let hint = "Choose a folder or the game folder with pictures of the cars. Without it, the folder of the game from the settings is used";
+                if theme::button(ui, icon::IMAGE, "", Kind::Ghost).on_hover_text(hint).clicked()
+                    && let Some(folder) = rfd::FileDialog::new().set_title("Folder with pictures of the cars").pick_folder()
+                {
+                    shared.settings.thumbnails = folder.display().to_string();
+                }
+                if !shared.settings.thumbnails.is_empty() && theme::button(ui, icon::X, "", Kind::Ghost).on_hover_text("Use the game folder again").clicked() {
+                    shared.settings.thumbnails.clear();
+                }
+            });
+            let folder = shared.settings.thumbnail_folder();
+            if let Some(picture) = shared.thumbnails.get(ui.ctx(), folder, car.id, &car.media) {
+                ui.add(egui::Image::new(&picture).max_size(vec2(ui.available_width().min(420.0), 200.0)).corner_radius(8.0));
+            }
             caption(ui, format!("{}, ID {}", car.media, car.id), 11.0);
             if cars.len() > 1 {
                 ui.label(RichText::new(format!("Changes apply to all {} chosen cars. This one is the template.", cars.len())).color(palette(ui).text));

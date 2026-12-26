@@ -1,6 +1,7 @@
 //! ForzaCreator: window, 3D view and command line. The `mac` and `linux` programs only add
 //! what differs between the systems, see [`Platform`].
 
+mod animation_page;
 mod app;
 mod backup_page;
 mod bake_page;
@@ -48,6 +49,7 @@ mod validator_page;
 mod wheel_page;
 #[cfg(target_os = "macos")]
 mod vibrancy;
+mod thumbnails;
 mod uv_panel;
 mod view;
 mod viewer_page;

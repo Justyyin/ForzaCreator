@@ -61,7 +61,7 @@ pub fn read(data: &[u8]) -> Result<Samples, String> {
     Ok(Samples { tracks, count, duration, rows })
 }
 
-/// Packs an animation. Only used to make files for tests.
+/// Packs an animation. Empty if that is not possible.
 #[cfg(feature = "encode")]
 pub fn write(tracks: usize, rate: f32, rows: &[Transform]) -> Vec<u8> {
     let mut out = vec![0; rows.len() * 64 + 65_536];
