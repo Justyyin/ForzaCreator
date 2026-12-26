@@ -118,6 +118,7 @@ impl LiveryPage {
             Some(Layer { transform: Transform::from_matrix(above(root, spot) * layer.transform.matrix()), ..layer.clone() })
         });
         self.copied = copies.collect();
+        self.copied_pictures.clone_from(&self.project.pictures);
         // The system only reports a paste when there is something in the clipboard.
         ctx.copy_text(format!("{} ForzaCreator layers", self.copied.len()));
     }
@@ -134,6 +135,8 @@ impl LiveryPage {
         }
         self.selected = (first..children.len()).map(|i| parent.iter().copied().chain([i]).collect()).collect();
         if !self.copied.is_empty() {
+            self.project.pictures.extend(self.copied_pictures.iter().map(|(id, own)| (*id, own.clone())));
+            self.own_pictures();
             self.changed("");
         }
     }

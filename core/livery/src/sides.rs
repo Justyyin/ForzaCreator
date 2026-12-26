@@ -185,6 +185,11 @@ impl Sides {
         self.sides[side].is_some()
     }
 
+    /// Where a place in the picture of a side is among its layers
+    pub fn to_layers(&self, side: usize, uv: DVec2) -> DVec2 {
+        self.sides[side].as_ref().map_or(DAffine2::IDENTITY, |s| s.layers).transform_point2(from_uv(uv))
+    }
+
     /// The corners of a piece where the layers are drawn
     pub fn on_layers(&self, piece: &Piece) -> [DVec2; 3] {
         let change = self.sides[piece.side].as_ref().map_or(DAffine2::IDENTITY, |s| s.layers);
@@ -494,11 +499,28 @@ fn draw_logo(kind: &Kind, picture: &Picture, place: DAffine2, size: [usize; 2], 
     if !back.is_finite() || low.x >= high.x || low.y >= high.y {
         return;
     }
+    // Large pictures are drawn small: the mean of several places keeps them smooth.
+    let pixels = DVec2::new(picture.size[0] as f64, picture.size[1] as f64) / (half * 2.0);
+    let step = (back.matrix2.x_axis * pixels).length().max((back.matrix2.y_axis * pixels).length());
+    let fine = (step.ceil() as usize).clamp(1, 4);
+    let sample = |x: usize, y: usize| {
+        let (mut sum, mut cover) = ([0.0f32; 3], 0.0f32);
+        for i in 0..fine * fine {
+            let inside = DVec2::new((i % fine) as f64 + 0.5, (i / fine) as f64 + 0.5) / fine as f64;
+            let p = back.transform_point2(DVec2::new(x as f64, y as f64) + inside) / half;
+            if p.abs().max_element() < 1.0 {
+                let c = picture.at((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0).map(f32::from);
+                (0..3).for_each(|k| sum[k] += c[k] * c[3]);
+                cover += c[3];
+            }
+        }
+        let color = sum.map(|v| if cover > 0.0 { (v / cover).round() as u8 } else { 0 });
+        [color[0], color[1], color[2], (cover / (fine * fine) as f32).round() as u8]
+    };
     for y in low.y as usize..high.y as usize {
         for x in low.x as usize..high.x as usize {
-            let p = back.transform_point2(DVec2::new(x as f64 + 0.5, y as f64 + 0.5)) / half;
-            if p.abs().max_element() < 1.0 {
-                let [r, g, b, a] = picture.at((p.x + 1.0) / 2.0, (1.0 - p.y) / 2.0);
+            let [r, g, b, a] = sample(x, y);
+            if a > 0 {
                 let kind = Kind::Shape { shape: 0, logo: None, color: [r, g, b, color[3]], mask: *mask };
                 paint((y * size[0] + x, &kind), f32::from(a) / 255.0);
             }

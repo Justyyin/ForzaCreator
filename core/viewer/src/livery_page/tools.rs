@@ -339,15 +339,16 @@ impl LiveryPage {
     }
 
     fn add_to_save(&self, save: &Save) -> Result<PathBuf, String> {
+        let project = own::for_game(&self.project).map_err(|e| e.0)?;
         let (artwork, car) = match &self.project.livery {
             Some(livery) => {
                 if livery.0.game() != save.game.code {
                     return Err(format!("The livery was made for {}, but this is a save of {}", long_name(livery.0.game()), long_name(save.game.code)));
                 }
                 let own = livery.0.with_creator(save.creator).map_err(|e| e.0)?;
-                (own.write(&self.project).map_err(|e| e.0)?, own.car)
+                (own.write(&project).map_err(|e| e.0)?, own.car)
             }
-            None => (game::write(&self.project).map_err(|e| e.0)?, 0),
+            None => (game::write(&project).map_err(|e| e.0)?, 0),
         };
         let now = SystemTime::now();
         let (year, month, day, hour, minute, second) = forzacreator_formats::zip_write::civil_time(now);
@@ -355,7 +356,7 @@ impl LiveryPage {
             name: &self.project.name,
             livery: self.is_car(),
             artwork: &artwork,
-            layers: self.project.root.count() as u32,
+            layers: project.root.count() as u32,
             car,
             thumbnail: &|size| self.thumbnail(size).map_err(forzacreator_livery::Error),
             date: [year as u16, month as u16, day as u16, hour as u16, minute as u16, second as u16],

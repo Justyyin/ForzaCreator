@@ -95,6 +95,26 @@ pub fn pattern(paint: &Paint) -> crate::texture::Image {
     crate::texture::Image { width: SIZE, height: SIZE, rgba }
 }
 
+/// Relief of cushions sewn in diamonds, for the picture
+pub fn quilt() -> crate::texture::Image {
+    const SIZE: u32 = 256;
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (u, v) = (x as f32 / SIZE as f32 * 4.0, y as f32 / SIZE as f32 * 4.0);
+            // Slope of a cushion along both seams
+            let slope = |t: f32| {
+                let t = t.rem_euclid(1.0) * 2.0 - 1.0;
+                t.powi(3) * 0.8
+            };
+            let (a, b) = (slope(u + v), slope(u - v));
+            rgba.extend([(a + b) * 0.5, (a - b) * 0.5].map(|s| ((s * 0.5 + 0.5) * 255.0) as u8));
+            rgba.extend([255, 255]);
+        }
+    }
+    crate::texture::Image { width: SIZE, height: SIZE, rgba }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

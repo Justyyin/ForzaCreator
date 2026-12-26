@@ -209,7 +209,7 @@ pub fn read(file: &[u8], header: Option<Vec<u8>>) -> Result<Project> {
         mask_previous(&mut children);
     }
     let name = header.as_deref().and_then(header_name).unwrap_or("Vinyl group".into());
-    Ok(Project { name, root: Layer::group("Project", children), document: None, header, livery: None, paint: Vec::new() })
+    Ok(Project { name, root: Layer::group("Project", children), document: None, header, livery: None, paint: Vec::new(), pictures: Default::default() })
 }
 
 // ---------------------------------------------------------------- writing, third generation (FH4, FH5, FH6)
@@ -331,6 +331,9 @@ pub(crate) fn write_header(out: &mut Vec<u8>, children: &[Item], mask: bool) -> 
 /// The record of a shape without the state in front of it. Tells whether it is a mask.
 pub(crate) fn write_shape(out: &mut Vec<u8>, layer: &Layer, place: &Transform, origin: DVec2) -> Result<bool> {
     let Kind::Shape { shape, logo, color, mask } = &layer.kind else { return Ok(false) };
+    if logo.is_some_and(|l| l >= crate::own::FIRST) {
+        return err(format!("The picture \"{}\" has to become shapes first", layer.name));
+    }
     let id = logo.map_or(*shape, |l| LOGO | l as u16);
     if id == 0 {
         return err(format!("The layer \"{}\" has no shape", layer.name));

@@ -77,7 +77,7 @@ pub fn livery(game: &Game, car: u32, creator: [u8; 8]) -> Result<Project> {
         raw.extend([0; 4]);
     }
     let livery = Livery::parse(raw, None)?;
-    Ok(Project { name: "New livery".into(), root: livery.root(), paint: livery.paint(), livery: Some(Shared(Arc::new(livery))), ..Project::default() })
+    Ok(Project { pictures: Default::default(), name: "New livery".into(), root: livery.root(), paint: livery.paint(), livery: Some(Shared(Arc::new(livery))), ..Project::default() })
 }
 
 pub struct Header<'a> {

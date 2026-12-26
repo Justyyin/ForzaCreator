@@ -46,6 +46,10 @@ pub struct CarPreview {
     sides: Option<Arc<Sides>>,
     outlines: Vec<Vec<[DVec2; 3]>>,
     paint: [u8; 3],
+    /// A click on the car puts the chosen layers there.
+    pub placing: bool,
+    /// Side and place of the last click
+    pub clicked: Option<(usize, DVec2)>,
     /// Layers of the pictures on the car
     painted: Vec<Option<Vec<Layer>>>,
     painting: Option<Job<Vec<(usize, Image)>>>,
@@ -109,6 +113,10 @@ impl CarPreview {
             self.paint = color;
             self.painted = vec![None; COUNT];
         }
+    }
+
+    pub fn is(&self, path: &std::path::Path) -> bool {
+        self.file.as_deref() == Some(path)
     }
 
     pub fn has_car(&self) -> bool {
@@ -201,6 +209,10 @@ impl CarPreview {
                 }
             });
             self.body_kits(ui);
+            let look = if self.placing { Style::Accent } else { Style::Ghost };
+            if self.has_car() && theme::button(ui, icon::HAND_POINTING, "Place", look).on_hover_text("Click on the car to put the chosen layer or picture there").clicked() {
+                self.placing = !self.placing;
+            }
             if theme::button(ui, icon::CORNERS_OUT, "", Style::Ghost).on_hover_text("Show the whole car").clicked() {
                 self.stage.frame_all();
             }
@@ -211,7 +223,12 @@ impl CarPreview {
         });
         let rect = ui.available_rect_before_wrap();
         if self.has_car() {
-            self.stage.show(ui, rect, shared.gpu.as_ref());
+            let response = self.stage.show(ui, rect, shared.gpu.as_ref());
+            if self.placing && let Some(response) = response {
+                let at = response.interact_pointer_pos().filter(|_| response.clicked());
+                self.clicked = at.and_then(|p| self.under(crate::car_stage::plane(rect, p), rect.width() / rect.height()));
+                response.on_hover_cursor(egui::CursorIcon::Crosshair);
+            }
             return;
         }
         ui.painter().rect_filled(rect, 10.0, Color32::from_rgb(0x12, 0x12, 0x15));
@@ -220,6 +237,18 @@ impl CarPreview {
         } else {
             ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Open a car to see the livery on it", egui::FontId::proportional(14.0), palette(ui).secondary);
         }
+    }
+
+    /// The side and its place that is seen at a point of the picture
+    pub fn under(&self, point: Vec2, aspect: f32) -> Option<(usize, DVec2)> {
+        let (view, sides) = (self.stage.view.as_ref()?, self.sides.as_ref()?);
+        let (id, corners, share) = view.pick_triangle(point, aspect)?;
+        let model = view.loaded.scene.instances[id.0].model;
+        let name = view.loaded.looks[model].get(id.1)?.diffuse_texture.as_ref()?;
+        let side = (0..COUNT).find(|s| picture_name(*s) == *name)?;
+        let uvs = view.loaded.scene.models[model].model.meshes[id.1].uvs.first()?;
+        let uv = (0..3).map(|i| uvs[corners[i] as usize] * share[i]).sum::<Vec2>();
+        Some((side, sides.to_layers(side, uv.as_dvec2())))
     }
 
     /// For pictures: waits for the car and its livery.

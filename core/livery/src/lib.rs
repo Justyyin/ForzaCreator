@@ -9,6 +9,7 @@ pub mod game;
 pub mod image;
 mod legacy;
 pub mod logos;
+pub mod own;
 pub mod paint;
 pub mod project;
 pub mod save;
@@ -149,11 +150,13 @@ pub struct Project {
     pub livery: Option<car::Shared>,
     /// Paint of that car
     pub paint: Vec<paint::Material>,
+    /// Pictures of the user, by the number their layers have as a logo
+    pub pictures: own::Pictures,
 }
 
 impl Default for Project {
     fn default() -> Self {
-        Self { name: "Untitled".into(), root: Layer::group("Project", Vec::new()), document: None, header: None, livery: None, paint: Vec::new() }
+        Self { name: "Untitled".into(), root: Layer::group("Project", Vec::new()), document: None, header: None, livery: None, paint: Vec::new(), pictures: own::Pictures::new() }
     }
 }
 

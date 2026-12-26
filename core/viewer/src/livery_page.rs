@@ -11,7 +11,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, ScrollArea, Sense, Stroke, Ui, pos
 use egui_phosphor::regular as icon;
 use forzacreator_formats::codec::Guid;
 use forzacreator_livery::{
-    Kind, Layer, Project, Transform, car, game, image as trace, project,
+    Kind, Layer, Project, Transform, car, game, image as trace,
+    own::{self, Built, Own},
+    project,
     shapes::{Library, PAGES},
 };
 use glam::{DAffine2, DVec2};
@@ -23,6 +25,7 @@ use std::{
 
 mod arrange;
 mod drawing;
+mod picture;
 mod tools;
 use arrange::{Guide, Moving, Side};
 use drawing::{Curve, Groups, Net};
@@ -75,6 +78,12 @@ pub struct LiveryPage {
     logo_textures: HashMap<u32, Option<egui::TextureHandle>>,
     /// Copied layers with their place in the picture
     copied: Vec<Layer>,
+    copied_pictures: own::Pictures,
+    /// Shapes the chosen picture becomes in the game, with the settings they were made for
+    built: Option<(Own, Built)>,
+    building: Option<(Own, kit::Job<Result<Built, String>>)>,
+    /// Pictures look as the game will show them.
+    as_game: bool,
     guide: Option<Guide>,
     moving: Option<Moving>,
     /// Moved layers stop at the edges of others
@@ -90,6 +99,8 @@ pub struct LiveryPage {
     show_lines: bool,
     groups: Groups,
     net: Net,
+    #[cfg(test)]
+    demo_picture: Option<Own>,
 }
 
 impl Default for LiveryPage {
@@ -120,6 +131,10 @@ impl Default for LiveryPage {
             outline: Vec::new(),
             logo_textures: HashMap::new(),
             copied: Vec::new(),
+            copied_pictures: own::Pictures::new(),
+            built: None,
+            building: None,
+            as_game: false,
             guide: None,
             moving: None,
             snap: true,
@@ -130,6 +145,8 @@ impl Default for LiveryPage {
             show_lines: true,
             groups: Groups::default(),
             net: Net::default(),
+            #[cfg(test)]
+            demo_picture: None,
         }
     }
 }
@@ -187,6 +204,8 @@ impl LiveryPage {
         self.revision += 1;
         self.history = History::new(&project);
         self.project = project;
+        self.as_game = false;
+        self.own_pictures();
         self.file = path.filter(|p| kit::has_extension(p, "3so")).map(Path::to_owned);
         self.selected.clear();
         self.open.clear();
@@ -243,13 +262,17 @@ impl LiveryPage {
 
     /// Writes C_livery into a folder. The rest of the livery stays as it was opened.
     fn export_car(&self, shared: &mut Shared, livery: &car::Livery) {
-        let data = match livery.write(&self.project) {
+        let project = match own::for_game(&self.project) {
+            Ok(project) => project,
+            Err(e) => return shared.error(e.0),
+        };
+        let data = match livery.write(&project) {
             Ok(data) => data,
             Err(e) => return shared.error(e.0),
         };
         let Some(folder) = rfd::FileDialog::new().set_title("Folder for C_livery and header").pick_folder() else { return };
         let result = kit::write_file(&folder.join("C_livery"), &data).and_then(|()| match &self.project.header {
-            Some(header) => kit::write_file(&folder.join("header"), &car::header(header, livery.total(), self.project.root.count() as u32)),
+            Some(header) => kit::write_file(&folder.join("header"), &car::header(header, livery.total(), project.root.count() as u32)),
             None => Ok(()),
         });
         match result {
@@ -269,11 +292,11 @@ impl LiveryPage {
             return self.export_car(shared, &livery.0);
         }
         let Some(folder) = rfd::FileDialog::new().set_title("Folder for C_group and header").pick_folder() else { return };
-        let result = game::write(&self.project).map_err(|e| e.0).and_then(|data| {
+        let result = own::for_game(&self.project).and_then(|p| Ok((game::write(&p)?, p.root.count()))).map_err(|e| e.0).and_then(|(data, count)| {
             kit::write_file(&folder.join("C_group"), &data)?;
             let header = self.project.header.clone().unwrap_or_else(|| {
                 let (year, month, ..) = forzacreator_formats::zip_write::civil_time(std::time::SystemTime::now());
-                game::draft_header(&self.project.name, self.project.root.count(), (year as u16, month as u8), Guid::random().0)
+                game::draft_header(&self.project.name, count, (year as u16, month as u8), Guid::random().0)
             });
             kit::write_file(&folder.join("header"), &header)
         });
@@ -852,6 +875,7 @@ impl LiveryPage {
                     self.changed("properties");
                 }
                 self.curve_settings(ui, &spot.clone());
+                self.picture_settings(ui, shared, &spot.clone());
             } else if self.selected.len() > 1 {
                 ui.label(format!("{} layers selected", self.selected.len()));
                 let old = self.color;
@@ -1036,6 +1060,11 @@ impl ToolPage for LiveryPage {
                     self.revision += 1;
                 }
                 theme::separator(ui);
+                if theme::button(ui, icon::IMAGE_SQUARE, "Place picture", Look::Ghost).on_hover_text("Puts any picture on the car as it is. It can be moved, turned and scaled like a shape").clicked()
+                    && let Some(path) = kit::pick("Pictures", &["png", "jpg", "jpeg", "bmp", "webp", "tga"])
+                {
+                    self.place_picture(shared, &path);
+                }
                 if theme::button(ui, icon::IMAGE, "Picture to shapes", Look::Ghost).clicked()
                     && let Some(path) = kit::pick("Pictures", &["png", "jpg", "jpeg", "bmp", "webp", "tga"])
                 {
@@ -1168,6 +1197,9 @@ impl ToolPage for LiveryPage {
                             let mut preview = std::mem::take(&mut self.preview);
                             preview.show(ui, shared, &|side| self.on_side(side), self.revision, &self.library);
                             self.preview = preview;
+                            if let Some((side, at)) = self.preview.clicked.take() {
+                                self.put(shared, side, at);
+                            }
                             self.fit |= had_car != self.preview.has_car();
                         });
                         ui.scope_builder(egui::UiBuilder::new().max_rect(below).id_salt("livery-canvas"), |ui| self.canvas(ui, shared));
@@ -1184,8 +1216,13 @@ impl ToolPage for LiveryPage {
 
     fn open(&mut self, ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         // A car dropped here is for the preview.
-        if ["zip", "modelbin", "carbin", "obj", "fbx", "glb", "gltf"].iter().any(|e| kit::has_extension(&path, e)) {
-            self.preview.open(ctx, path);
+        let car_folder = path.is_dir() && !["C_livery", "C_group", "data"].iter().any(|n| path.join(n).is_file());
+        if car_folder || ["zip", "modelbin", "carbin", "obj", "fbx", "glb", "gltf"].iter().any(|e| kit::has_extension(&path, e)) {
+            if !(self.preview.has_car() && self.preview.is(&path)) {
+                self.preview.open(ctx, path);
+            }
+        } else if ["png", "jpg", "jpeg", "bmp", "webp", "tga"].iter().any(|e| kit::has_extension(&path, e)) {
+            self.place_picture(shared, &path);
         } else {
             self.load(shared, &path);
         }
@@ -1213,10 +1250,18 @@ impl ToolPage for LiveryPage {
             self.fit = true;
             return;
         }
+        let picture = std::env::var("FORZACREATOR_PICTURE").ok();
         if std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("car") {
             return;
         }
         let ctx = egui::Context::default();
+        if let Some(path) = &picture {
+            use forzacreator_livery::create;
+            self.project = create::livery(&create::GAMES[0], 1, [0; 8]).unwrap();
+            self.side = 3;
+            let own = Own::new(image::open(path).unwrap()).unwrap();
+            self.demo_picture = Some(own);
+        }
         self.preview.open(&ctx, std::env::var("FORZACREATOR_CAR").unwrap().into());
         self.side = 3;
         self.revision = 0;
@@ -1224,6 +1269,30 @@ impl ToolPage for LiveryPage {
         let mut preview = std::mem::take(&mut self.preview);
         preview.finish(&ctx, &|side| self.on_side(side), &self.library);
         self.preview = preview;
+        if let Some(own) = self.demo_picture.take() {
+            for (side, share) in [(3, 0.3), (2, 0.35), (4, 0.3)] {
+                self.side = side;
+                self.insert_picture("Picture", own.clone(), share);
+            }
+            self.side = 3;
+            self.selected = BTreeSet::from([vec![self.section().unwrap(), 0]]);
+            let game = own::for_game(&self.project).unwrap();
+            println!("{} layers in the game", game.root.count());
+            let built = own.build().unwrap();
+            self.built = Some((own, built));
+            self.as_game = std::env::var("FORZACREATOR_AS_GAME").is_ok();
+            self.own_pictures();
+            self.revision += 1;
+            let mut preview = std::mem::take(&mut self.preview);
+            for side in [3, 2, 4] {
+                let seen = (0..40).flat_map(|x| (0..40).map(move |y| (x, y))).filter_map(|(x, y)| {
+                    preview.under(forzacreator_formats::glam::Vec2::new(x as f32 / 20.0 - 1.0, y as f32 / 20.0 - 1.0), 1.5)
+                });
+                println!("side {side} seen at {} points", seen.filter(|s| s.0 == side).count());
+            }
+            preview.finish(&ctx, &|side| self.on_side(side), &self.library);
+            self.preview = preview;
+        }
     }
 }
 

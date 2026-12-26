@@ -779,6 +779,11 @@ impl View {
 
     /// The closest visible mesh under a point of the view, see [`Camera::ray`].
     pub fn pick(&self, point: Vec2, aspect: f32) -> Option<MeshId> {
+        self.pick_triangle(point, aspect).map(|hit| hit.0)
+    }
+
+    /// The part, the corners of its triangle and their shares in the point
+    pub fn pick_triangle(&self, point: Vec2, aspect: f32) -> Option<(MeshId, [u32; 3], [f32; 3])> {
         let (origin, direction) = self.camera.ray(point, aspect);
         let mut best = (f32::INFINITY, None);
         for id in self.visible().filter(|id| self.drawn(*id) && self.loaded.scene.instances[id.0].wheel.is_none()) {
@@ -794,8 +799,8 @@ impl View {
             }
             for t in mesh.indices.as_chunks::<3>().0 {
                 let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
-                if let Some(distance) = hit_triangle(o, d, a, b, c).filter(|&t| t < best.0) {
-                    best = (distance, Some(id));
+                if let Some((distance, u, v)) = hit_inside(o, d, a, b, c).filter(|t| t.0 < best.0) {
+                    best = (distance, Some((id, *t, [1.0 - u - v, u, v])));
                 }
             }
         }
@@ -831,6 +836,11 @@ fn hits_box(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> bool {
 
 /// Möller-Trumbore, from both sides.
 fn hit_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
+    hit_inside(origin, direction, a, b, c).map(|h| h.0)
+}
+
+/// Distance, and the shares of the second and third corner
+fn hit_inside(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let (e1, e2) = (b - a, c - a);
     let p = direction.cross(e2);
     let det = e1.dot(p);
@@ -842,7 +852,7 @@ fn hit_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Opt
     let q = s.cross(e1);
     let v = direction.dot(q) / det;
     let t = e2.dot(q) / det;
-    (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && t > 1e-5).then_some(t)
+    (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && t > 1e-5).then_some((t, u, v))
 }
 
 fn push_line(a: Vec3, b: Vec3, color: [f32; 4], lines: &mut Vec<LineVertex>) {

@@ -16,7 +16,7 @@ use forzacreator_formats::{
     glam::Vec3,
     lamp_glass::{linear, shown},
     material::{Finish, Look, Value},
-    paint_area::{self, AREAS, SURFACES, Surface},
+    paint_area::{self, AREAS, COVERS, SURFACES, Surface},
     paints::{self, Kind as PaintKind},
     rim::library,
     scene::file_name,
@@ -26,6 +26,13 @@ use std::{
     path::PathBuf,
 };
 
+const QUILT: &str = "forzacreator:quilt";
+/// Hard surfaces that are often wanted in a cabin and on rims
+const TRIM: [(&str, &str); 7] = [
+    ("Carbon", "usercustomizable/carbonfiberpolished"), ("Carbon, matte", "usercustomizable/carbonfibermatte"),
+    ("Aluminum", "usercustomizable/aluminumbrushed"), ("Chrome", "usercustomizable/chromiumpolished"),
+    ("Light wood", "usercustomizable/woodlightmatte"), ("Wood", "usercustomizable/woodmediummatte"), ("Dark wood", "usercustomizable/wooddarkmatte"),
+];
 const PATTERN: &str = "forzacreator:pattern:";
 const PAINT_COLOR: u32 = 0xC0CB_2820;
 const COLORS: [(&str, [u8; 3]); 14] = [
@@ -111,7 +118,14 @@ fn is_other(base: &str) -> bool {
 
 fn finish(look: &mut Look, surface: Surface) {
     let (finish, roughness) = match surface {
-        Surface::Same | Surface::Leather | Surface::Alcantara => return,
+        Surface::Same => return,
+        Surface::Cover(i) => {
+            let cover = &COVERS[i];
+            look.finish = if cover.kind == paint_area::Kind::Leather { Finish::Leather } else { Finish::Fabric };
+            (look.maps.normal, look.maps.surface) = (cover.quilted.then(|| QUILT.to_owned()), None);
+            (look.maps.roughness, look.maps.normal_strength, look.maps.tiling) = (Some(if look.finish == Finish::Leather { 0.45 } else { 0.95 }), 1.0, [1.0; 2]);
+            return;
+        }
         Surface::Library(number) => match paints::all().get(number).map(|p| p.kind) {
             Some(PaintKind::Matte) => (Finish::Plain, 0.85),
             Some(PaintKind::Flakes) => (Finish::Metal, 0.35),
@@ -244,6 +258,10 @@ impl InteriorPage {
                             (look.diffuse_texture, look.color) = (Some(key), None);
                         }
                         finish(&mut look, link.surface);
+                        if look.maps.normal.as_deref() == Some(QUILT) && !view.loaded.textures.contains_key(QUILT) {
+                            view.loaded.textures.insert(QUILT.into(), crate::loader::mip_chain(paints::quilt()));
+                            reload = true;
+                        }
                     }
                     None if group.paint => {
                         let color = group.area.map_or(group.color.unwrap_or(Vec3::splat(0.5)), color_of);
@@ -409,7 +427,26 @@ impl InteriorPage {
                     self.edit("", |l| l.area = None);
                 }
                 theme::line(ui);
-                ui.label(strong("Surface", 13.0));
+                if !self.rims {
+                    ui.label(strong("Leather and fabric", 13.0));
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, cover) in COVERS.iter().enumerate() {
+                            if ui.selectable_label(link.surface == Surface::Cover(i), cover.name).clicked() {
+                                self.edit("", |l| l.surface = Surface::Cover(i));
+                            }
+                        }
+                    });
+                }
+                ui.label(strong("Trim", 13.0));
+                ui.horizontal_wrapped(|ui| {
+                    for (name, path) in TRIM {
+                        let Some(i) = paints::all().iter().position(|p| p.path == path) else { continue };
+                        if ui.selectable_label(link.surface == Surface::Library(i), name).clicked() {
+                            self.choose_paint(i);
+                        }
+                    }
+                });
+                ui.label(strong("Paint", 13.0));
                 ui.horizontal_wrapped(|ui| {
                     for (surface, name) in SURFACES {
                         if ui.selectable_label(link.surface == surface, name).clicked() {
@@ -513,15 +550,20 @@ impl InteriorPage {
             });
         });
         if let Some(i) = chosen {
-            let color = from(all[i].color);
-            // The second one is the flakes, or for two-tone paint what the side shows.
-            let second = if all[i].name.starts_with("Two-tone") { Vec3::new(0.45, 0.1, 0.8) } else { color.lerp(Vec3::ONE, 0.5) };
-            self.edit("", |l| (l.area, l.surface, l.color, l.second) = (None, Surface::Library(i), color, second));
+            self.choose_paint(i);
             egui::Popup::close_all(ui.ctx());
         }
         if matches!(now, Surface::Library(_)) {
             caption(ui, "Taken from the game by its name. In the game it has its real pattern and gloss; this picture is an approximation.", 11.0);
         }
+    }
+
+    fn choose_paint(&mut self, i: usize) {
+        let paint = &paints::all()[i];
+        let color = from(paint.color);
+        // The second one is the flakes, or for two-tone paint what the side shows.
+        let second = if paint.name.starts_with("Two-tone") { Vec3::new(0.45, 0.1, 0.8) } else { color.lerp(Vec3::ONE, 0.5) };
+        self.edit("", |l| (l.area, l.surface, l.color, l.second) = (None, Surface::Library(i), color, second));
     }
 
     fn look_at_rim(&mut self) {
@@ -672,13 +714,20 @@ impl ToolPage for InteriorPage {
         self.trial[0] = Vec3::new(0.08, 0.32, 0.85);
         let wanted = ["leather_smooth_mgl", "p9_fabric"];
         self.selected = self.groups.keys().filter(|k| wanted.contains(&k.as_str())).cloned().collect();
-        self.edit("", |l| (l.area, l.surface) = (Some("Hood"), Surface::Leather));
+        self.edit("", |l| (l.area, l.surface) = (Some("Hood"), Surface::Cover(0)));
+        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("covers") {
+            let carbon = Surface::Library(paints::all().iter().position(|p| p.path == "usercustomizable/carbonfiberpolished").unwrap());
+            for (key, surface, color) in [("p9_leather_red", Surface::Cover(5), [150, 20, 24]), ("leather_smooth_mgl", Surface::Cover(4), [196, 170, 130]), ("plastic_smooth_c", carbon, [22, 22, 22])] {
+                self.selected = BTreeSet::from([key.to_owned()]);
+                self.edit("", |l| (l.area, l.surface, l.color) = (None, surface, from(color)));
+            }
+        }
         if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("outside") {
             self.car.outside();
         }
         for (source, bytes) in self.files().unwrap() {
             println!("{} {} -> {} bytes", source.name(), source.read().unwrap().len(), bytes.len());
-            if source.name().ends_with(".carbin") {
+            if source.name().ends_with(".carbin") && std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("covers") {
                 let again = carbin::Scene::parse(&bytes).unwrap();
                 for g in self.groups.values().filter(|g| wanted.contains(&g.name.to_lowercase().as_str())) {
                     let path = &self.car.stage.view.as_ref().unwrap().loaded.scene.models[*g.models.first().unwrap()].path;

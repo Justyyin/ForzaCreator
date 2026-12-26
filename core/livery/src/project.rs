@@ -35,8 +35,20 @@ pub fn read(file: &[u8]) -> Result<Project> {
         name: document["name"].as_str().unwrap_or("Untitled").into(),
         root: Layer::group("Project", children.iter().map(layer).collect()),
         header,
+        pictures: pictures(&document),
         document: Some(document),
     })
+}
+
+/// Pictures of the user; the original program passes over them.
+fn pictures(document: &Value) -> crate::own::Pictures {
+    let read = |(id, v): (&String, &Value)| {
+        let mut own = crate::own::Own::read(from_base64(v["png"].as_str()?)?).ok()?;
+        let number = |name: &str, old: usize| v[name].as_u64().map_or(old, |n| n as usize);
+        (own.colors, own.most) = (number("colors", own.colors).clamp(1, 64), number("layers", own.most).clamp(1, 3000));
+        Some((id.parse().ok()?, own))
+    };
+    document["forzacreator_pictures"].as_object().into_iter().flatten().filter_map(read).collect()
 }
 
 /// Paint as the original program stores it
@@ -146,6 +158,14 @@ pub fn write(project: &Project) -> Result<Vec<u8>> {
     if let Some(header) = &project.header {
         document.insert("source_header".into(), json!(to_base64(header)));
     }
+    let mut used = std::collections::BTreeSet::new();
+    project.root.walk(glam::DAffine2::IDENTITY, &mut Vec::new(), &mut |layer, _, _| if let Kind::Shape { logo: Some(id), .. } = &layer.kind { used.insert(*id); });
+    let own = project.pictures.iter().filter(|p| used.contains(p.0));
+    let own: Map<String, Value> = own.map(|(id, p)| (id.to_string(), json!({"png": to_base64(&p.file), "colors": p.colors, "layers": p.most}))).collect();
+    document.remove("forzacreator_pictures");
+    if !own.is_empty() {
+        document.insert("forzacreator_pictures".into(), Value::Object(own));
+    }
     document.insert("root".into(), json!({"children": children}));
     let text = serde_json::to_vec_pretty(&document).map_err(|e| Error(e.to_string()))?;
     let mut packer = GzEncoder::new(Vec::new(), Compression::default());
@@ -168,8 +188,10 @@ fn to_base64(data: &[u8]) -> String {
 fn from_base64(text: &str) -> Option<Vec<u8>> {
     let text = text.trim_end_matches('=').as_bytes();
     let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let mut places = [255u8; 256];
+    (0..64).for_each(|i| places[usize::from(LETTERS[usize::from(i)])] = i);
     for part in text.chunks(4) {
-        let values = part.iter().map(|c| LETTERS.iter().position(|l| l == c)).collect::<Option<Vec<_>>>()?;
+        let values = part.iter().map(|c| Some(usize::from(places[usize::from(*c)])).filter(|v| *v < 64)).collect::<Option<Vec<_>>>()?;
         let bits = values.iter().fold(0u32, |v, b| v << 6 | *b as u32) << (6 * (4 - part.len()));
         out.extend(&bits.to_be_bytes()[1..part.len()]);
     }

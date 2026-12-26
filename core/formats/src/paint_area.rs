@@ -80,8 +80,8 @@ pub fn assign(scene: &mut carbin::Scene, model: &str, material: &str, area: u64)
 pub enum Surface {
     /// With the grain the material already has
     Same,
-    Leather,
-    Alcantara,
+    /// Leather, Alcantara or fabric, by its place in [`COVERS`]
+    Cover(usize),
     Matte,
     Satin,
     Gloss,
@@ -92,10 +92,44 @@ pub enum Surface {
     Library(usize),
 }
 
-pub const SURFACES: [(Surface, &str); 9] = [
+/// What seats, doors and dashboards are covered with. The textures are the ones of the game's library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Leather,
+    Fabric,
+}
+
+pub struct Cover {
+    pub name: &'static str,
+    pub kind: Kind,
+    /// Quilted in diamonds
+    pub quilted: bool,
+    folder: &'static str,
+    normal: &'static str,
+    rmao: &'static str,
+}
+
+const fn cover(name: &'static str, kind: Kind, quilted: bool, folder: &'static str, normal: &'static str, rmao: &'static str) -> Cover {
+    Cover { name, kind, quilted, folder, normal, rmao }
+}
+
+const ALCANTARA: usize = 5;
+pub const COVERS: [Cover; 11] = [
+    cover("Nappa leather", Kind::Leather, false, "leather\\nappa_leather", "nappa_leather_normal_5ihgmz6", "nappa_leather_rmao_0iee71u"),
+    cover("Leather, fine grain", Kind::Leather, false, "leather\\bull_leather_small_grain", "bull_leather_small_grain_normal_6dttuvi", "bull_leather_small_grain_rmao_odt6ty7"),
+    cover("Leather, coarse grain", Kind::Leather, false, "leather\\bull_leather_large_grain", "bull_leather_large_grain_normal_gocqaxd", "bull_leather_large_grain_rmao_1pypejb"),
+    cover("Lambskin", Kind::Leather, false, "leather", "lambskin_leather_normal_7hir5zq", "lambskin_leather_rmao_f1btson"),
+    cover("Leather, diamond quilted", Kind::Leather, true, "leather", "diamond_quilt_normal_s8km669", "diamond_quilt_rmao_15grz3h"),
+    cover("Alcantara", Kind::Fabric, false, "fabrics\\alcantara_microfibre", "alcantara_microfibre_normal_h6jm4kn", "alcantara_microfibre_rmao_0sbfk04"),
+    cover("Alcantara, diamond stitched", Kind::Fabric, true, "fabrics\\alcantara_topstitch_diamond", "alcantara_topstitch_diamond_normal_gyq98y1", "alcantara_topstitch_diamond_rmao_onn72s1"),
+    cover("Fabric", Kind::Fabric, false, "fabrics", "cotton_natural_normal_94ib71e", "cotton_natural_rmao_n7sa6sf"),
+    cover("Felt", Kind::Fabric, false, "fabrics\\felt_rough", "felt_rough_normal_0jkvjyv", "felt_rough_rmao_yzmm14n"),
+    cover("Nylon webbing", Kind::Fabric, false, "fabrics\\nylon_webbing", "nylon_webbing_normal_zf1cu7p", "nylon_webbing_rmao_syqk3za"),
+    cover("Carpet", Kind::Fabric, false, "fabrics", "carpet_normal_ehnlo1f", "carpet_rmao_hwjq1i4"),
+];
+
+pub const SURFACES: [(Surface, &str); 7] = [
     (Surface::Same, "As before"),
-    (Surface::Leather, "Leather"),
-    (Surface::Alcantara, "Alcantara"),
     (Surface::Matte, "Matte"),
     (Surface::Satin, "Satin"),
     (Surface::Gloss, "Gloss"),
@@ -133,14 +167,13 @@ pub fn is_paint(base: &str) -> bool {
 
 /// Grain of the library, for materials that do not name their own
 fn grain(surface: Surface, base: &str) -> Option<[String; 2]> {
-    let pair = |folder: &str, a: &str, b: &str| Some([a, b].map(|f| format!("{TEXTURES}{folder}\\swatches\\{f}.swatchbin")));
-    match surface {
-        Surface::Leather => pair("leather\\nappa_leather", "nappa_leather_normal_5ihgmz6", "nappa_leather_rmao_0iee71u"),
-        Surface::Alcantara => pair("fabrics\\alcantara_microfibre", "alcantara_microfibre_normal_h6jm4kn", "alcantara_microfibre_rmao_0sbfk04"),
-        Surface::Same if base.contains("leather") => grain(Surface::Leather, base),
-        Surface::Same if base.contains("fabric") || base.contains("alcantara") => grain(Surface::Alcantara, base),
-        _ => None,
-    }
+    let cover = match surface {
+        Surface::Cover(i) => COVERS.get(i)?,
+        Surface::Same if base.contains("leather") => &COVERS[0],
+        Surface::Same if base.contains("fabric") || base.contains("alcantara") => &COVERS[ALCANTARA],
+        _ => return None,
+    };
+    Some([cover.normal, cover.rmao].map(|f| format!("{TEXTURES}{}\\swatches\\{f}.swatchbin", cover.folder)))
 }
 
 /// Makes a material take the paint of the car. `color` is what it shows until the car is painted, as stored (linear);
@@ -179,7 +212,7 @@ pub fn make_paint(bundle: &mut OwnedBundle, material: &str, surface: Surface, co
         Surface::Metallic => Some((0.02, 0.6)),
         Surface::Pearl => Some((0.02, 0.25)),
         Surface::TwoTone => Some((0.02, 0.6)),
-        Surface::Same | Surface::Leather | Surface::Alcantara | Surface::Library(_) => None,
+        Surface::Same | Surface::Cover(_) | Surface::Library(_) => None,
     };
     if let Some((rough, flakes)) = lacquer {
         set(COAT_ROUGHNESS, Value::Float(rough));
@@ -201,6 +234,7 @@ pub fn make_paint(bundle: &mut OwnedBundle, material: &str, surface: Surface, co
     } else {
         let texture = |hash: u32| own.list.iter().find(|p| p.hash == hash).map(|p| p.value.clone()).filter(|_| surface == Surface::Same);
         let library = grain(surface, &base);
+        let fabric = matches!(surface, Surface::Cover(i) if COVERS.get(i).is_some_and(|c| c.kind == Kind::Fabric));
         for (i, hash) in [NORMAL, SURFACE].into_iter().enumerate() {
             let named = library.as_ref().map(|g| Value::Texture { path: g[i].clone(), hash: 0 });
             if let Some(value) = texture(hash).or(named) {
@@ -214,7 +248,7 @@ pub fn make_paint(bundle: &mut OwnedBundle, material: &str, surface: Surface, co
             Some(Value::Float(v)) if surface == Surface::Same => *v,
             _ => other,
         };
-        set(ROUGHNESS, Value::Float(number(ROUGHNESS, if surface == Surface::Alcantara { 0.5 } else { 0.32 })));
+        set(ROUGHNESS, Value::Float(number(ROUGHNESS, if fabric { 0.5 } else { 0.32 })));
         set(STRENGTH, Value::Float(number(STRENGTH, 1.3)));
     }
     set(COLOR, Value::Color(color.extend(1.0)));
@@ -270,12 +304,13 @@ mod tests {
             ..Geometry::default()
         };
         let mut bundle = builder::build(&[Object::new(seat)], &Options::new(Game::Fh6)).unwrap();
-        make_paint(&mut bundle, "leather", Surface::Leather, Vec3::new(0.5, 0.0, 0.0), Vec3::ONE).unwrap();
+        make_paint(&mut bundle, "leather", Surface::Cover(0), Vec3::new(0.5, 0.0, 0.0), Vec3::ONE).unwrap();
         let model = model::parse(&bundle.write().unwrap()).unwrap();
         let material = model.materials.iter().find(|m| m.name == "leather").unwrap();
         assert!(is_paint(material.base.as_deref().unwrap()));
         assert_eq!(material.parameters.len(), 8);
-        for (surface, _) in SURFACES {
+        assert_eq!(COVERS[ALCANTARA].name, "Alcantara");
+        for surface in SURFACES.map(|s| s.0).into_iter().chain((0..COVERS.len()).map(Surface::Cover)) {
             make_paint(&mut bundle, "leather", surface, Vec3::ONE, Vec3::X).unwrap();
             assert!(model::parse(&bundle.write().unwrap()).unwrap().warnings.is_empty());
         }

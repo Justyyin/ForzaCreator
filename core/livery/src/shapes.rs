@@ -55,6 +55,8 @@ pub struct Library {
     /// The exact shapes are loaded
     pub complete: bool,
     pub logos: Logos,
+    /// Pictures of the user as they are shown
+    pub own: HashMap<u32, Arc<Picture>>,
     /// Game whose logos are shown
     pub game: String,
 }
@@ -131,7 +133,7 @@ impl Library {
     }
 
     pub fn logo(&self, id: u32) -> Option<Arc<Picture>> {
-        self.logos.picture(&self.game, id)
+        self.own.get(&id).cloned().or_else(|| self.logos.picture(&self.game, id))
     }
 
     /// The outline, or a frame for shapes that are not known here

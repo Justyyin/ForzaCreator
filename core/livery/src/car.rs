@@ -113,7 +113,7 @@ pub fn open(file: &[u8], header: Option<Vec<u8>>) -> Result<Project> {
         Ok((raw, block)) if raw.starts_with(b"vlrc") => {
             let name = header.as_deref().and_then(game::header_name).unwrap_or("Livery".into());
             let livery = Livery::parse(raw, block)?;
-            Ok(Project { name, root: livery.root(), paint: livery.paint(), livery: Some(Shared(Arc::new(livery))), header, document: None })
+            Ok(Project { pictures: Default::default(), name, root: livery.root(), paint: livery.paint(), livery: Some(Shared(Arc::new(livery))), header, document: None })
         }
         _ => game::read(file, header),
     }

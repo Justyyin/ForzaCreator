@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Picture {
     pub size: [usize; 2],
     pub rgba: Vec<u8>,
