@@ -9,6 +9,7 @@ use crate::{
 };
 use forzacreator_formats::{
     glam::{Mat4, Quat, Vec2, Vec3, Vec4},
+    material::{Finish, Maps},
     lamps,
     model::{Bone, Mesh, normal_matrix},
     neon::{Colors, Neon},
@@ -46,10 +47,14 @@ pub struct Options {
     pub skeleton: bool,
     /// One color for everything instead of materials and textures.
     pub single_color: bool,
+    /// Shows carbon, leather, metal and fabric as such
+    pub structure: bool,
     pub color: [f32; 3],
     pub paint: [f32; 3],
     pub opacity: f32,
     pub tires: bool,
+    /// Shows the discs with blurred spokes, as the game does while the car drives
+    pub blurred_rims: bool,
     pub scene_light: bool,
     pub fully_lit: bool,
     /// Degrees, horizontal and vertical
@@ -200,10 +205,12 @@ impl Default for Options {
             physics: false,
             skeleton: false,
             single_color: false,
+            structure: true,
             color: [0.5; 3],
             paint: [0.62, 0.05, 0.07],
             opacity: 1.0,
             tires: true,
+            blurred_rims: false,
             scene_light: true,
             fully_lit: false,
             light: SCENES[0].1.light,
@@ -317,6 +324,11 @@ impl View {
             && (!mesh.is_proxy() || self.options.helpers)
     }
 
+    /// Whether the mesh belongs into the picture right now; the selected one always does.
+    fn drawn(&self, id: MeshId) -> bool {
+        self.options.blurred_rims || !self.mesh(id).is_blur() || self.is_selected(id)
+    }
+
     pub fn has_lod(&self, lod: u8) -> bool {
         let scene = &self.loaded.scene;
         scene.instances.iter().filter(|i| self.instance_listed(i)).any(|i| {
@@ -391,6 +403,7 @@ impl View {
         self.extra_lines(&mut lines);
         let draws: Vec<Draw> = self
             .visible()
+            .filter(|&id| self.drawn(id))
             .filter(|id| options.glass || !self.loaded.looks[self.loaded.scene.instances[id.0].model][id.1].transparent)
             .map(|id| {
                 let model = self.loaded.scene.instances[id.0].model;
@@ -450,12 +463,14 @@ impl View {
                 } else if look.car_paint {
                     options.paint
                 } else {
-                    match look.color {
-                        Some(c) => c.to_array(),
+                    match look.color.or(look.fallback.filter(|_| !glass)) {
+                        Some(c) => shown(c),
                         None if glass => [0.25, 0.29, 0.32],
                         None => [0.7; 3],
                     }
                 };
+                let tint = look.color.filter(|_| !look.car_paint).map_or([1.0; 3], shown);
+                let plain = options.single_color || !options.structure;
                 let alpha = options.opacity * if glass { look.alpha } else { 1.0 };
                 let shiny = glass || (look.car_paint && !options.single_color);
                 Draw {
@@ -469,6 +484,14 @@ impl View {
                         .as_ref()
                         .filter(|_| !options.single_color)
                         .map(|t| t.to_lowercase()),
+                    tint,
+                    finish: if plain { Finish::Plain } else { look.finish },
+                    // Tires and brake discs are drawn around their axis.
+                    radii: match look.finish {
+                        Finish::Tire | Finish::Rotor => radii(mesh),
+                        _ => [0.0; 2],
+                    },
+                    maps: if plain { Maps::default() } else { look.maps.clone() },
                     selected: selected && options.fill,
                     transparent: alpha < 1.0,
                 }
@@ -649,7 +672,7 @@ impl View {
     pub fn pick(&self, point: Vec2, aspect: f32) -> Option<MeshId> {
         let (origin, direction) = self.camera.ray(point, aspect);
         let mut best = (f32::INFINITY, None);
-        for id in self.visible().filter(|id| self.loaded.scene.instances[id.0].wheel.is_none()) {
+        for id in self.visible().filter(|id| self.drawn(*id) && self.loaded.scene.instances[id.0].wheel.is_none()) {
             let inverse = self.transform(id).inverse();
             if !inverse.is_finite() {
                 continue;
@@ -730,6 +753,11 @@ fn pyramid(place: Mat4, radius: f32, height: f32, color: [f32; 4], lines: &mut V
 fn collision(definition: &Definition, lines: &mut Vec<LineVertex>) {
     const COLOR: [f32; 4] = [0.45, 1.0, 0.55, 0.9];
     let center = definition.centre;
+    let cross = |p: Vec3, lines: &mut Vec<LineVertex>| {
+        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+            push_line(p - axis * 0.015, p + axis * 0.015, COLOR, lines);
+        }
+    };
     for shape in &definition.shapes {
         match shape {
             Shape::Box(half) => box_lines(-*half, *half, |p| center + p, COLOR, lines),
@@ -743,16 +771,22 @@ fn collision(definition: &Definition, lines: &mut Vec<LineVertex>) {
                     (0..STEPS).for_each(|i| push_line(at(i), at(i + 1), COLOR, lines));
                 }
             }
-            Shape::ConvexHull(points) | Shape::PointCloud(points) => {
-                for p in points {
-                    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-                        push_line(*p - axis * 0.015, *p + axis * 0.015, COLOR, lines);
-                    }
-                }
-            }
+            Shape::ConvexHull(points) => points.iter().for_each(|p| cross(*p, lines)),
+            Shape::PointCloud(points) => points.iter().for_each(|p| cross(p.truncate(), lines)),
         }
     }
     definition.children.iter().for_each(|child| collision(child, lines));
+}
+
+/// Materials hold linear light; the picture is made of colors as a screen shows them.
+fn shown(color: Vec3) -> [f32; 3] {
+    color.to_array().map(|c| if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 })
+}
+
+/// Smallest and largest distance from the axis of a wheel
+fn radii(mesh: &Mesh) -> [f32; 2] {
+    let all = mesh.positions.iter().map(|p| p.y.hypot(p.z));
+    all.fold([f32::MAX, 0.0], |r, d| [r[0].min(d), r[1].max(d)])
 }
 
 /// 20 x 20 m on the ground, one line per meter.

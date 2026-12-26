@@ -44,7 +44,8 @@ pub enum Shape {
     Sphere(f32),
     Box(Vec3),
     ConvexHull(Vec<Vec3>),
-    PointCloud(Vec<Vec3>),
+    /// Points with their margin, which the game's own files carry as a fourth value
+    PointCloud(Vec<Vec4>),
 }
 impl Default for Shape {
     fn default() -> Self {
@@ -142,8 +143,13 @@ fn shape(c: &mut Codec, shape: &mut Shape) -> Result<()> {
                 return err(format!("A point cloud cannot have {bytes} bytes"));
             }
             c.entries(points, bytes / if four { 16 } else { 12 }, |c, p| {
-                c.vec3(p)?;
-                if four { c.f32(&mut 0.0) } else { Ok(()) }
+                if four {
+                    return c.vec4(p);
+                }
+                let mut place = p.truncate();
+                c.vec3(&mut place)?;
+                *p = place.extend(MARGIN);
+                Ok(())
             })
         }
     }
@@ -156,6 +162,8 @@ pub enum Mode {
     ConvexHull,
 }
 
+/// What most points of the game's own files have
+const MARGIN: f32 = 0.0001;
 /// Smallest size and inertia; zero would make the game divide by it.
 const MINIMUM: f32 = 0.001;
 
@@ -178,7 +186,7 @@ pub fn generate(vertices: &[Vec3], version: u32, kind: i32, mode: Mode, points: 
     };
     let shape = match mode {
         Mode::Box => Shape::Box(half_extents),
-        Mode::PointCloud => Shape::PointCloud(sample(vertices, points)),
+        Mode::PointCloud => Shape::PointCloud(sample(vertices, points).into_iter().map(|p| p.extend(MARGIN)).collect()),
         Mode::ConvexHull => Shape::ConvexHull(sample(vertices, points)),
     };
     Ok(Definition {

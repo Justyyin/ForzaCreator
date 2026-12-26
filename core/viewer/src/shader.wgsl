@@ -38,6 +38,12 @@ struct Draw {
     color: vec4<f32>,
     // x: specular strength, y: shininess, z: use texture, w: selected
     surface: vec4<f32>,
+    // x: what it is made of, see FINISH; y, z: inner and outer radius; w: roughness, or -1
+    made: vec4<f32>,
+    // xy: repeats of the texture, z: strength of the relief, w: change of the roughness
+    detail: vec4<f32>,
+    // Whether there are textures for relief, roughness, holes and glow
+    maps: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var shadow_map: texture_depth_2d;
@@ -47,6 +53,10 @@ struct Draw {
 @group(1) @binding(0) var<uniform> draw: Draw;
 @group(2) @binding(0) var diffuse_texture: texture_2d<f32>;
 @group(2) @binding(1) var diffuse_sampler: sampler;
+@group(2) @binding(2) var normal_texture: texture_2d<f32>;
+@group(2) @binding(3) var surface_texture: texture_2d<f32>;
+@group(2) @binding(4) var alpha_texture: texture_2d<f32>;
+@group(2) @binding(5) var glow_texture: texture_2d<f32>;
 
 const SOLID = 0.0;
 const RENDERED = 1.0;
@@ -202,17 +212,206 @@ struct Vertex {
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
+    // Place and direction on the part itself, so that patterns turn with it
+    @location(3) place: vec3<f32>,
+    @location(4) way: vec3<f32>,
 }
 
 @vertex
 fn mesh_vertex(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) uv: vec2<f32>) -> Vertex {
     let world = draw.world * vec4(position, 1.0);
-    return Vertex(frame.view_projection * world, world.xyz, (draw.normal * vec4(normal, 0.0)).xyz, uv);
+    return Vertex(frame.view_projection * world, world.xyz, (draw.normal * vec4(normal, 0.0)).xyz, uv, position, normal);
 }
 
 @vertex
 fn shadow_vertex(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
     return frame.view_projection * draw.world * vec4(position, 1.0);
+}
+
+// FINISH, in the order of the program
+const CARBON = 1.0;
+const LEATHER = 2.0;
+const FABRIC = 3.0;
+const BRUSHED = 4.0;
+const METAL = 5.0;
+const CHROME = 6.0;
+const RUBBER = 7.0;
+const TIRE = 8.0;
+const ROTOR = 9.0;
+const FORGED = 10.0;
+
+// Weave of carbon in 2 x 2 twill. xy: tilt of the thread, z: brightness, w: how much of it can be seen
+fn twill(p: vec2<f32>, pixel: f32) -> vec4<f32> {
+    let q = p / 0.0042;
+    let cell = floor(q);
+    let f = q - cell - 0.5;
+    let warp = (cell.x + cell.y) - 4.0 * floor((cell.x + cell.y) / 4.0) < 2.0;
+    let across = select(f.y, f.x, warp);
+    let along = select(f.x, f.y, warp);
+    // The threads bend up in the middle and dive below the others at their ends.
+    let tilt = select(vec2(along * 0.22, across * 1.1), vec2(across * 1.1, along * 0.22), warp);
+    let gap = 1.0 - smoothstep(0.36, 0.5, abs(across)) * 0.75;
+    let fibres = 0.85 + 0.3 * soft(select(vec2(q.x * 1.5, q.y * 14.0), vec2(q.x * 14.0, q.y * 1.5), warp));
+    return vec4(tilt, select(0.5, 1.5, warp) * gap * fibres, 1.0 - smoothstep(0.35, 1.1, pixel / 0.0042));
+}
+
+// Forged carbon: short chips pressed in every direction. xy: tilt, z: brightness, w: how much can be seen
+fn chips(p: vec2<f32>, pixel: f32) -> vec4<f32> {
+    let q = p / 0.015;
+    let cell = floor(q);
+    var near = 9.0;
+    var second = 9.0;
+    var way = vec2(1.0, 0.0);
+    var id = 0.0;
+    var at = vec2(0.0);
+    for (var i = 0; i < 25; i++) {
+        let other = cell + vec2(f32(i % 5) - 2.0, f32(i / 5) - 2.0);
+        let angle = hash2(other + 3.0) * 6.2831853;
+        let d = vec2(cos(angle), sin(angle));
+        let offset = q - other - vec2(hash2(other), hash2(other + 17.0));
+        // Longer than wide, with torn edges
+        let along = dot(offset, d);
+        let across = dot(offset, vec2(-d.y, d.x));
+        let torn = (soft(offset * 5.0 + other) - 0.5) * 0.28;
+        let far = max(abs(along) * 0.5, abs(across) * 1.7) + torn + hash2(other + 41.0) * 0.35;
+        if far < near {
+            second = near;
+            near = far;
+            way = d;
+            id = hash2(other + 71.0);
+            at = vec2(along, across);
+        } else {
+            second = min(second, far);
+        }
+    }
+    let fibre = soft(vec2(at.x * 1.6, at.y * 34.0) + id * 50.0);
+    let edge = smoothstep(0.0, 0.07, second - near);
+    let lean = vec2(-way.y, way.x) * (0.55 * (id - 0.5) + 0.35 * (fibre - 0.5)) + way * 0.35 * (hash2(vec2(id, 5.0)) - 0.5);
+    return vec4(lean, mix(0.35, 1.0, edge) * (0.52 + 0.75 * id * id + 0.36 * fibre), 1.0 - smoothstep(0.30, 1.0, pixel / 0.015));
+}
+
+// Folds between the grains of leather
+fn grain(p: vec2<f32>) -> f32 {
+    let q = p / 0.0016;
+    let cell = floor(q);
+    var near = 9.0;
+    var second = 9.0;
+    for (var i = 0; i < 9; i++) {
+        let other = cell + vec2(f32(i % 3) - 1.0, f32(i / 3) - 1.0);
+        let d = length(other + vec2(hash2(other), hash2(other + 17.0)) - q);
+        second = min(second, max(d, near));
+        near = min(near, d);
+    }
+    return smoothstep(0.0, 0.55, second - near);
+}
+
+// Tire or brake disc, drawn around the axis (X). xyz: change of the normal, w: brightness
+fn turned_part(kind: f32, place: vec3<f32>, way: vec3<f32>, pixel: f32) -> vec4<f32> {
+    let radius = length(place.yz);
+    let outward = vec3(0.0, place.yz / max(radius, 1e-4));
+    let around = vec3(0.0, -outward.z, outward.y);
+    let turn = atan2(place.z, place.y) / 6.2831853;
+    let t = clamp((radius - draw.made.y) / max(draw.made.z - draw.made.y, 1e-4), 0.0, 1.0);
+    if kind == ROTOR {
+        // Fine rings from the pads on the face, plain metal in the middle and at the edge
+        let seen = 1.0 - smoothstep(0.0004, 0.003, pixel);
+        let face = smoothstep(0.75, 0.95, abs(way.x));
+        let ring = soft(vec2(radius * 2600.0, 3.0)) * 0.6 + soft(vec2(radius * 700.0, 9.0)) * 0.4 - 0.5;
+        let worn = smoothstep(0.40, 0.46, t) * smoothstep(0.995, 0.97, t) * face;
+        return vec4(outward * ring * 0.25 * seen * worn, mix(0.55, 1.05, worn) + ring * 0.35 * seen * worn);
+    }
+    let seen = 1.0 - smoothstep(0.0015, 0.006, pixel);
+    let side = smoothstep(0.55, 0.9, abs(way.x));
+    var tilt = vec3(0.0);
+    var shade = 1.0;
+    // Sidewall: rim guard, rings and a band of fine ribs
+    let e = 0.004;
+    let h = tire_wall(t, turn, radius);
+    tilt += -outward * (tire_wall(t + e, turn, radius) - h) * 2.2 * side;
+    tilt += -around * (tire_wall(t, turn + 0.0002, radius) - h) * 2.0 * side;
+    // Tread: slanted grooves between the rings that run around
+    let count = 64.0;
+    let across = place.x / max(draw.made.z * 0.86, 1e-3);
+    let slant = turn * count + abs(across - 0.45) * 5.5;
+    let wave = abs(fract(slant) - 0.5);
+    let groove = smoothstep(0.045, 0.085, wave);
+    let sipe = smoothstep(0.012, 0.03, abs(fract(slant * 3.0 + 0.17) - 0.5));
+    let tread = 1.0 - side;
+    shade *= mix(1.0, mix(0.30, 1.0, groove) * mix(0.72, 1.0, sipe), tread * seen);
+    shade *= mix(1.0, 0.86 + 0.28 * h, side);
+    shade *= 0.92 + 0.16 * soft(vec2(turn * 900.0, t * 40.0)) * seen;
+    return vec4(tilt * seen, shade);
+}
+
+// Height of the sidewall. t: from the rim to the tread
+fn tire_wall(t: f32, turn: f32, radius: f32) -> f32 {
+    var h = smoothstep(0.05, 0.08, t) - smoothstep(0.15, 0.18, t);
+    for (var i = 0; i < 3; i++) {
+        let at = 0.26 + f32(i) * 0.022;
+        h += 0.35 * (smoothstep(at, at + 0.005, t) - smoothstep(at + 0.009, at + 0.014, t));
+    }
+    let band = smoothstep(0.66, 0.67, t) * (1.0 - smoothstep(0.80, 0.81, t));
+    let ribs = smoothstep(0.15, 0.4, abs(fract(turn * 360.0) - 0.5));
+    // The band is broken where a name would stand.
+    let gap = step(0.18, abs(fract(turn * 2.0) - 0.5));
+    return h + band * ribs * gap * 0.35;
+}
+
+struct Structure {
+    // Change of the normal on the part, brightness, roughness
+    tilt: vec3<f32>,
+    shade: f32,
+}
+
+// The structure seen from the three sides of the part; the side that faces the surface counts most.
+fn structure(kind: f32, place: vec3<f32>, way: vec3<f32>, pixel: f32) -> Structure {
+    var weight = pow(abs(way), vec3(select(6.0, 14.0, kind == CARBON || kind == FORGED)));
+    weight /= weight.x + weight.y + weight.z;
+    var result = Structure(vec3(0.0), 0.0);
+    for (var side = 0; side < 3; side++) {
+        let w = weight[side];
+        if w < 0.02 {
+            continue;
+        }
+        let u = (side + 1) % 3;
+        let v = (side + 2) % 3;
+        let p = vec2(place[u], place[v]);
+        var tilt = vec2(0.0);
+        var shade = 1.0;
+        if kind == CARBON {
+            // Woven diagonally to the car, as it is laid
+            let turned = vec2(p.x + p.y, p.y - p.x) * 0.7071;
+            let t = twill(turned, pixel);
+            tilt = vec2(t.x - t.y, t.x + t.y) * 0.7071 * t.w;
+            shade = mix(1.0, t.z, t.w);
+        } else if kind == FORGED {
+            let t = chips(p, pixel);
+            tilt = t.xy * t.w;
+            shade = mix(1.0, t.z, t.w);
+        } else if kind == LEATHER {
+            let seen = 1.0 - smoothstep(0.0005, 0.0016, pixel);
+            let e = 0.0003;
+            let h = grain(p);
+            tilt = vec2(h - grain(p + vec2(e, 0.0)), h - grain(p + vec2(0.0, e))) * 0.2 * seen;
+            shade = mix(1.0, 0.8 + 0.22 * h, seen);
+        } else if kind == FABRIC {
+            let seen = 1.0 - smoothstep(0.0006, 0.002, pixel);
+            shade = 1.0 + (soft(p * 1100.0) * 0.55 + soft(p * 260.0) * 0.45 - 0.5) * 0.9 * seen + (soft(p * 45.0) - 0.5) * 0.25;
+        } else if kind == BRUSHED {
+            let seen = 1.0 - smoothstep(0.002, 0.01, pixel);
+            let line = soft(vec2(p.x * 1700.0, p.y * 22.0)) - 0.5;
+            tilt = vec2(line * 0.22, 0.0) * seen;
+            shade = 1.0 + line * 0.35 * seen;
+        } else {
+            shade = 1.0;
+        }
+        var turned = vec3(0.0);
+        turned[u] = tilt.x;
+        turned[v] = tilt.y;
+        result.tilt += turned * w;
+        result.shade += shade * w;
+    }
+    return result;
 }
 
 @fragment
@@ -221,7 +420,18 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
         discard;
     }
     var base = draw.color;
-    let texel = textureSample(diffuse_texture, diffuse_sampler, v.uv);
+    let uv = v.uv * draw.detail.xy;
+    let texel = textureSample(diffuse_texture, diffuse_sampler, uv);
+    let relief = textureSample(normal_texture, diffuse_sampler, uv);
+    let coat = textureSample(surface_texture, diffuse_sampler, uv).rgb;
+    let hole = textureSample(alpha_texture, diffuse_sampler, uv).r;
+    let shine_through = textureSample(glow_texture, diffuse_sampler, uv).rgb;
+    // Directions of the texture on the surface, as the relief needs them
+    let dp1 = dpdx(v.world);
+    let dp2 = dpdy(v.world);
+    let du1 = dpdx(v.uv);
+    let du2 = dpdy(v.uv);
+    let rounded = max(length(dpdx(normalize(v.normal))), length(dpdy(normalize(v.normal))));
     if frame.extra.z > 0.5 && v.world.y < frame.ground.w - 0.002 {
         discard;
     }
@@ -230,8 +440,12 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
         if draw.surface.z > 1.5 && texel.a < 0.5 {
             discard;
         }
-        base = vec4(texel.rgb, base.a);
+        base = vec4(texel.rgb * base.rgb, base.a);
     }
+    if draw.maps.z > 0.5 && hole < 0.5 {
+        discard;
+    }
+    let pixel = max(length(dpdx(v.place)), length(dpdy(v.place)));
     let view = normalize(frame.eye.xyz - v.world);
     // Triangles are drawn from both sides, so the normal is turned towards the viewer.
     var n = normalize(v.normal);
@@ -256,23 +470,85 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
 
     // Rain makes everything glossy and darker. Snow stays off the model.
     let drops = rain() * smoothstep(0.55, 0.8, cloudy(v.world * 70.0)) * 0.5;
-    let color = linear(base.rgb) * (1.0 - 0.3 * rain());
+    let kind = draw.made.x;
+    var made = Structure(vec3(0.0), 1.0);
+    if kind >= CARBON && kind <= BRUSHED || kind == FORGED {
+        made = structure(kind, v.place, normalize(v.way), pixel);
+    }
+    if kind == TIRE || kind == ROTOR {
+        let part = turned_part(kind, v.place, normalize(v.way), pixel);
+        made = Structure(part.xyz, part.w);
+    }
+    let color = linear(base.rgb) * made.shade * (1.0 - 0.3 * rain());
     let shininess = draw.surface.y;
-    let polished = max(clamp((shininess - 32.0) / 48.0, 0.0, 1.0), rain() * 0.75);
+    var gloss_of = clamp((shininess - 32.0) / 48.0, 0.0, 1.0);
+    if kind == CARBON || kind == FORGED { gloss_of = 1.0; }
+    if kind == LEATHER { gloss_of = 0.28; }
+    if kind == FABRIC || kind == RUBBER || kind == TIRE { gloss_of = 0.0; }
+    if kind == BRUSHED { gloss_of = 0.5; }
+    if kind == METAL { gloss_of = 0.68; }
+    if kind == CHROME { gloss_of = 1.0; }
+    if kind == TIRE { gloss_of = 0.12; }
+    if kind == ROTOR { gloss_of = 0.62; }
+    var metal = select(0.0, 1.0, kind >= BRUSHED && kind <= CHROME || kind == ROTOR);
+    var covered = 1.0;
+    if draw.maps.y > 0.5 {
+        gloss_of = 1.0 - smoothstep(0.05, 0.75, clamp(coat.r + draw.detail.w, 0.0, 1.0));
+        metal = coat.g;
+        covered = coat.b;
+    } else if draw.made.w >= 0.0 {
+        gloss_of = max(1.0 - smoothstep(0.05, 0.75, draw.made.w), gloss_of * 0.5);
+    }
+    // Small bends would sparkle, so they are taken as roughness.
+    gloss_of *= 1.0 - 0.6 * smoothstep(0.25, 1.2, rounded);
+    let polished = max(gloss_of, rain() * 0.75);
     n = normalize(n + (vec3(cloudy(v.world * 90.0), cloudy(v.world * 90.0 + 9.0), cloudy(v.world * 90.0 + 21.0)) - 0.5) * drops);
+    // The clear coat of carbon stays smooth; below it every thread has its own direction.
+    let smooth_way = n;
+    if made.tilt.x != 0.0 || made.tilt.y != 0.0 || made.tilt.z != 0.0 {
+        n = normalize(n + (draw.normal * vec4(made.tilt, 0.0)).xyz);
+    }
+    if draw.maps.x > 0.5 {
+        let across = cross(dp2, n);
+        let along = cross(n, dp1);
+        let t = across * du1.x + along * du2.x;
+        let b = across * du1.y + along * du2.y;
+        let size = max(dot(t, t), dot(b, b));
+        if size > 1e-20 {
+            let slope = (relief.xy * 2.0 - 1.0) * draw.detail.z;
+            n = normalize(n + (t * slope.x + b * slope.y) / sqrt(size));
+        }
+    }
     let to_light = -normalize(frame.light.xyz);
     let facing = max(dot(n, to_light), 0.0);
     let lit = facing * shadow_at(v.world, n) * frame.light.w * frame.sun.w;
     // Close to the ground less light comes from the sides.
     let height = clamp((v.world.y - frame.ground.w) / 0.5, 0.0, 1.0);
-    let occlusion = mix(mix(0.55, 0.85, n.y * 0.5 + 0.5), 1.0, height);
+    let occlusion = mix(mix(0.55, 0.85, n.y * 0.5 + 0.5), 1.0, height) * covered;
     var result = color * (surroundings(n, 0.0) * 1.15 * occlusion + linear(frame.sun.rgb) * lit * 1.35);
     result += lamps(v.world, n, view, polished, color);
+    // Metal has hardly a color of its own; it shows what is around it.
+    var metallic = vec3(0.0);
+    if metal > 0.01 {
+        let around = surroundings(reflect(-view, n), polished);
+        let shine = pow(max(dot(n, normalize(to_light + view)), 0.0), mix(30.0, 300.0, polished)) * lit * mix(0.8, 3.0, polished);
+        let tint = max(linear(base.rgb) * made.shade * 1.5, vec3(0.01));
+        metallic = tint * (around * occlusion * 1.1 + linear(frame.sun.rgb) * shine) + color * (0.15 + 0.3 * lit) + lamps(v.world, n, view, polished, color);
+    }
+    if kind == CARBON || kind == FORGED {
+        let sheen = pow(max(dot(n, normalize(to_light + view)), 0.0), 14.0) * lit * 0.35;
+        result += (linear(frame.sun.rgb) * sheen + surroundings(reflect(-view, n), 0.35) * 0.10) * made.shade * vec3(0.55, 0.57, 0.6);
+        n = smooth_way;
+    }
     let half_way = normalize(to_light + view);
     let gloss = pow(max(dot(n, half_way), 0.0), mix(24.0, 420.0, polished)) * mix(0.18, 3.0, polished);
     let fresnel = mix(0.03, 0.05, polished) + 0.95 * pow(1.0 - max(dot(n, view), 0.0), 5.0) * mix(0.22, 1.0, polished);
     let reflected = surroundings(reflect(-view, n), polished);
     result += reflected * fresnel * mix(occlusion, 1.0, polished) + linear(frame.sun.rgb) * gloss * lit * 0.5;
+    result = mix(result, metallic, metal);
+    if draw.maps.w > 0.5 {
+        result += linear(shine_through) * 1.2;
+    }
     let alpha = clamp(base.a + fresnel * polished * (1.0 - base.a), 0.0, 1.0);
     return mark(vec4(in_fog(finish(result, v.clip.xy), v.world), alpha));
 }

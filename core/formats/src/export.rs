@@ -57,7 +57,7 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, kind: Kind, car_paint:
             None => {
                 let leaf = file_name(&mesh.material_name);
                 let name = unique(&mut names, clean(leaf.strip_suffix(".materialbin").unwrap_or(leaf)));
-                let color = if look.car_paint { Vec3::from(car_paint) } else { look.color.unwrap_or(Vec3::splat(0.8)) };
+                let color = if look.car_paint { Vec3::from(car_paint) } else { look.color.or(look.fallback.filter(|_| look.diffuse_texture.is_none())).unwrap_or(Vec3::splat(0.8)) };
                 surfaces.push(Surface { name: name.clone(), color, opacity: look.alpha, texture: look.diffuse_texture.clone().filter(|_| choice.textures) });
                 known.insert(key, name.clone());
                 name

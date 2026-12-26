@@ -6,7 +6,6 @@ use egui_phosphor::regular as icon;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Page {
     Home,
-    FirstModGuide,
     Viewer,
     Carbin,
     Lights,
@@ -37,6 +36,8 @@ pub enum Page {
     Bake,
     Batch,
     Backups,
+    /// Older settings may still name the guide that is no longer there.
+    #[serde(alias = "FirstModGuide")]
     Tutorials,
     Update,
     Support,
@@ -66,8 +67,7 @@ const fn tool(
 }
 
 pub const TOOLS: &[Tool] = &[
-    tool(Page::Home, "Home", icon::HOUSE, "Start page with recent files and the first mod guide", "start recent", true),
-    tool(Page::FirstModGuide, "First Mod Guide", icon::GRADUATION_CAP, "Step by step from the game files to a finished mod", "beginner wizard tutorial help steps", true),
+    tool(Page::Home, "Home", icon::HOUSE, "Start page with recent files and all tools", "start recent", true),
     tool(Page::Viewer, "3D Viewer", icon::CUBE, "Open cars and models, look at them, export OBJ or FBX", "view preview model car zip modelbin export screenshot", true),
     tool(Page::Carbin, "Carbin Editor", icon::STACK, "Parts, models, paths and weather flags of a car", "carbin parts scene upgrade rain snow dirt", true),
     tool(Page::Lights, "Lights Editor", icon::LIGHTBULB, "Head, tail and brake lights of a car", "lights lamps attachments presets", true),
@@ -100,7 +100,7 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::Backups, "Backups", icon::CLOCK_COUNTER_CLOCKWISE, "See and restore the copies of changed files", "backup restore undo original recover", true),
     tool(Page::Setup, "Game Setup", icon::FOLDER, "Tell the app where your Forza games are installed", "game folder path install setup", true),
     tool(Page::Settings, "Settings", icon::GEAR, "Appearance, behaviour and game folders", "settings options theme", true),
-    tool(Page::Tutorials, "Tutorials", icon::BOOK_OPEN, "How every tool works, and the Errors FAQ with every error and its fix", "docs documentation help manual errors faq warning failed problem", true),
+    tool(Page::Tutorials, "Help", icon::BOOK_OPEN, "How every tool works, and the Errors FAQ with every error and its fix", "docs documentation help manual errors faq warning failed problem", true),
     tool(Page::Support, "Support", icon::CHATS_CIRCLE, "Get help on Discord", "help discord", true),
     tool(Page::Update, "Update", icon::ARROWS_CLOCKWISE, "Check for a new version", "update version", true),
 ];
@@ -186,7 +186,6 @@ pub enum Nav {
 
 pub const NAVIGATION: &[Nav] = &[
     Nav::Item(Page::Home),
-    Nav::Item(Page::FirstModGuide),
     Nav::Item(Page::Project),
     Nav::Item(Page::Assistant),
     Nav::Item(Page::Viewer),
@@ -226,18 +225,11 @@ pub const NAVIGATION: &[Nav] = &[
     Nav::Item(Page::Bxml),
     Nav::Item(Page::CarSceneXml),
     Nav::Item(Page::StringTables),
+    Nav::Item(Page::Update),
 ];
 
-/// Entries at the lower end of the list, above Discord and Settings
-pub const NAVIGATION_END: &[Nav] = &[
-    Nav::Group {
-        title: "Help",
-        icon: icon::QUESTION,
-        hint: "Documentation and updates",
-        pages: &[Page::Tutorials, Page::Update],
-    },
-    Nav::Item(Page::Support),
-];
+/// Pages that are opened from the settings
+pub const IN_SETTINGS: &[Page] = &[Page::Tutorials, Page::Support];
 
 /// Tiles of the start page with their own texts.
 pub const TILES: [(Page, &str); 6] = [
@@ -271,25 +263,6 @@ pub const LEGAL: [(&str, &str); 5] = [
     ("Guides and third-party tools", "The guides and links in this tool describe how users can make changes to their own devices and game installations. Tools and downloads come from third parties, for example TraceX, FH6 Offline Patcher, Forza Mod Tool, palera1n, Dopamine and AnyPS5. I have no control over their content, do not review them exhaustively and take no responsibility for their use."),
     ("Use at your own risk", "Everything is done at your own risk. Mods, patches and jailbreaks can violate terms of service and may lead to bans, data loss or damage to devices. I am not liable for damage, bans or losses resulting from their use, and I give no guarantee of accuracy or timeliness."),
     ("Contact", "For questions or notices, you can reach me by email at info@justyin-dev.de or on Discord as jsyxn."),
-];
-
-pub struct Step {
-    pub id: &'static str,
-    pub title: &'static str,
-    pub text: &'static str,
-    pub page: Page,
-    pub button: &'static str,
-    pub tip: &'static str,
-}
-
-pub const STEPS: [Step; 7] = [
-    Step { id: "setup", title: "Set up your game folder", text: "Tell the app where Forza Horizon or Forza Motorsport is installed. Textures, tires and game checks need it.", page: Page::Setup, button: "Open Game Setup", tip: "A green dot in the title bar means the game was found." },
-    Step { id: "open", title: "Open the car you want to change", text: "Open the car's ZIP from media/cars in the 3D Viewer and look at the parts you want to replace.", page: Page::Viewer, button: "Open 3D Viewer", tip: "Drag the ZIP onto the window. Click a part in the 3D view to find it in the tree." },
-    Step { id: "export", title: "Export the part to your 3D program", text: "Export the part as FBX, change it in Blender or another program, and export it again as FBX at scale 1.00.", page: Page::Viewer, button: "Open 3D Viewer", tip: "Export > FBX (Binary) > Export Selected Model. Keep the UV channels." },
-    Step { id: "build", title: "Build the modelbin", text: "Load your FBX in the Modelbin Creator, check it with 3D Preview and Mesh Check, then build the modelbin.", page: Page::ModelbinCreator, button: "Open Modelbin Creator", tip: "Tick Interior part for seats and dashboard, so snow and dirt stay off them." },
-    Step { id: "carbin", title: "Put the part into the car", text: "Open the car's carbin, add or replace the model, and set its path and weather flags.", page: Page::Carbin, button: "Open Carbin Editor", tip: "The path is filled in when a model with the same name exists. Weather Flags sets rain, dirt and snow like the game." },
-    Step { id: "check", title: "Check the mod", text: "Run the Mod Validator on your mod folder or ZIP. Fix every red error; yellow warnings are worth a look.", page: Page::ModValidator, button: "Open Mod Validator", tip: "Every finding explains what it means and how to fix it. Show all lists every file." },
-    Step { id: "zip", title: "Package and share", text: "Build the mod ZIP with the same folder layout as the game's car ZIP and share it.", page: Page::Zip, button: "Open Zip Viewer", tip: "Use Forza Zip (Store) for game archives." },
 ];
 
 /// Shortcuts that work in this version. "Ctrl" is the Command key on a Mac.
@@ -381,12 +354,13 @@ mod tests {
 
     #[test]
     fn every_menu_page_has_a_tool() {
-        for entry in NAVIGATION.iter().chain(NAVIGATION_END) {
+        for entry in NAVIGATION {
             match entry {
                 Nav::Item(page) => assert!(!page.tool().title.is_empty()),
                 Nav::Group { pages, .. } => pages.iter().for_each(|p| assert!(!p.tool().title.is_empty())),
             }
         }
+        assert!(IN_SETTINGS.iter().all(|p| p.tool().ready));
         assert_eq!(search("texture dds")[0].page, Page::Swatchbin);
         assert!(search("no such tool").is_empty());
     }

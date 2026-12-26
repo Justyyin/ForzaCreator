@@ -11,7 +11,7 @@ Needs macOS 12 or later. Runs on Apple and Intel processors.
 
 If you downloaded the whole folder, a double click on `Start ForzaCreator.command` unpacks and opens the app.
 
-**Update:** the app asks when there is a new version, or look under *Help > Update*.
+**Update:** the app asks when there is a new version, or look at *Update* in the menu.
 **Remove:** delete the app and the folder `~/Library/Application Support/ForzaCreator`, which holds settings and backups.
 **Without a window:** `ForzaCreator.app/Contents/MacOS/forzacreator --help`
 
@@ -24,7 +24,7 @@ If you downloaded the whole folder, a double click on `Start ForzaCreator.comman
 
 Hast du den ganzen Ordner geladen, entpackt und öffnet ein Doppelklick auf `Start ForzaCreator.command` die App.
 
-**Update:** Die App meldet sich bei einer neuen Version, oder du siehst unter *Help > Update* nach.
+**Update:** Die App meldet sich bei einer neuen Version, oder du siehst im Menü unter *Update* nach.
 **Entfernen:** Lösche die App und den Ordner `~/Library/Application Support/ForzaCreator` mit Einstellungen und Backups.
 **Ohne Fenster:** `ForzaCreator.app/Contents/MacOS/forzacreator --help`
 

@@ -17,6 +17,10 @@ pub struct Texture {
     pub height: u32,
     pub mips: u32,
     pub cube: bool,
+    /// Pictures of a list, six for a cube
+    pub layers: u32,
+    /// Slices of a volume
+    pub depth: u32,
     /// DXGI_FORMAT number.
     pub format: u32,
     /// Only for swatchbins.
@@ -84,12 +88,34 @@ impl Texture {
     }
 
     pub fn decode(&self) -> Result<Image> {
-        let (w, h) = (self.width as usize, self.height as usize);
-        let size = level_size(self.format, self.width, self.height)
-            .ok_or_else(|| Error(format!("Texture format {} is not supported", self.format_name())))?;
-        let Some(data) = self.data.get(..size) else {
-            return err(format!("Texture data too short: {} of {size} bytes", self.data.len()));
+        self.decode_picture(0)
+    }
+
+    /// Side of a cube, picture of a list or slice of a volume
+    pub fn pictures(&self) -> u32 {
+        self.layers.max(1).saturating_mul(self.depth.max(1))
+    }
+
+    /// Where the largest level of a picture lies in `data`
+    pub(crate) fn place(&self, picture: u32) -> Result<std::ops::Range<usize>> {
+        let unknown = || Error(format!("Texture format {} is not supported", self.format_name()));
+        let size = level_size(self.format, self.width, self.height).ok_or_else(unknown)?;
+        // A volume holds all slices of a level together, a list all levels of a picture.
+        let step = if self.depth > 1 {
+            size
+        } else {
+            (0..self.mips.clamp(1, 16)).filter_map(|m| level_size(self.format, (self.width >> m).max(1), (self.height >> m).max(1))).sum()
         };
+        let start = step.saturating_mul(picture as usize);
+        if picture >= self.pictures() || start.saturating_add(size) > self.data.len() {
+            return err(format!("Texture data too short: {} of {} bytes", self.data.len(), start.saturating_add(size)));
+        }
+        Ok(start..start + size)
+    }
+
+    pub fn decode_picture(&self, picture: u32) -> Result<Image> {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let data = &self.data[self.place(picture)?];
         Ok(Image { width: self.width, height: self.height, rgba: decode(self.format, data, w, h)? })
     }
 
@@ -100,11 +126,14 @@ impl Texture {
         let caps = if self.mips > 1 { 0x40_1008 } else { 0x1000 };
         out.extend(b"DDS ");
         let mut put = |values: &[u32]| values.iter().for_each(|v| out.extend(v.to_le_bytes()));
-        put(&[124, 0x000A_1007, self.height, self.width, linear, 1, self.mips.max(1)]);
+        let (volume, layers) = (self.depth > 1, self.layers.max(1));
+        let flags = if volume { 0x008A_1007 } else { 0x000A_1007 };
+        put(&[124, flags, self.height, self.width, linear, self.depth.max(1), self.mips.max(1)]);
         put(&[0; 11]);
         put(&[32, 0x4, u32::from_le_bytes(*b"DX10"), 0, 0, 0, 0, 0]);
-        put(&[caps, if self.cube { 0xFE00 } else { 0 }, 0, 0, 0]);
-        put(&[self.format, 3, if self.cube { 4 } else { 0 }, 1, 0]);
+        let caps = if volume || layers > 1 { caps | 8 } else { caps };
+        put(&[caps, if self.cube { 0xFE00 } else if volume { 0x20_0000 } else { 0 }, 0, 0, 0]);
+        put(&[self.format, if volume { 4 } else { 3 }, if self.cube { 4 } else { 0 }, if self.cube { (layers / 6).max(1) } else { layers }, 0]);
         out.extend(&self.data);
         out
     }
@@ -136,8 +165,9 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
         let h = xbox::header(header.data)?;
         let format = format_of(h.encoding, h.transcoding, h.profile != 0)?;
         let details = details_of(&bundle, blob.version, h.depth, h.premultiplied, h.encoding, h.transcoding, h.profile, guid_text(&h.guid));
+        let (layers, depth) = if h.volume { (1, h.slices() as u32) } else { (h.slices() as u32, 1) };
         let (data, mips) = xbox::to_rows(&h, format, blob.data)?;
-        return Ok(Texture { width: h.width, height: h.height, mips, cube: false, format, details: Some(details), data });
+        return Ok(Texture { width: h.width, height: h.height, mips, cube: h.cube, layers, depth, format, details: Some(details), data });
     }
 
     let mut r = Reader::new(header.data);
@@ -160,7 +190,8 @@ fn parse_swatchbin(file: &[u8]) -> Result<Texture> {
 
     let format = format_of(encoding, transcoding, srgb)?;
     let details = details_of(&bundle, blob.version, depth, flags & 2 != 0, encoding, transcoding, profile, guid);
-    Ok(Texture { width, height, mips, cube, format, details: Some(details), data: blob.data.to_vec() })
+    let layers = u32::from(slices).max(1);
+    Ok(Texture { width, height, mips, cube, layers, depth: depth.max(1), format, details: Some(details), data: blob.data.to_vec() })
 }
 
 fn format_of(encoding: i32, transcoding: i32, srgb: bool) -> Result<u32> {
@@ -225,7 +256,8 @@ fn parse_dds(file: &[u8]) -> Result<Texture> {
     let mut r = Reader::at(file, 12);
     let height = r.u32()?;
     let width = r.u32()?;
-    r.skip(8)?;
+    r.skip(4)?;
+    let mut depth = r.u32()?.max(1);
     let mips = r.u32()?;
     r.skip(44 + 4)?;
     let flags = r.u32()?;
@@ -235,6 +267,11 @@ fn parse_dds(file: &[u8]) -> Result<Texture> {
     r.skip(12 + 4)?;
     let caps2 = r.u32()?;
     r.skip(12)?;
+    let cube = caps2 & 0x200 != 0;
+    let mut layers = if cube { 6 } else { 1 };
+    if caps2 & 0x20_0000 == 0 {
+        depth = 1;
+    }
     let format = if flags & 4 != 0 {
         match four_cc {
             b"DXT1" => 71,
@@ -246,7 +283,9 @@ fn parse_dds(file: &[u8]) -> Result<Texture> {
             b"BC5S" => 84,
             b"DX10" => {
                 let format = r.u32()?;
-                r.skip(16)?;
+                r.skip(8)?;
+                layers *= r.u32()?.clamp(1, 2048);
+                r.skip(4)?;
                 format
             }
             other => return err(format!("Unknown DDS format \"{}\"", String::from_utf8_lossy(other))),
@@ -260,7 +299,7 @@ fn parse_dds(file: &[u8]) -> Result<Texture> {
         }
     };
     let data = file[r.pos()..].to_vec();
-    Ok(Texture { width, height, mips, cube: caps2 & 0x200 != 0, format, details: None, data })
+    Ok(Texture { width, height, mips, cube, layers, depth, format, details: None, data })
 }
 
 fn format_name(format: u32) -> &'static str {

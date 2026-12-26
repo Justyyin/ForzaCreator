@@ -54,7 +54,6 @@ pub struct Settings {
     pub skipped_version: String,
     pub recent: Vec<Recent>,
     pub favourites: Vec<Page>,
-    pub guide_done: Vec<String>,
     pub welcome_hidden_for: String,
     /// Raised when the look changes so much that old theme settings no longer fit
     #[serde(default)]
@@ -87,7 +86,6 @@ impl Default for Settings {
             skipped_version: String::new(),
             recent: Vec::new(),
             favourites: Vec::new(),
-            guide_done: Vec::new(),
             welcome_hidden_for: String::new(),
             look: 1,
         }
@@ -331,6 +329,14 @@ pub fn restore(backup: &Backup, target: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_of_older_versions_stay_readable() {
+        let old = r#"{"favourites":["FirstModGuide","Carbin"],"guide_done":["1"],"theme":"Dark"}"#;
+        let settings: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.favourites, [Page::Tutorials, Page::Carbin]);
+    }
+
 
     #[test]
     fn old_and_partial_settings_are_read() {

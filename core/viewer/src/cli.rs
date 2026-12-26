@@ -123,12 +123,25 @@ fn export(out: &Path, file: &Path) -> Result<(), String> {
 }
 
 fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
-    const SIZE: [u32; 2] = [1280, 800];
+    let numbers = |name: &str| -> Vec<f32> {
+        std::env::var(name).unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect()
+    };
+    let size = match numbers("FORZACREATOR_SIZE")[..] {
+        [w, h] => [w.clamp(64.0, 8192.0) as u32, h.clamp(64.0, 8192.0) as u32],
+        _ => [1280, 800],
+    };
     let mut view = open(file)?;
     if view.visible().next().is_none() {
         return Err("The file has no visible model".into());
     }
-    view.frame_all(SIZE[0] as f32 / SIZE[1] as f32);
+    view.frame_all(size[0] as f32 / size[1] as f32);
+    // Degrees around and above the car, distance, and the point to look at
+    if let [yaw, pitch, distance, x, y, z] = numbers("FORZACREATOR_CAMERA")[..] {
+        view.camera.yaw = yaw.to_radians();
+        view.camera.pitch = pitch.to_radians();
+        view.camera.distance = distance;
+        view.camera.target = forzacreator_formats::glam::Vec3::new(x, y, z);
+    }
     if let Some(name) = scene {
         // "Night:0.3,0.8,0" adds fog, rain and snow.
         let (name, weather) = name.split_once(':').unwrap_or((name, ""));
@@ -150,7 +163,7 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
     let (device, queue) = headless_device()?;
     let mut renderer = Renderer::new(&device, &queue);
     renderer.set_scene(&view.loaded);
-    view.draw(&mut renderer, SIZE);
+    view.draw(&mut renderer, size);
     let png = renderer.read_image()?.to_png().map_err(|e| e.to_string())?;
     fs::write(out, png).map_err(|e| format!("{}: {e}", out.display()))
 }

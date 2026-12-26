@@ -5,6 +5,7 @@ use bytemuck::{Pod, Zeroable, cast_slice};
 use eframe::wgpu::{self, util::DeviceExt};
 use forzacreator_formats::{
     glam::{Mat4, Vec3},
+    material::{Finish, Maps},
     model::normal_matrix,
     texture::Image,
 };
@@ -94,6 +95,11 @@ pub struct Draw {
     /// Strength and shininess.
     pub specular: [f32; 2],
     pub texture: Option<String>,
+    /// Color the texture is multiplied with
+    pub tint: [f32; 3],
+    pub finish: Finish,
+    pub radii: [f32; 2],
+    pub maps: Maps,
     pub selected: bool,
     pub transparent: bool,
 }
@@ -142,6 +148,12 @@ struct DrawData {
     normal: [f32; 16],
     color: [f32; 4],
     surface: [f32; 4],
+    /// Kind of the finish, inner and outer radius, roughness or -1
+    finish: [f32; 4],
+    /// Repeats of the texture, strength of the relief, change of the roughness
+    detail: [f32; 4],
+    /// Which of the other textures are there
+    maps: [f32; 4],
 }
 
 struct Geometry {
@@ -193,8 +205,10 @@ pub struct Renderer {
     draw_buffer: Option<(wgpu::Buffer, wgpu::BindGroup)>,
     draw_stride: usize,
     geometry: HashMap<(usize, usize), Geometry>,
-    textures: HashMap<String, wgpu::BindGroup>,
-    white: wgpu::BindGroup,
+    textures: HashMap<String, wgpu::TextureView>,
+    white: wgpu::TextureView,
+    /// Textures that belong to one surface
+    groups: HashMap<[Option<String>; 5], wgpu::BindGroup>,
     target: Option<Target>,
     /// Pictures of the other panes, see [`Renderer::pane`]
     others: Vec<Option<Target>>,
@@ -253,12 +267,11 @@ impl Renderer {
                     },
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
+                in_fragment(1, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                in_fragment(2, picture(wgpu::TextureSampleType::Float { filterable: true })),
+                in_fragment(3, picture(wgpu::TextureSampleType::Float { filterable: true })),
+                in_fragment(4, picture(wgpu::TextureSampleType::Float { filterable: true })),
+                in_fragment(5, picture(wgpu::TextureSampleType::Float { filterable: true })),
             ],
         });
 
@@ -394,7 +407,7 @@ impl Renderer {
             ..Default::default()
         });
         let white = [Image { width: 1, height: 1, rgba: vec![255; 4] }];
-        let white = texture_group(device, queue, &texture_layout, &sampler, &white);
+        let white = upload(device, queue, &white);
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         Self {
             device: device.clone(),
@@ -422,6 +435,7 @@ impl Renderer {
             geometry: HashMap::new(),
             textures: HashMap::new(),
             white,
+            groups: HashMap::new(),
             target: None,
             others: Vec::new(),
             pane: 0,
@@ -432,6 +446,7 @@ impl Renderer {
     pub fn set_scene(&mut self, loaded: &Loaded) {
         self.geometry.clear();
         self.textures.clear();
+        self.groups.clear();
         for (m, model) in loaded.scene.models.iter().enumerate() {
             for (i, mesh) in model.model.meshes.iter().enumerate().filter(|(_, m)| !m.indices.is_empty()) {
                 let uvs = mesh.uvs.first().filter(|uv| uv.len() == mesh.positions.len());
@@ -465,8 +480,9 @@ impl Renderer {
     /// Uploads a picture that has changed.
     pub fn set_texture(&mut self, loaded: &Loaded, path: &str) {
         if let Some(levels) = loaded.textures.get(path) {
-            let group = texture_group(&self.device, &self.queue, &self.texture_layout, &self.sampler, levels);
-            self.textures.insert(path.to_owned(), group);
+            let texture = upload(&self.device, &self.queue, levels);
+            self.textures.insert(path.to_owned(), texture);
+            self.groups.retain(|names, _| !names.iter().flatten().any(|n| n == path));
         }
     }
 
@@ -660,9 +676,8 @@ impl Renderer {
         for i in range {
             let draw = &draws[i];
             let geometry = &self.geometry[&draw.geometry];
-            let texture = draw.texture.as_ref().and_then(|t| self.textures.get(t)).unwrap_or(&self.white);
             pass.set_bind_group(1, group, &[(i * self.draw_stride) as u32]);
-            pass.set_bind_group(2, texture, &[]);
+            pass.set_bind_group(2, &self.groups[&self.names(draw)], &[]);
             pass.set_vertex_buffer(0, geometry.vertices.slice(..));
             let (indices, count) = match &geometry.edges {
                 Some((edges, count)) if wireframe => (edges, *count),
@@ -673,12 +688,33 @@ impl Renderer {
         }
     }
 
+    /// The textures of a surface that are really there
+    fn names(&self, draw: &Draw) -> [Option<String>; 5] {
+        let there = |name: Option<&String>| name.map(|n| n.to_lowercase()).filter(|n| self.textures.contains_key(n));
+        let [normal, surface, alpha, emissive] = draw.maps.textures().map(there);
+        [there(draw.texture.as_ref()), normal, surface, alpha, emissive]
+    }
+
     fn write_draw_data(&mut self, draws: &[Draw]) {
         if draws.is_empty() {
             return;
         }
         let mut data = vec![0u8; draws.len() * self.draw_stride];
         for (draw, slot) in draws.iter().zip(data.chunks_mut(self.draw_stride)) {
+            let names = self.names(draw);
+            let there = |i: usize| if names[i].is_some() && self.geometry[&draw.geometry].has_uv { 1.0 } else { 0.0 };
+            let maps = [there(1), there(2), there(3), there(4)];
+            // What brings its own textures needs no drawn structure.
+            let own = match draw.finish {
+                Finish::Carbon | Finish::Forged | Finish::Leather | Finish::Fabric | Finish::Brushed | Finish::Rotor => maps[0] > 0.0,
+                Finish::Tire => names[0].is_some(),
+                _ => false,
+            };
+            if !self.groups.contains_key(&names) {
+                let views = [0, 1, 2, 3, 4].map(|i| names[i].as_ref().and_then(|n| self.textures.get(n)).unwrap_or(&self.white));
+                let group = texture_group(&self.device, &self.texture_layout, &self.sampler, views);
+                self.groups.insert(names.clone(), group);
+            }
             let textured = self.geometry[&draw.geometry].has_uv
                 && draw.texture.as_ref().is_some_and(|t| self.textures.contains_key(t));
             let cut = if draw.texture.as_ref().is_some_and(|t| t.starts_with(crate::stage::DECAL)) { 2.0 } else { 1.0 };
@@ -686,8 +722,16 @@ impl Renderer {
             let values = DrawData {
                 world: draw.transform.to_cols_array(),
                 normal: Mat4::from_mat3(normal_matrix(draw.transform)).to_cols_array(),
-                color: draw.color,
+                color: if textured { [draw.tint[0], draw.tint[1], draw.tint[2], draw.color[3]] } else { draw.color },
                 surface: [draw.specular[0], draw.specular[1], if textured { cut } else { 0.0 }, flag(draw.selected)],
+                finish: [
+                    if own { 0.0 } else { draw.finish as u8 as f32 },
+                    draw.radii[0],
+                    draw.radii[1],
+                    draw.maps.roughness.map_or(-1.0, |r| (r + draw.maps.roughness_shift).clamp(0.0, 1.0)),
+                ],
+                detail: [draw.maps.tiling[0], draw.maps.tiling[1], draw.maps.normal_strength, draw.maps.roughness_shift],
+                maps,
             };
             slot[..size_of::<DrawData>()].copy_from_slice(bytemuck::bytes_of(&values));
         }
@@ -816,13 +860,7 @@ pub fn read_texture(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::
     Ok(Image { width, height, rgba })
 }
 
-fn texture_group(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
-    sampler: &wgpu::Sampler,
-    levels: &[Image],
-) -> wgpu::BindGroup {
+fn upload(device: &wgpu::Device, queue: &wgpu::Queue, levels: &[Image]) -> wgpu::TextureView {
     let data: Vec<u8> = levels.iter().flat_map(|l| &l.rgba).copied().collect();
     let texture = device.create_texture_with_data(
         queue,
@@ -839,15 +877,23 @@ fn texture_group(
         wgpu::util::TextureDataOrder::LayerMajor,
         &data,
     );
+    texture.create_view(&Default::default())
+}
+
+/// Color, relief, roughness with metal and occlusion, holes, and glow
+fn texture_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, views: [&wgpu::TextureView; 5]) -> wgpu::BindGroup {
+    let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+    let picture = |view| wgpu::BindingResource::TextureView(view);
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout,
         entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
-            },
-            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+            entry(0, picture(views[0])),
+            entry(1, wgpu::BindingResource::Sampler(sampler)),
+            entry(2, picture(views[1])),
+            entry(3, picture(views[2])),
+            entry(4, picture(views[3])),
+            entry(5, picture(views[4])),
         ],
     })
 }

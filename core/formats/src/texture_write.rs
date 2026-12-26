@@ -56,7 +56,7 @@ pub fn encode(image: &Image, format: u32, mips: bool) -> Result<Texture> {
         }
         level = half_size(&level);
     }
-    Ok(Texture { width: image.width, height: image.height, mips: count, cube: false, format, details: None, data })
+    Ok(Texture { width: image.width, height: image.height, mips: count, cube: false, layers: 1, depth: 1, format, details: None, data })
 }
 
 fn encode_level(image: &Image, format: u32) -> Vec<u8> {
@@ -255,8 +255,11 @@ fn encoding(format: u32) -> Option<i32> {
 /// Header of a PC texture. Only the texture itself decides its content; the id finds it in the game.
 fn header(t: &Texture, guid: Guid) -> Result<Vec<u8>> {
     let Some(encoding) = encoding(t.format) else { return err(format!("{} cannot be stored as swatchbin", t.format_name())) };
-    let slices = if t.cube { 6u32 } else { 1 };
-    let (depth, premultiplied) = t.details.as_ref().map_or((1, false), |d| (d.depth.max(1), d.premultiplied));
+    let (slices, depth) = (t.layers.max(1), t.depth.max(1));
+    if slices > 2048 {
+        return err("Too many pictures for one texture");
+    }
+    let premultiplied = t.details.as_ref().is_some_and(|d| d.premultiplied);
     const SLICES: u32 = 0x38;
     let mips = SLICES + 8 + slices * 12;
     let mut out = Vec::new();
@@ -296,20 +299,37 @@ pub fn swatchbin(t: &Texture, guid: Guid) -> Result<Vec<u8>> {
     OwnedBundle { version: (1, 1), blobs: vec![blob] }.write()
 }
 
-/// Puts a picture into a .swatchbin of the Xbox One. Size, format, identifier and memory layout stay as they are.
-pub fn replace_xbox(file: &[u8], image: &Image) -> Result<Vec<u8>> {
+/// Puts a picture into a .swatchbin. Size, format, identifier and all other pictures stay as they are.
+/// `picture` counts the sides of a cube, the pictures of a list or the slices of a volume.
+pub fn replace_picture(file: &[u8], picture: u32, image: &Image) -> Result<Vec<u8>> {
     let mut bundle = OwnedBundle::parse(file)?;
-    let old = Texture::parse(file)?;
+    let mut old = Texture::parse(file)?;
     if (image.width, image.height) != (old.width, old.height) {
         return err(format!("The picture must have {} x {} pixels", old.width, old.height));
     }
-    let blob = bundle.blobs.iter_mut().find(|b| b.tag == tag::TEXTURE_CONTENT && b.version == (2, 0));
-    let Some((blob, header)) = blob.and_then(|b| Some((b.meta(tag::META_TEXTURE_HEADER)?.data.clone(), b))).map(|(h, b)| (b, h)) else {
-        return err("This is not a texture of the Xbox One");
+    if old.depth > 1 && old.mips > 1 {
+        return err("A slice of a volume with smaller copies cannot be replaced, because the copies mix several slices");
+    }
+    let Some(blob) = bundle.first_mut(tag::TEXTURE_CONTENT) else { return err("The file contains no texture") };
+    let durango = match blob.version {
+        (2, 0) => Some(xbox::header(&blob.meta(tag::META_TEXTURE_HEADER).ok_or_else(|| crate::Error("The texture has no header".into()))?.data)?),
+        _ => None,
     };
-    let header = xbox::header(&header)?;
-    let new = encode(image, old.format, header.mips > 1)?;
-    blob.data = xbox::from_rows(&header, old.format, &new.data, &blob.data)?;
+    if durango.as_ref().is_some_and(|h| h.mips.max(1) != old.mips) {
+        return err("The Xbox texture is shorter than its size says, so it cannot be replaced");
+    }
+    let new = encode(image, old.format, old.mips > 1)?;
+    let start = old.place(picture)?.start;
+    // The old texture may have fewer levels than the new picture.
+    let length = if old.depth > 1 { new.data.len() } else { (0..old.mips.clamp(1, 16)).filter_map(|m| level_size(old.format, (old.width >> m).max(1), (old.height >> m).max(1))).sum() };
+    match (old.data.get_mut(start..start + length), new.data.get(..length)) {
+        (Some(place), Some(new)) => place.copy_from_slice(new),
+        _ => return err("The texture is shorter than its size says, so it cannot be replaced"),
+    }
+    blob.data = match durango {
+        Some(header) => xbox::from_rows(&header, old.format, &old.data, &blob.data)?,
+        None => old.data,
+    };
     bundle.write()
 }
 
@@ -328,16 +348,49 @@ mod tests {
         let mut blob = OwnedBlob { tag: tag::TEXTURE_CONTENT, version: (2, 0), data: vec![0; 1 << 17], ..OwnedBlob::default() };
         blob.set_meta(tag::META_TEXTURE_HEADER, data);
         let old = OwnedBundle { version: (1, 1), blobs: vec![blob] }.write().unwrap();
-        let new = replace_xbox(&old, &picture()).unwrap();
+        let new = replace_picture(&old, 0, &picture()).unwrap();
         let (a, b) = (Texture::parse(&old).unwrap(), Texture::parse(&new).unwrap());
         assert_eq!((b.width, b.mips, b.format, new.len()), (32, 6, 99, old.len()));
         assert_eq!(a.details, b.details);
         assert!(b.data == encode(&picture(), 99, true).unwrap().data);
-        assert!(replace_xbox(&old, &half_size(&picture())).is_err());
-        assert!(replace_xbox(&swatchbin(&b, Guid::random()).unwrap(), &picture()).is_err());
+        assert!(replace_picture(&old, 0, &half_size(&picture())).is_err());
     }
 
-    fn picture() -> Image {
+/// Cubes, lists and volumes keep their other pictures, on the PC, on the Xbox One and as DDS.
+    #[test]
+    fn each_picture_of_a_texture_can_be_replaced() {
+        let colored = |v: u8| Image { width: 32, height: 32, rgba: [v, 255 - v, 40, 255].repeat(1024) };
+        for (cube, layers, depth, mips) in [(true, 6u32, 1u32, true), (false, 5, 1, true), (false, 1, 12, false)] {
+            let count = layers * depth;
+            let one = encode(&colored(0), 28, mips).unwrap();
+            let data = (0..count).flat_map(|i| encode(&colored(i as u8 * 20), 28, mips).unwrap().data).collect();
+            let all = Texture { cube, layers, depth, data, ..one };
+            let mut meta = vec![7u8; 16];
+            [32u16, 32, count as u16, 32, 32, count as u16].iter().for_each(|v| meta.extend(v.to_le_bytes()));
+            meta.extend([all.mips as u8, all.mips as u8, 0]);
+            let layout = if depth > 1 { 20u32 } else { 14 };
+            meta.extend((layout | 13 << 5 | u32::from(cube) << 25 | u32::from(depth > 1) << 26).to_le_bytes());
+            let h = xbox::header(&meta).unwrap();
+            let memory = xbox::from_rows(&h, 28, &all.data, &vec![0; h.memory(28).unwrap()]).unwrap();
+            let mut blob = OwnedBlob { tag: tag::TEXTURE_CONTENT, version: (2, 0), data: memory, ..OwnedBlob::default() };
+            blob.set_meta(tag::META_TEXTURE_HEADER, meta);
+            let console = OwnedBundle { version: (1, 1), blobs: vec![blob] }.write().unwrap();
+            for file in [swatchbin(&all, Guid::random()).unwrap(), console] {
+                let changed = Texture::parse(&replace_picture(&file, 3, &colored(250)).unwrap()).unwrap();
+                assert_eq!((changed.cube, changed.layers, changed.depth, changed.mips), (cube, layers, depth, all.mips));
+                for t in [&changed, &Texture::parse(&changed.to_dds()).unwrap()] {
+                    assert_eq!(t.pictures(), count);
+                    let first: Vec<u8> = (0..count).map(|i| t.decode_picture(i).unwrap().rgba[0]).collect();
+                    let expected: Vec<u8> = (0..count).map(|i| if i == 3 { 250 } else { i as u8 * 20 }).collect();
+                    assert_eq!(first, expected);
+                    assert!(t.decode_picture(count).is_err());
+                }
+                assert!(replace_picture(&file, count, &colored(1)).is_err());
+            }
+        }
+    }
+
+        fn picture() -> Image {
         let mut rgba = Vec::new();
         for y in 0..32u32 {
             for x in 0..32u32 {

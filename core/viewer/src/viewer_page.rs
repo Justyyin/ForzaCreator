@@ -898,7 +898,22 @@ impl ViewerPage {
         if what == "split" {
             (self.split, self.redraw) = (Split::Sides, true);
         }
+        if let Ok(scene) = std::env::var("FORZACREATOR_SCENE") {
+            self.options.choose_scene(SCENES.iter().position(|s| s.0 == scene).unwrap());
+        }
         let Some(tab) = self.tabs.get_mut(self.active) else { return };
+        let camera = std::env::var("FORZACREATOR_CAMERA").unwrap_or_default();
+        if let [yaw, pitch, distance, x, y, z] = camera.split(',').filter_map(|v| v.parse::<f32>().ok()).collect::<Vec<_>>()[..] {
+            let c = &mut tab.view.camera;
+            (c.yaw, c.pitch, c.distance, c.target) = (yaw.to_radians(), pitch.to_radians(), distance, Vec3::new(x, y, z));
+        }
+        if what == "carbon" {
+            let forged = |id: &MeshId| tab.view.loaded.looks[tab.view.loaded.scene.instances[id.0].model][id.1].finish.is_carbon();
+            let part = tab.view.visible().filter(forged).max_by_key(|id| tab.view.mesh(*id).indices.len());
+            tab.view.selected = part;
+            self.settings_open = false;
+            (self.options.outline, self.options.fill) = (false, false);
+        }
         let meshes = &mut tab.view.loaded.scene.models[0].model.meshes;
         if what == "damage" {
             for mesh in meshes.iter_mut() {
@@ -1004,12 +1019,15 @@ impl ViewerPage {
             ui.checkbox(&mut o.single_color, "Use single color");
             color_button(ui, &mut o.color);
         });
+        ui.checkbox(&mut o.structure, "Show carbon, leather and metal")
+            .on_hover_text("Draws the structure of the surfaces, also when the textures of the game are not at hand");
         ui.add_enabled_ui(!o.single_color, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Car paint color");
                 color_button(ui, &mut o.paint);
             });
         });
+        ui.checkbox(&mut o.blurred_rims, "Blurred rims").on_hover_text("The disc the game shows in front of the rim while the car drives");
         ui.checkbox(&mut o.tires, "Show tires").on_hover_text(if self.game.is_some() {
             "The tire all cars of the game share, sized for each rim. For cars whose rims are stored without a real size (FH6)."
         } else {
@@ -1340,6 +1358,8 @@ impl ViewerPage {
                         let rows = [
                             ("Mesh name", mesh.name.clone()),
                             ("Material name", mesh.material_name.clone()),
+                            ("Surface", if look.car_paint { format!("Car paint, {}", look.finish.label().to_lowercase()) } else { look.finish.label().to_owned() }),
+                            ("Textures", texture_list(view, look)),
                             ("Modelbin", model.path.clone()),
                             ("Part", instance.part.to_owned()),
                             ("Bone", mesh.bone_name.clone()),
@@ -1911,7 +1931,11 @@ fn statistics(ui: &Ui, rect: Rect, view: &View) {
         vertices += mesh.positions.len();
         triangles += mesh.indices.len() / 3;
     }
-    let text = format!("Meshes: {}  |  Verts: {}  |  Tris: {}", grouped(meshes), grouped(vertices), grouped(triangles));
+    let mut text = format!("Meshes: {}  |  Verts: {}  |  Tris: {}", grouped(meshes), grouped(vertices), grouped(triangles));
+    if let Some(id) = view.selected {
+        let finish = view.loaded.looks[view.loaded.scene.instances[id.0].model][id.1].finish;
+        text += &format!("  |  {}", finish.label());
+    }
     let galley = ui.painter().layout_no_wrap(text, FontId::monospace(11.0), Color32::from_white_alpha(217));
     let size = galley.size() + vec2(16.0, 8.0);
     let at = rect.left_bottom() + vec2(8.0, -8.0 - size.y);
@@ -2009,6 +2033,17 @@ fn inside(points: &[egui::Pos2], p: egui::Pos2) -> bool {
     };
     let positive = (0..points.len()).filter(|&i| side(i) > 0.0).count();
     positive == 0 || positive == points.len()
+}
+
+/// Every texture of a surface, with a note where the game's own file is missing.
+fn texture_list(view: &View, look: &forzacreator_formats::material::Look) -> String {
+    let [normal, surface, alpha, glow] = look.maps.textures();
+    let all = [("Color", look.diffuse_texture.as_ref()), ("Relief", normal), ("Roughness", surface), ("Alpha", alpha), ("Glow", glow)];
+    let line = |(kind, path): (&str, &String)| {
+        let there = view.loaded.textures.contains_key(&path.to_lowercase());
+        format!("{kind}: {}{}", forzacreator_formats::scene::file_name(&path.replace('\\', "/")), if there { "" } else { " (only in the game)" })
+    };
+    all.into_iter().filter_map(|(kind, path)| Some(line((kind, path?)))).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

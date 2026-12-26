@@ -55,6 +55,8 @@ pub struct SwatchPage {
     /// Source and texture index.
     selected: (usize, usize),
     shown: Option<Result<Shown, String>>,
+    /// Side of a cube, picture of a list or slice of a volume
+    picture: u32,
     zoom: f32,
     fit: bool,
     filter: String,
@@ -72,13 +74,13 @@ struct Live {
     guid: Guid,
     format: u32,
     mips: bool,
-    xbox: bool,
+    inside: Option<u32>,
     job: Option<Job<Result<(), String>>>,
 }
 
 impl Default for SwatchPage {
     fn default() -> Self {
-        Self { import: None, grid: false, thumbnails: HashMap::new(), loading: None, sources: Vec::new(), selected: (0, 0), shown: None, zoom: 1.0, fit: true, filter: String::new(), live: None, watch: None }
+        Self { import: None, grid: false, thumbnails: HashMap::new(), loading: None, sources: Vec::new(), selected: (0, 0), shown: None, picture: 0, zoom: 1.0, fit: true, filter: String::new(), live: None, watch: None }
     }
 }
 
@@ -131,8 +133,23 @@ fn is_xbox(texture: &Texture) -> bool {
     texture.details.as_ref().is_some_and(|d| d.blob_version == (2, 0))
 }
 
-/// Fits a picture into an existing texture of the Xbox One.
-fn for_xbox(old: &[u8], picture: Picture) -> Result<Vec<u8>, String> {
+/// The picture has to go into the old texture: those of the Xbox One, and textures with several pictures.
+fn stays(texture: &Texture) -> bool {
+    is_xbox(texture) || texture.pictures() > 1
+}
+
+/// Names a side, picture or slice of a texture.
+fn picture_name(texture: &Texture, picture: u32) -> String {
+    const SIDES: [&str; 6] = ["right (+X)", "left (-X)", "top (+Y)", "bottom (-Y)", "front (+Z)", "back (-Z)"];
+    if texture.cube {
+        let side = SIDES[picture as usize % 6];
+        return if texture.layers > 6 { format!("Cube {}, {side}", picture / 6 + 1) } else { format!("Side {side}") };
+    }
+    format!("{} {} of {}", if texture.depth > 1 { "Slice" } else { "Picture" }, picture + 1, texture.pictures())
+}
+
+/// Fits a picture into an existing texture.
+fn into_old(old: &[u8], place: u32, picture: Picture) -> Result<Vec<u8>, String> {
     let image = match picture {
         Picture::Plain(image) => image,
         Picture::Ready(texture) => texture.decode().map_err(|e| e.to_string())?,
@@ -144,13 +161,13 @@ fn for_xbox(old: &[u8], picture: Picture) -> Result<Vec<u8>, String> {
     } else {
         image::imageops::resize(&picture, size.0, size.1, image::imageops::FilterType::Lanczos3)
     };
-    texture_write::replace_xbox(old, &Image { width: size.0, height: size.1, rgba: picture.into_raw() }).map_err(|e| e.to_string())
+    texture_write::replace_picture(old, place, &Image { width: size.0, height: size.1, rgba: picture.into_raw() }).map_err(|e| e.to_string())
 }
 
 /// Writes a picture as a texture into its place.
-fn put(place: &Source, texture: Picture, guid: Guid, format: u32, mips: bool, xbox: bool) -> Result<(), String> {
-    if xbox {
-        return place.write(&for_xbox(&place.read()?, texture)?);
+fn put(place: &Source, texture: Picture, guid: Guid, format: u32, mips: bool, inside: Option<u32>) -> Result<(), String> {
+    if let Some(picture) = inside {
+        return place.write(&into_old(&place.read()?, picture, texture)?);
     }
     let texture = match texture {
         Picture::Ready(texture) => texture,
@@ -177,8 +194,8 @@ impl SwatchPage {
                 }
             } else if live.job.is_none() && live.watch.changed(ctx) {
                 let (picture, place) = (live.picture.clone(), live.target.clone());
-                let (guid, format, mips, xbox) = (live.guid, live.format, live.mips, live.xbox);
-                live.job = Some(Job::start(ctx, move || put(&place, read_picture(&picture)?, guid, format, mips, xbox)));
+                let (guid, format, mips, inside) = (live.guid, live.format, live.mips, live.inside);
+                live.job = Some(Job::start(ctx, move || put(&place, read_picture(&picture)?, guid, format, mips, inside)));
             }
         }
         let open = self.sources.get(self.selected.0).and_then(|s| s.texture_location(s.textures.get(self.selected.1)?));
@@ -260,12 +277,16 @@ impl SwatchPage {
             return;
         }
         let title = if import.replace { "Replace Texture" } else { "Create Swatchbin" };
-        let xbox = import.replace && self.shown.as_ref().and_then(|s| s.as_ref().ok()).is_some_and(|s| is_xbox(&s.texture));
+        let shown = self.shown.as_ref().and_then(|s| s.as_ref().ok()).map(|s| &s.texture);
+        let inside = shown.filter(|t| import.replace && stays(t)).map(|_| self.picture);
         let answer = kit::dialog(ctx, title, if import.replace { "Replace" } else { "Create" }, true, |ui| {
             ui.label(kit::file_name(&import.path));
             match &import.texture {
-                _ if xbox => {
-                    ui.label("This is a texture of the Xbox One. The picture gets the size, format and memory layout of the old one.");
+                _ if inside.is_some() => {
+                    if let Some(t) = shown.filter(|t| t.pictures() > 1) {
+                        ui.label(format!("{} is replaced, all others stay as they are.", picture_name(t, self.picture)));
+                    }
+                    ui.label("The picture gets the size, format and memory layout of the old one.");
                 }
                 Picture::Ready(t) => {
                     ui.label(format!("{} x {}, {}, {} mip levels", t.width, t.height, t.format_name(), t.mips));
@@ -328,10 +349,10 @@ impl SwatchPage {
             guid,
             format,
             mips,
-            xbox,
+            inside,
             job: None,
         });
-        let job = Job::start(ctx, move || put(&place, texture, guid, format, mips, xbox));
+        let job = Job::start(ctx, move || put(&place, texture, guid, format, mips, inside));
         import.job = Some((target, job));
     }
 
@@ -423,6 +444,7 @@ impl SwatchPage {
 
     fn select(&mut self, id: (usize, usize)) {
         self.selected = id;
+        self.picture = 0;
         self.shown = None;
         self.fit = true;
     }
@@ -436,7 +458,10 @@ impl SwatchPage {
             return;
         }
         let Some(path) = self.path() else { return };
-        let decoded = self.sources[self.selected.0].load_texture(path).and_then(|t| t.decode().map(|i| (t, i)));
+        let decoded = self.sources[self.selected.0].load_texture(path).and_then(|t| {
+            self.picture = self.picture.min(t.pictures() - 1);
+            t.decode_picture(self.picture).map(|i| (t, i))
+        });
         let limit = ctx.input(|i| i.max_texture_side);
         self.shown = Some(match decoded {
             Ok((_, image)) if image.width.max(image.height) as usize > limit => {
@@ -553,7 +578,7 @@ impl SwatchPage {
     }
 
     fn information(&mut self, ui: &mut Ui) {
-        let mut select = None;
+        let (mut select, mut picture) = (None, None);
         egui::Frame::new().inner_margin(16).show(ui, |ui| {
             ScrollArea::vertical().id_salt("swatch-details").auto_shrink(false).show(ui, |ui| {
                 ui.label(strong("Texture Information", 20.0));
@@ -595,8 +620,18 @@ impl SwatchPage {
                 value(ui, "Platform", if is_xbox(t) { "Xbox One" } else { "PC" });
                 gap(ui);
                 pair(ui, ("Width", t.width.to_string()), ("Height", t.height.to_string()));
-                let depth = t.details.as_ref().map_or(1, |d| d.depth);
-                pair(ui, ("Depth", depth.to_string()), ("Mip Levels", t.mips.to_string()));
+                pair(ui, ("Depth", t.depth.to_string()), ("Mip Levels", t.mips.to_string()));
+                if t.pictures() > 1 {
+                    gap(ui);
+                    field(ui, "Shown Picture");
+                    egui::ComboBox::from_id_salt("swatch-layer").width(ui.available_width()).selected_text(picture_name(t, self.picture)).show_ui(ui, |ui| {
+                        for i in 0..t.pictures() {
+                            if ui.selectable_label(i == self.picture, picture_name(t, i)).clicked() {
+                                picture = Some(i);
+                            }
+                        }
+                    });
+                }
                 gap(ui);
                 value(ui, "DXGI Format", &format!("{} ({})", t.format_name(), t.format));
                 if let Some(d) = &t.details {
@@ -608,7 +643,7 @@ impl SwatchPage {
                         ui.horizontal_wrapped(|ui| {
                             ui.checkbox(&mut t.cube.clone(), "Cube Map");
                             ui.checkbox(&mut d.premultiplied.clone(), "Premultiplied Alpha");
-                            ui.checkbox(&mut (d.depth > 1), "3D Texture");
+                            ui.checkbox(&mut (t.depth > 1), "3D Texture");
                         });
                     });
                     gap(ui);
@@ -618,6 +653,9 @@ impl SwatchPage {
                 }
             });
         });
+        if let Some(picture) = picture {
+            (self.picture, self.shown) = (picture, None);
+        }
         if let Some(id) = select {
             self.select(id);
         }

@@ -63,7 +63,7 @@ fn stock(folder: &std::path::Path, name: &str) -> library::Info {
     let measured = Wheel::measure(objects.iter().flat_map(|o| &o.geometry.positions)).unwrap();
     let options = Options { wheel: Some(measured), shadows: false, ..Options::new(Game::Fh6) };
     let modelbin = builder::build(&objects, &options).unwrap().write().unwrap();
-    let grey = Texture { width: 512, height: 512, mips: 1, cube: false, format: 61, details: None, data: vec![99; 512 * 512] };
+    let grey = Texture { width: 512, height: 512, mips: 1, cube: false, layers: 1, depth: 1, format: 61, details: None, data: vec![99; 512 * 512] };
     let texture = texture_write::swatchbin(&grey, Guid::random()).unwrap();
     std::fs::write(folder.join("m"), modelbin).unwrap();
     std::fs::write(folder.join("t"), texture).unwrap();

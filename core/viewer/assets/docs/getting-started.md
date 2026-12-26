@@ -11,7 +11,7 @@ ForzaCreator is an app for macOS and Linux for making mods for Forza Horizon and
 
 1. Open **Settings > Game Setup** and choose the folder of each game you have, the one that contains `media`.
 2. Click **Build Database** once. It lists all materials, shaders and textures of the game.
-3. Open the **First Mod Guide**. It leads from the game files to a finished mod.
+3. Read the **Tutorial** in the help. It leads from the game files to a finished mod.
 
 ## Finding your way
 

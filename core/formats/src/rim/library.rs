@@ -263,7 +263,7 @@ fn ao_file(stock: &[u8], picture: Vec<u8>) -> Result<Vec<u8>> {
     let old = Texture::parse(stock)?;
     let guid = old.details.as_ref().and_then(|d| Guid::parse(&d.guid)).ok_or(Error("The stock texture has no identifier".into()))?;
     let size = ao::SIZE as u32;
-    let texture = Texture { width: size, height: size, mips: 1, cube: false, format: 61, details: old.details, data: picture };
+    let texture = Texture { width: size, height: size, mips: 1, cube: false, layers: 1, depth: 1, format: 61, details: old.details, data: picture };
     texture_write::swatchbin(&texture, guid)
 }
 

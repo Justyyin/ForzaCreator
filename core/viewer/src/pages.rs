@@ -2,7 +2,7 @@
 
 use crate::{
     app::{Dialog, Shared},
-    data::{self, DOCS, GAMES, NAVIGATION, NAVIGATION_END, Nav, Page, STEPS, TILES},
+    data::{self, DOCS, GAMES, IN_SETTINGS, NAVIGATION, Nav, Page, TILES},
     kit::{self, Job},
     store,
     update::{self, State},
@@ -93,13 +93,13 @@ fn quick_start(ui: &mut Ui, shared: &mut Shared) {
         ui.set_min_height(168.0);
         ui.spacing_mut().item_spacing.y = 10.0;
         ui.label(strong("Quick start", 18.0));
-        caption(ui, "New to modding? The guide walks you from the game files to a finished mod. Or drop any car ZIP, modelbin or texture on the window and it opens in the right tool.", 14.0);
+        caption(ui, "Drop any car ZIP, modelbin or texture on the window and it opens in the right tool.", 14.0);
         ui.horizontal(|ui| {
-            if button(ui, icon::GRADUATION_CAP, "First Mod Guide", Kind::Accent).clicked() {
-                shared.go(Page::FirstModGuide);
-            }
-            if button(ui, icon::FILE_ARROW_UP, "Open a file", Kind::Standard).clicked() {
+            if button(ui, icon::FILE_ARROW_UP, "Open a file", Kind::Accent).clicked() {
                 shared.pick_any_file();
+            }
+            if button(ui, icon::BRIEFCASE, "Projects", Kind::Standard).clicked() {
+                shared.go(Page::Project);
             }
         });
         let color = palette(ui).tertiary;
@@ -249,54 +249,6 @@ fn copy_discord(ui: &Ui, shared: &mut Shared) {
     shared.status = "Discord name jsyxn copied to the clipboard.".into();
 }
 
-// ---------------------------------------------------------------- first mod guide
-
-pub fn guide(ui: &mut Ui, shared: &mut Shared) {
-    page(ui, "guide", 900.0, |ui| {
-        ui.spacing_mut().item_spacing.y = 10.0;
-        ui.label(strong("First Mod Guide", 28.0));
-        caption(ui, "From the game files to a finished car mod, one step at a time. Each step opens the tool you need; tick it off when you are done.", 14.0);
-        let done = STEPS.iter().filter(|s| shared.settings.guide_done.iter().any(|d| d == s.id)).count();
-        ui.horizontal(|ui| {
-            let text = if done == STEPS.len() { "All steps done".into() } else { format!("{done} of {} steps done", STEPS.len()) };
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if button(ui, "", "Start over", Kind::Standard).on_hover_text("Untick every step").clicked() {
-                    shared.settings.guide_done.clear();
-                    shared.save();
-                }
-                ui.label(RichText::new(text).size(12.0));
-                let bar = egui::ProgressBar::new(done as f32 / STEPS.len() as f32).desired_height(4.0);
-                ui.add(bar);
-            });
-        });
-        for (number, step) in STEPS.iter().enumerate() {
-            card(ui, egui::Margin::symmetric(16, 12), |ui| {
-                ui.horizontal_top(|ui| {
-                    let mut ticked = shared.settings.guide_done.iter().any(|d| d == step.id);
-                    if ui.checkbox(&mut ticked, "").on_hover_text("Tick when this step is done").changed() {
-                        shared.settings.guide_done.retain(|d| d != step.id);
-                        if ticked {
-                            shared.settings.guide_done.push(step.id.into());
-                        }
-                        shared.save();
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if button(ui, "", step.button, Kind::Accent).clicked() {
-                            shared.go(step.page);
-                        }
-                        ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                            ui.spacing_mut().item_spacing.y = 4.0;
-                            ui.label(strong(format!("{}. {}", number + 1, step.title), 16.0));
-                            ui.add(egui::Label::new(step.text).wrap());
-                            caption(ui, format!("Tip: {}", step.tip), 12.0);
-                        });
-                    });
-                });
-            });
-        }
-    });
-}
-
 // ---------------------------------------------------------------- settings
 
 fn setting(ui: &mut Ui, symbol: &str, title: &str, text: &str, control: impl FnOnce(&mut Ui)) {
@@ -336,6 +288,20 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
                 ui.label(if *on { "Advanced settings shown" } else { "Show advanced settings" });
                 theme::switch(ui, on);
             });
+        });
+        section(ui, "Help and support");
+        for page in IN_SETTINGS {
+            let tool = page.tool();
+            setting(ui, tool.icon, tool.title, tool.description, |ui| {
+                if button(ui, icon::ARROW_RIGHT, "Open", Kind::Standard).clicked() {
+                    shared.go(*page);
+                }
+            });
+        }
+        setting(ui, icon::CLOCK_COUNTER_CLOCKWISE, "Change Logs", "What every version brought.", |ui| {
+            if button(ui, icon::ARROW_RIGHT, "Open", Kind::Standard).clicked() {
+                shared.dialog = Some(Dialog::Changelog);
+            }
         });
         let s = &mut shared.settings;
         let advanced = s.advanced;
@@ -420,9 +386,6 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if button(ui, "", "Website", Kind::Standard).on_hover_text("Open justyin-dev.de").clicked() {
                         shared.open_url(data::WEBSITE);
-                    }
-                    if button(ui, "", "Change logs", Kind::Standard).clicked() {
-                        shared.dialog = Some(Dialog::Changelog);
                     }
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
@@ -906,17 +869,18 @@ pub fn not_ready(ui: &mut Ui, page: Page) {
             tool.icon,
             "Not available on Mac and Linux yet",
             "This tool of the Windows version is still being rebuilt.",
-            "The Tutorials page already describes what it does.",
+            "The Help page already describes what it does.",
         );
     });
 }
 
 /// Pages of a menu group, for the bar at the top.
 pub fn all_pages() -> impl Iterator<Item = Page> {
-    NAVIGATION.iter().chain(NAVIGATION_END).flat_map(|n| match n {
+    let menu = NAVIGATION.iter().flat_map(|n| match n {
         Nav::Item(page) => std::slice::from_ref(page).iter().copied(),
         Nav::Group { pages, .. } => pages.iter().copied(),
-    })
+    });
+    menu.chain(IN_SETTINGS.iter().copied())
 }
 
 /// Shortcut text with the Mac's key names where needed.

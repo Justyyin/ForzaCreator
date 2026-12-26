@@ -242,6 +242,11 @@ fn sides_of(mesh: &Mesh, look: &Look, model: &str, part: &str) -> (u16, u16) {
     side.map_or((0, 0), |w| (1 << w.1, 1 << w.1))
 }
 
+/// Places on the livery fill one picture; a mere copy of the first layout is none.
+fn on_livery(places: &[Vec2], first: &[Vec2]) -> bool {
+    places != first && places.iter().all(|p| p.min_element() > -0.25 && p.max_element() < 1.25)
+}
+
 /// Finds out which triangles of the car show which side, and gives them the pictures of the livery.
 fn fit(mut loaded: Loaded) -> Result<Fitted, String> {
     let scene = &loaded.scene;
@@ -263,6 +268,10 @@ fn fit(mut loaded: Loaded) -> Result<Fitted, String> {
             let sides = sides_of(mesh, &loaded.looks[instance.model][i], &model.path, instance.part);
             let id = (instance.model, i);
             if sides.0 == 0 || found.iter().any(|f| f.mesh == id) {
+                continue;
+            }
+            // Seats and other parts of a mod may wear the paint without having a place on the livery.
+            if sides.0 & BODY != 0 && mesh.uvs.get(3).is_some_and(|uv| !uv.is_empty() && !on_livery(uv, &mesh.uvs[0])) {
                 continue;
             }
             let places = mesh.uvs.get(3).filter(|uv| sides.0 & BODY != 0 && uv.len() == mesh.positions.len());
@@ -363,7 +372,7 @@ fn dress(loaded: &mut Loaded, model: usize, mesh: usize, pieces: &[Piece]) {
             ..source.clone()
         };
         meshes.push(part);
-        let look = Look { transparent: false, alpha: 1.0, car_paint: true, diffuse_texture: Some(picture_name(side)), ..loaded.looks[model][mesh].clone() };
+        let look = Look { transparent: false, alpha: 1.0, car_paint: true, diffuse_texture: Some(picture_name(side)), color: None, maps: Default::default(), ..loaded.looks[model][mesh].clone() };
         loaded.looks[model].push(look);
     }
 }

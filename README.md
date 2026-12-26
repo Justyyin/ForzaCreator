@@ -83,7 +83,7 @@ Once a day the app asks GitHub for the latest version number. If there is a newe
 4. **Projects:** choose the car ZIP, drop your FBX and textures on the page, click *Build Mod*.
 5. **Error.md:** read what the check found and how to solve it.
 
-The app has a *First Mod Guide* and help pages for every tool.
+The app has help pages for every tool.
 
 > [!TIP]
 > Drop any file on the window and it opens in the right tool. Cmd+K (Ctrl+K on Linux) finds every tool and recent file.

@@ -177,7 +177,10 @@ impl OwnedBundle {
             out[header + 16..header + 20].copy_from_slice(&size);
             out[header + 20..header + 24].copy_from_slice(&size);
             out.extend(&blob.data);
-            align(&mut out);
+            // The game's own files end right after the picture; everything else is filled up.
+            if blob.tag != tag::TEXTURE_CONTENT || i + 1 < count {
+                align(&mut out);
+            }
         }
         let Ok(total) = u32::try_from(out.len()) else { return err("The file would be larger than 4 GB") };
         out[sizes..sizes + 4].copy_from_slice(&header_size.to_le_bytes());

@@ -83,7 +83,7 @@ Einmal am Tag fragt die App bei GitHub nach der neuesten Versionsnummer. Gibt es
 4. **Projects:** Wähle das Auto-ZIP, ziehe FBX und Texturen auf die Seite, klicke auf *Build Mod*.
 5. **Error.md:** Lies, was die Prüfung gefunden hat und wie du es löst.
 
-In der App gibt es dazu den *First Mod Guide* und Hilfeseiten für jedes Werkzeug.
+In der App gibt es Hilfeseiten für jedes Werkzeug.
 
 > [!TIP]
 > Ziehe eine beliebige Datei auf das Fenster, und sie öffnet sich im passenden Werkzeug. Cmd+K (Strg+K unter Linux) findet jedes Werkzeug und die letzten Dateien.

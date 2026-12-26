@@ -442,4 +442,4 @@ How to fix it: Nothing to fix; results for this file are incomplete.
 
 ## Still stuck
 
-Open Support in the menu: copy the details of the error window,  write on Discord to jsyxn or by email to info@justyin-dev.de.
+Open Support in the settings: copy the details of the error window,  write on Discord to jsyxn or by email to info@justyin-dev.de.

@@ -7,7 +7,7 @@ use forzacreator_formats::{
     texture::Image,
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::Path,
     sync::{
         Mutex,
@@ -45,7 +45,8 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
         .collect();
 
     let mut wanted: Vec<String> =
-        looks.iter().flatten().filter_map(|l| l.diffuse_texture.as_deref()).map(str::to_lowercase).collect();
+        looks.iter().flatten().flat_map(|l| [l.diffuse_texture.as_ref()].into_iter().chain(l.maps.textures())).flatten().map(|t| t.to_lowercase()).collect();
+    let colors: HashSet<String> = looks.iter().flatten().filter_map(|l| l.diffuse_texture.as_ref()).map(|t| t.to_lowercase()).collect();
     wanted.sort();
     wanted.dedup();
     // Shared textures live in the game's library and are normally not part of a car file.
@@ -53,7 +54,7 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
     wanted.retain(|path| scene.has_texture(path));
     let mut warnings = scene.warnings.clone();
     if wanted.len() < total {
-        warnings.push(format!("{} textures were not found; those surfaces show their color", total - wanted.len()));
+        warnings.push(format!("{} textures were not found; they belong to the game and are drawn from their description. Choose the folder of the game in the settings to see them", total - wanted.len()));
     }
 
     let next = AtomicUsize::new(0);
@@ -64,7 +65,10 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
             scope.spawn(|| {
                 while let Some(path) = wanted.get(next.fetch_add(1, Ordering::Relaxed)) {
                     progress(format!("Texture {}", forzacreator_formats::scene::file_name(path)));
-                    let image = scene.load_texture(path).and_then(|t| t.decode()).map(mip_chain);
+                    let image = scene.load_texture(path).and_then(|t| t.decode()).map(|image| {
+                        // Relief and gloss need less detail than colors.
+                        limited(image, if colors.contains(path) { MAX_TEXTURE } else { MAX_TEXTURE / 2 })
+                    });
                     let mut results = results.lock().expect("no panics while locked");
                     match image {
                         Ok(image) => {
@@ -82,8 +86,11 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
 
 /// All levels down to 1 x 1, starting at a size every graphics card can handle.
 pub fn mip_chain(image: Image) -> Vec<Image> {
-    let mut image = image;
-    while image.width > MAX_TEXTURE || image.height > MAX_TEXTURE {
+    limited(image, MAX_TEXTURE)
+}
+
+fn limited(mut image: Image, side: u32) -> Vec<Image> {
+    while image.width > side || image.height > side {
         image = half_size(&image);
     }
     let mut levels = vec![image];

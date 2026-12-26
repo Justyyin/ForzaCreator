@@ -62,6 +62,10 @@ impl Mesh {
         let name = self.name.to_ascii_uppercase();
         name.contains(&format!("LOD{lod}")) || (lod == 0 && !name.contains("LOD"))
     }
+    /// A disc with the blurred spokes, which the game shows only while the wheel turns
+    pub fn is_blur(&self) -> bool {
+        [&self.name, &self.material_name].iter().any(|n| n.to_ascii_lowercase().starts_with("blur"))
+    }
     pub fn is_proxy(&self) -> bool {
         self.name.to_ascii_lowercase().contains("proxy")
     }

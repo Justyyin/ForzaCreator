@@ -45,6 +45,129 @@ pub struct Look {
     pub transparent: bool,
     pub car_paint: bool,
     pub diffuse_texture: Option<String>,
+    /// Color of what it is made of, for surfaces that name none and whose texture is missing
+    pub fallback: Option<Vec3>,
+    pub finish: Finish,
+    pub maps: Maps,
+}
+
+/// The other textures of a surface, and how the game lays them on it
+#[derive(Debug, Clone, PartialEq)]
+pub struct Maps {
+    pub normal: Option<String>,
+    /// Roughness, metal and occlusion in red, green and blue
+    pub surface: Option<String>,
+    /// Where the surface has holes
+    pub alpha: Option<String>,
+    /// Only for gauges and screens, which are lit while the car stands
+    pub emissive: Option<String>,
+    pub tiling: [f32; 2],
+    pub normal_strength: f32,
+    pub roughness: Option<f32>,
+    pub roughness_shift: f32,
+}
+impl Default for Maps {
+    fn default() -> Self {
+        Self { normal: None, surface: None, alpha: None, emissive: None, tiling: [1.0; 2], normal_strength: 1.0, roughness: None, roughness_shift: 0.0 }
+    }
+}
+
+impl Maps {
+    pub fn textures(&self) -> [Option<&String>; 4] {
+        [self.normal.as_ref(), self.surface.as_ref(), self.alpha.as_ref(), self.emissive.as_ref()]
+    }
+
+    fn of<'a>(values: impl Iterator<Item = &'a Parameter>, screen: bool) -> Self {
+        let mut found: [Option<String>; 4] = Default::default();
+        let mut numbers = [None; 5];
+        for parameter in values {
+            match (&parameter.value, names::lookup(parameter.hash).unwrap_or("")) {
+                (Value::Texture(path), name) if !path.trim().is_empty() => {
+                    let slot = match name {
+                        "Normal" | "WeaveNormal" => 0,
+                        "RoughMetalAO" | "WeaveMask" => 1,
+                        "Alpha" => 2,
+                        "EmissiveCH1" if screen => 3,
+                        _ => continue,
+                    };
+                    found[slot].get_or_insert_with(|| path.clone());
+                }
+                (Value::Float(v), name) if v.is_finite() => {
+                    let slot = match name {
+                        "U_Tiling" => 0,
+                        "V_Tiling" => 1,
+                        "Normal_Intensity" | "WeaveNormal_Intensity" => 2,
+                        "Roughness" => 3,
+                        "Roughness_Shift" => 4,
+                        _ => continue,
+                    };
+                    numbers[slot].get_or_insert(*v);
+                }
+                _ => {}
+            }
+        }
+        let [normal, surface, alpha, emissive] = found;
+        let [u, v, strength, roughness, shift] = numbers;
+        let tiling = [u, v].map(|t| t.filter(|t| *t != 0.0).unwrap_or(1.0));
+        Self { normal, surface, alpha, emissive, tiling, normal_strength: strength.unwrap_or(1.0), roughness, roughness_shift: shift.unwrap_or(0.0) }
+    }
+}
+
+/// What a surface is made of, so that it can be shown without the textures all cars share
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Finish {
+    #[default]
+    Plain,
+    Carbon,
+    Leather,
+    Fabric,
+    Brushed,
+    Metal,
+    Chrome,
+    Rubber,
+    Tire,
+    Rotor,
+    Forged,
+}
+
+impl Finish {
+    pub fn label(self) -> &'static str {
+        match self {
+            Finish::Plain => "Smooth",
+            Finish::Carbon => "Carbon fiber (woven)",
+            Finish::Leather => "Leather",
+            Finish::Fabric => "Fabric or Alcantara",
+            Finish::Brushed => "Brushed metal",
+            Finish::Metal => "Metal",
+            Finish::Chrome => "Chrome or mirror",
+            Finish::Rubber => "Rubber",
+            Finish::Tire => "Tire",
+            Finish::Rotor => "Brake disc",
+            Finish::Forged => "Forged carbon",
+        }
+    }
+    pub fn is_carbon(self) -> bool {
+        matches!(self, Finish::Carbon | Finish::Forged)
+    }
+
+    /// The material of the game decides, then the name the author gave it.
+    fn of(base: &str, name: &str) -> Self {
+        const WORDS: &[(&str, Finish)] = &[
+            ("forged_carbon", Finish::Forged), ("forgedcarbon", Finish::Forged), ("carbon", Finish::Carbon), ("leather", Finish::Leather), ("quilt", Finish::Leather), ("alcantara", Finish::Fabric),
+            ("suede", Finish::Fabric), ("fabric", Finish::Fabric), ("carpet", Finish::Fabric), ("cloth", Finish::Fabric),
+            ("seatbelt", Finish::Fabric), ("tire", Finish::Tire), ("rotor", Finish::Rotor), ("rubber", Finish::Rubber), ("chrome", Finish::Chrome),
+            ("mirror", Finish::Chrome), ("badge", Finish::Metal), ("reflector", Finish::Chrome), ("brushed", Finish::Brushed), ("aluminum", Finish::Metal),
+            ("titanium", Finish::Metal), ("steel", Finish::Metal), ("metal", Finish::Metal),
+        ];
+        let find = |text: &str| WORDS.iter().find(|(word, _)| text.contains(word)).map(|(_, finish)| *finish);
+        let file = base.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
+        let name = name.to_ascii_lowercase();
+        match (find(&file), find(&name)) {
+            (Some(Finish::Metal), Some(finer @ (Finish::Brushed | Finish::Chrome))) => finer,
+            (Some(finish), _) | (None, Some(finish)) => finish,
+            _ => Finish::Plain,
+        }
+    }
 }
 
 const DIFFUSE_COLORS: &[u32] = &[
@@ -93,7 +216,25 @@ impl Material {
             transparent: transparent_bucket || TRANSPARENT.iter().any(|t| text.contains(t)),
             car_paint,
             diffuse_texture: None,
+            fallback: plain_color(self.base.as_deref().unwrap_or(&self.name)),
+            finish: Finish::of(self.base.as_deref().unwrap_or(""), &self.name),
+            maps: Maps::of(
+                self.parameters.iter().chain(parent.iter().flat_map(|p| &p.parameters)),
+                ["gauge", "screen", "needle"].iter().any(|w| text.contains(w)),
+            ),
         };
+        // One material of the game serves both kinds of carbon; only its texture tells which one it is.
+        // The game's own file is misspelled as "froged".
+        if look.finish == Finish::Carbon {
+            let forged = |text: &str| ["forged", "froged"].iter().any(|w| text.contains(w));
+            if forged(&text) || look.maps.textures().into_iter().flatten().any(|t| forged(&t.to_ascii_lowercase())) {
+                look.finish = Finish::Forged;
+            }
+        }
+        if car_paint {
+            // The paint of the car covers what the shared material would show.
+            look.maps = Maps { roughness: look.maps.roughness, ..Maps::default() };
+        }
         for parameter in self.parameters.iter().chain(parent.iter().flat_map(|p| &p.parameters)) {
             let name = names::lookup(parameter.hash).unwrap_or("").to_ascii_lowercase();
             match &parameter.value {
@@ -111,10 +252,23 @@ impl Material {
             }
         }
         if look.transparent {
-            look.alpha = 0.45;
+            // Clear glass, as over headlights, hides less than tinted windows.
+            let clear = look.color.is_some_and(|c| c.min_element() > 0.8);
+            look.alpha = if clear { 0.12 } else { 0.45 };
         }
         look
     }
+}
+
+/// Color of a surface that names none, by the shared material it is made from
+fn plain_color(base: &str) -> Option<Vec3> {
+    const COLORS: &[(&str, f32)] = &[
+        ("blackhole", 0.002), ("blackframe", 0.01), ("digitalscreen", 0.01), ("undercarriage", 0.03), ("tire", 0.012), ("rubber", 0.02),
+        ("carbonfiber", 0.015), ("plastic", 0.03), ("leather", 0.03), ("rotor", 0.22), ("titanium", 0.18), ("steel", 0.3),
+        ("aluminum", 0.4), ("screw", 0.3), ("chrome", 0.55), ("mirror", 0.55), ("reflector", 0.6),
+    ];
+    let file = base.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    COLORS.iter().find(|(name, _)| file.contains(name)).map(|(_, value)| Vec3::splat(*value))
 }
 
 fn is_glass(hash: u32, name: &str) -> bool {
@@ -126,7 +280,7 @@ fn is_diffuse_color(hash: u32, name: &str) -> bool {
         "emissive", "illumination", "radcolour", "radcolor", "headlight", "taillight", "brakelight", "reverselight",
         "markerlight", "normal", "rough", "metal", "gloss", "specular", "opacity", "alpha", "mask", "ao",
     ];
-    const YES: &[&str] = &["basecolor", "diffuse", "difftint", "tintcolor", "customcolor", "carbonfibercolor", "colorparam"];
+    const YES: &[&str] = &["basecolor", "diffuse", "difftint", "tintcolor", "customcolor", "carbonfibercolor", "weavecolortint", "colorparam"];
     if DIFFUSE_COLORS.contains(&hash) || is_glass(hash, name) {
         return true;
     }
@@ -195,4 +349,25 @@ fn read_parameters(blob: &Blob, out: &mut Vec<Parameter>) -> Result<()> {
         out.push(Parameter { hash, value });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_kinds_of_carbon_are_told_apart() {
+        let hash = |name: &str| names::find(name).unwrap();
+        let of = |texture: &str| {
+            let parameters = vec![
+                Parameter { hash: hash("WeaveMask"), value: Value::Texture(texture.into()) },
+                Parameter { hash: hash("U_Tiling"), value: Value::Float(3.0) },
+                Parameter { hash: hash("WeaveColorTintA"), value: Value::Vector(Vec4::splat(0.0137)) },
+            ];
+            Material { name: "part".into(), base: Some("Game:\\Media\\carbonfiber.materialbin".into()), parameters }.look("part", false, None)
+        };
+        let forged = of("Game:\\swatches\\froged_carbonfiber_rmao_1.swatchbin");
+        assert_eq!((forged.finish, forged.maps.tiling, forged.color), (Finish::Forged, [3.0, 1.0], Some(Vec3::splat(0.0137))));
+        assert_eq!(of("Game:\\swatches\\twill_rmao_1.swatchbin").finish, Finish::Carbon);
+    }
 }

@@ -16,7 +16,7 @@ tar -xzf forzacreator-linux-x86_64.tar.gz
 
 This installs for your user only, without root. Start ForzaCreator from the application menu or with `~/.local/bin/forzacreator`. You can also start `forzacreator` from the unpacked folder without installing it.
 
-**Update:** the app asks when there is a new version, or look under *Help > Update*. It needs `curl` and `tar`.
+**Update:** the app asks when there is a new version, or look at *Update* in the menu. It needs `curl` and `tar`.
 **Remove:** `./forzacreator-linux-x86_64/install.sh --remove`. Settings and backups are in `~/.config/ForzaCreator`.
 **File dialogs** need the desktop portal (`xdg-desktop-portal`), which most desktops include.
 
@@ -34,7 +34,7 @@ tar -xzf forzacreator-linux-x86_64.tar.gz
 
 Das installiert nur für deinen Benutzer, ohne root. Starte ForzaCreator über das Anwendungsmenü oder mit `~/.local/bin/forzacreator`. Du kannst `forzacreator` auch ohne Installation aus dem entpackten Ordner starten.
 
-**Update:** Die App meldet sich bei einer neuen Version, oder du siehst unter *Help > Update* nach. Sie braucht `curl` und `tar`.
+**Update:** Die App meldet sich bei einer neuen Version, oder du siehst im Menü unter *Update* nach. Sie braucht `curl` und `tar`.
 **Entfernen:** `./forzacreator-linux-x86_64/install.sh --remove`. Einstellungen und Backups liegen in `~/.config/ForzaCreator`.
 **Dateidialoge** brauchen das Desktop-Portal (`xdg-desktop-portal`), das die meisten Desktops mitbringen.
 
