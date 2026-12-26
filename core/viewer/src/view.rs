@@ -68,6 +68,10 @@ pub struct Options {
     pub ground: bool,
     pub reflection: f32,
     pub shadow: f32,
+    /// Soft shadows in corners and gaps
+    pub contact: f32,
+    /// Draws larger than shown, for smooth edges
+    pub fine: bool,
     pub surroundings: Surroundings,
     /// Fog, rain and snow, 0 to 1
     pub weather: [f32; 3],
@@ -136,7 +140,7 @@ pub const SCENES: [(&str, Surroundings); 8] = [
     ("Day", scene([98, 140, 188], [196, 210, 222], [126, 128, 130], [104, 106, 108], [255, 249, 236], [2.4, 0.0], [320.0, 48.0])),
     ("Overcast", scene([128, 134, 142], [168, 172, 176], [98, 100, 103], [80, 82, 85], [235, 240, 250], [0.8, 0.0], [330.0, 65.0])),
     ("Night", scene([8, 10, 17], [26, 30, 43], [19, 20, 25], [12, 13, 17], [170, 190, 255], [0.9, 0.4], [20.0, 42.0])),
-    ("Studio", scene([22, 22, 24], [70, 70, 74], [52, 52, 55], [38, 38, 40], [255, 252, 246], [1.5, 1.0], [315.0, 50.0])),
+    ("Studio", scene([58, 58, 62], [112, 113, 118], [70, 70, 74], [54, 54, 57], [255, 252, 246], [1.6, 1.4], [315.0, 50.0])),
     (
         "Winter",
         Surroundings {
@@ -154,6 +158,14 @@ pub const SCENES: [(&str, Surroundings); 8] = [
 ];
 
 impl Options {
+    /// Size of the picture to draw for a place of this size on the screen
+    pub fn pixels(&self, shown: [u32; 2]) -> [u32; 2] {
+        const MOST: f32 = 9.0e6;
+        let area = (shown[0] as f32 * shown[1] as f32).max(1.0);
+        let more = if self.fine { (MOST / area).sqrt().clamp(1.0, 2.0) } else { 1.0 };
+        shown.map(|s| (s as f32 * more).round() as u32)
+    }
+
     pub fn choose_scene(&mut self, index: usize) {
         // Snow belongs to the winter scene, but can be added to every other one.
         let was_winter = std::mem::replace(&mut self.scene, SCENES[index].0) == "Winter";
@@ -183,6 +195,7 @@ impl Options {
             weather: [self.weather[0], self.weather[1], self.weather[2], self.time],
             snow: self.snow,
             landscape: s.landscape,
+            contact: self.contact,
             grid: [s.lines[0], s.lines[1], s.lines[2], if s.show_lines { 1.0 } else { 0.0 }],
         })
     }
@@ -222,6 +235,8 @@ impl Default for Options {
             scene: SCENES[0].0,
             ground: true,
             reflection: 0.7,
+            contact: 1.0,
+            fine: true,
             shadow: 0.85,
             surroundings: SCENES[0].1,
             weather: [0.0; 3],
@@ -565,7 +580,7 @@ impl View {
                         .map(|t| t.to_lowercase()),
                     tint,
                     cut_out: own,
-                    shade: self.loaded.shade.get(&model).filter(|_| !plain && mesh.uvs.len() > 2).cloned(),
+                    shade: self.loaded.shade.get(&(model, id.1)).filter(|_| !plain).cloned(),
                     disc: if options.disc == 0 { disc_of(look) } else { options.disc },
                     // A colored picture is not bare metal.
                     finish: if plain { Finish::Plain } else if own { Finish::Painted } else { look.finish },

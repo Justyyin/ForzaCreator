@@ -160,7 +160,7 @@ impl Stage {
             self.redraw = true;
         }
         let pixels = size * ui.ctx().pixels_per_point();
-        let pixels = [pixels.x.round() as u32, pixels.y.round() as u32];
+        let pixels = self.options.pixels([pixels.x.round() as u32, pixels.y.round() as u32]);
         if self.redraw || renderer.size() != Some(pixels) {
             view.draw(renderer, pixels);
             self.redraw = false;

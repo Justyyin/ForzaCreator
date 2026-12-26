@@ -26,8 +26,8 @@ pub struct Loaded {
     pub warnings: Vec<String>,
     /// Textures of the game that a picture of the user stands in for
     pub own: HashSet<String>,
-    /// Baked shadows of the rims, by model. They lie on the third texture layout.
-    pub shade: HashMap<usize, String>,
+    /// Baked shadows by model and mesh. They lie on the third texture layout.
+    pub shade: HashMap<(usize, usize), String>,
     /// Shows the parts as they are after a crash.
     pub damaged: bool,
 }
@@ -48,7 +48,13 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
         .map(|(i, m)| m.model.meshes.iter().map(|mesh| scene.look(i, mesh)).collect())
         .collect();
 
-    let shade: HashMap<usize, String> = scene.models.iter().enumerate().filter_map(|(i, m)| Some((i, shade_of(&scene, &m.path)?))).collect();
+    let mut shade = HashMap::new();
+    for (i, model) in scene.models.iter().enumerate() {
+        if let Some(texture) = shade_of(&scene, &model.path) {
+            let meshes = model.model.meshes.iter().enumerate().filter(|(_, m)| spread_out(m));
+            shade.extend(meshes.map(|(k, _)| ((i, k), texture.clone())));
+        }
+    }
     let mut wanted: Vec<String> =
         looks.iter().flatten().flat_map(|l| [l.diffuse_texture.as_ref()].into_iter().chain(l.maps.textures())).flatten().map(|t| t.to_lowercase()).collect();
     let colors: HashSet<String> = looks.iter().flatten().filter_map(|l| l.diffuse_texture.as_ref()).map(|t| t.to_lowercase()).collect();
@@ -107,8 +113,22 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
     Ok(Loaded { scene, looks, textures, warnings, own: names, shade, damaged: false })
 }
 
-/// The picture with the baked shadows of a rim: named like its model, with "_AO" behind.
+/// Converted models often have a third layout with all corners in one place, which shows nothing.
+fn spread_out(mesh: &forzacreator_formats::model::Mesh) -> bool {
+    use forzacreator_formats::glam::Vec2;
+    let Some(layout) = mesh.uvs.get(2).filter(|uv| uv.len() == mesh.positions.len()) else { return false };
+    let area: f32 = mesh.indices.as_chunks::<3>().0.iter().map(|t| {
+        let [a, b, c] = t.map(|i| layout.get(i as usize).copied().unwrap_or(Vec2::ZERO));
+        (b - a).perp_dot(c - a).abs()
+    }).sum();
+    area > 1e-3
+}
+
+/// The picture with the baked shadows of a model: the one the car names, or for a rim the one called like it.
 fn shade_of(scene: &Scene, model: &str) -> Option<String> {
+    if let Some(named) = scene.shade_of(model).filter(|t| scene.has_texture(t)) {
+        return Some(named.to_lowercase());
+    }
     let file = |path: &str| path.rsplit(['\\', '/']).next().unwrap_or(path).to_lowercase();
     let name = file(model);
     let start = format!("{}_ao", name.strip_suffix(".modelbin").filter(|n| n.contains("wheel"))?);
@@ -181,7 +201,7 @@ fn limited(mut image: Image, side: u32) -> Vec<Image> {
     levels
 }
 
-fn half_size(image: &Image) -> Image {
+pub fn half_size(image: &Image) -> Image {
     let (width, height) = ((image.width / 2).max(1), (image.height / 2).max(1));
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
     let at = |x: u32, y: u32, c: usize| {

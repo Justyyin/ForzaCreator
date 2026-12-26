@@ -176,8 +176,11 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
     let (device, queue) = headless_device()?;
     let mut renderer = Renderer::new(&device, &queue);
     renderer.set_scene(&view.loaded);
-    view.draw(&mut renderer, size);
-    let png = renderer.read_image()?.to_png().map_err(|e| e.to_string())?;
+    // Drawn twice as large for smooth edges
+    view.draw(&mut renderer, size.map(|s| s * 2));
+    let picture = renderer.read_image()?;
+    let picture = if picture.width == size[0] * 2 { loader::half_size(&picture) } else { picture };
+    let png = picture.to_png().map_err(|e| e.to_string())?;
     fs::write(out, png).map_err(|e| format!("{}: {e}", out.display()))
 }
 

@@ -586,6 +586,8 @@ pub struct CarModel {
     pub bone_name: String,
     pub bone_id: i16,
     pub draw_groups: i32,
+    /// Texture with the baked shadows, or empty
+    pub shade: String,
 }
 
 impl CarModel {
@@ -598,6 +600,7 @@ impl CarModel {
             bone_name: m.bone_name.clone(),
             bone_id: m.bone_id,
             draw_groups: m.draw_groups,
+            shade: m.ao_maps.first().map_or(&m.ao_path, |a| &a.path).clone(),
         }
     }
     /// Shadow-only and distance models are not part of the normal view.

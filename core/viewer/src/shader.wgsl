@@ -52,6 +52,7 @@ struct Draw {
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
 @group(0) @binding(3) var mirror: texture_2d<f32>;
 @group(0) @binding(4) var mirror_sampler: sampler;
+@group(0) @binding(5) var near_map: texture_depth_2d;
 @group(1) @binding(0) var<uniform> draw: Draw;
 @group(2) @binding(0) var diffuse_texture: texture_2d<f32>;
 @group(2) @binding(1) var diffuse_sampler: sampler;
@@ -208,6 +209,53 @@ fn shadow_at(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     return mix(1.0, lit / 25.0, frame.size.z);
 }
 
+// Point in the world that is seen at a place of the picture
+fn seen_at(pixel: vec2<i32>) -> vec4<f32> {
+    let depth = textureLoad(near_map, pixel, 0);
+    let at = (vec2<f32>(pixel) + 0.5) / frame.size.xy;
+    let p = frame.inverse * vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, depth, 1.0);
+    return vec4(p.xyz / p.w, depth);
+}
+
+// Soft shadow where other parts stand close: gaps, corners, folds. 1 is open.
+fn corners(clip: vec4<f32>, world: vec3<f32>, n: vec3<f32>) -> f32 {
+    if frame.sky.w <= 0.0 {
+        return 1.0;
+    }
+    let distance = length(frame.eye.xyz - world);
+    // Meters across one pixel
+    let size = length(seen_side(clip, world));
+    let reach = clamp(distance * 0.06, 0.02, 0.16);
+    let radius = min(reach / max(size, 1e-6), 160.0);
+    if radius < 2.0 {
+        return 1.0;
+    }
+    let turn = noise(clip.xy) * 6.2831853;
+    let limit = vec2<i32>(frame.size.xy) - 1;
+    var sum = 0.0;
+    for (var i = 0; i < 20; i++) {
+        let k = (f32(i) + 0.5) / 20.0;
+        let angle = f32(i) * 2.3999632 + turn;
+        let at = vec2<i32>(clip.xy + vec2(cos(angle), sin(angle)) * max(k * k * radius, 1.0));
+        if any(at < vec2(0)) || any(at > limit) {
+            continue;
+        }
+        let other = seen_at(at);
+        let way = other.xyz - world;
+        let far = length(way);
+        let above = max(dot(way, n) - 0.0006 - distance * 0.0004, 0.0) / max(far, 1e-5);
+        // Things further away than the reach do not count.
+        sum += smoothstep(0.08, 0.75, above) * (1.0 - smoothstep(reach * 0.45, reach, far)) * step(other.w, 0.99999);
+    }
+    return clamp(1.0 - sum / 20.0 * 1.9 * frame.sky.w, 0.0, 1.0);
+}
+
+fn seen_side(clip: vec4<f32>, world: vec3<f32>) -> vec3<f32> {
+    let at = (clip.xy + vec2(1.0, 0.0)) / frame.size.xy;
+    let p = frame.inverse * vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, clip.z, 1.0);
+    return p.xyz / p.w - world;
+}
+
 // ---------------------------------------------------------------- models
 
 struct Vertex {
@@ -327,12 +375,12 @@ fn turned_part(kind: f32, place: vec3<f32>, way: vec3<f32>, pixel: f32) -> vec4<
     if kind == ROTOR {
         return brake_disc(radius, turn, t, abs(way.x), outward, around, pixel);
     }
-    let seen = 1.0 - smoothstep(0.0015, 0.006, pixel);
+    let seen = 1.0 - smoothstep(0.0010, 0.0034, pixel);
     let side = smoothstep(0.55, 0.9, abs(way.x));
     var tilt = vec3(0.0);
     var shade = 1.0;
     // Sidewall: rim guard, rings and a band of fine ribs
-    let e = 0.004;
+    let e = max(0.004, pixel / max(draw.made.z - draw.made.y, 1e-3));
     let h = tire_wall(t, turn, radius);
     tilt += -outward * (tire_wall(t + e, turn, radius) - h) * 2.2 * side;
     tilt += -around * (tire_wall(t, turn + 0.0002, radius) - h) * 2.0 * side;
@@ -606,10 +654,10 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
             n = normalize(n + (t * slope.x + b * slope.y) / sqrt(size));
         }
     }
-    covered *= baked;
+    covered *= min(baked, corners(v.clip, v.world, smooth_way));
     let to_light = -normalize(frame.light.xyz);
     let facing = max(dot(n, to_light), 0.0);
-    let lit = facing * shadow_at(v.world, n) * frame.light.w * frame.sun.w * mix(0.35, 1.0, baked);
+    let lit = facing * shadow_at(v.world, n) * frame.light.w * frame.sun.w * mix(0.45, 1.0, covered);
     // Close to the ground less light comes from the sides.
     let height = clamp((v.world.y - frame.ground.w) / 0.5, 0.0, 1.0);
     let occlusion = mix(mix(0.55, 0.85, n.y * 0.5 + 0.5), 1.0, height) * covered;

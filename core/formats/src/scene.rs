@@ -624,6 +624,13 @@ impl Scene {
         Texture::parse(&data)
     }
 
+    /// Texture with the baked shadows of a model, as the car names it
+    pub fn shade_of(&self, model: &str) -> Option<String> {
+        let wanted = normalize(model);
+        let car = self.car.as_ref()?;
+        car.models.iter().find(|m| !m.shade.is_empty() && paths_match(&normalize(&m.path), &wanted)).map(|m| m.shade.clone())
+    }
+
     pub fn look(&self, model: usize, mesh: &Mesh) -> Look {
         let materials = &self.models[model].model.materials;
         let fallback = Material { name: mesh.material_name.clone(), ..Default::default() };

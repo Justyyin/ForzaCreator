@@ -69,6 +69,8 @@ pub struct Studio {
     pub snow: f32,
     /// Hills and trees at the horizon
     pub landscape: bool,
+    /// Strength of the soft shadows in corners and gaps
+    pub contact: f32,
 }
 
 /// A lamp placed by the user
@@ -181,6 +183,8 @@ struct Target {
     mirror: wgpu::TextureView,
     mirror_color: wgpu::TextureView,
     mirror_depth: wgpu::TextureView,
+    /// Distance of the solid parts, for the shadows in corners
+    near: wgpu::TextureView,
     /// Frame data for the main and the mirrored picture, with the textures they read
     groups: [wgpu::BindGroup; 2],
     result: wgpu::Texture,
@@ -208,6 +212,8 @@ pub struct Renderer {
     frame_buffers: [wgpu::Buffer; 3],
     shadow_map: wgpu::TextureView,
     shadow_group: wgpu::BindGroup,
+    /// Frame data of the main picture alone
+    near_group: wgpu::BindGroup,
     shadow_sampler: wgpu::Sampler,
     mirror_sampler: wgpu::Sampler,
     empty_picture: wgpu::TextureView,
@@ -253,6 +259,7 @@ impl Renderer {
                 in_fragment(2, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison)),
                 in_fragment(3, picture(wgpu::TextureSampleType::Float { filterable: true })),
                 in_fragment(4, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                in_fragment(5, picture(wgpu::TextureSampleType::Depth)),
             ],
         });
         // The shadow map cannot be read while it is drawn.
@@ -374,10 +381,12 @@ impl Renderer {
                 mapped_at_creation: false,
             })
         });
-        let shadow_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("shadow"),
-            layout: &shadow_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_buffers[2].as_entire_binding() }],
+        let [near_group, shadow_group] = [0, 2].map(|i| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("shadow"),
+                layout: &shadow_layout,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_buffers[i].as_entire_binding() }],
+            })
         });
         let empty = |size: u32, format, usage| {
             let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -438,6 +447,7 @@ impl Renderer {
             frame_buffers,
             shadow_map,
             shadow_group,
+            near_group,
             shadow_sampler,
             mirror_sampler,
             empty_picture,
@@ -562,7 +572,7 @@ impl Renderer {
             shadow: sun.to_cols_array(),
             eye: eye.extend(1.0).to_array(),
             light: scenery.light,
-            sky: with(color(|s| s.sky), 1.0),
+            sky: with(color(|s| s.sky), if mirrored { 0.0 } else { number(|s| s.contact) }),
             horizon: with(color(|s| s.horizon), 1.0),
             ground: with(color(|s| s.ground), ground),
             sun: with(color(|s| s.sun), number(|s| s.sun_strength)),
@@ -612,16 +622,19 @@ impl Renderer {
                 stencil_ops: None,
             })
         };
-        if number(|s| s.shadow) > 0.0 {
+        let depths = [(number(|s| s.shadow), &self.shadow_map, &self.shadow_group, false), (number(|s| s.contact), &target.near, &self.near_group, true)];
+        for (_, picture, frame, near) in depths.into_iter().filter(|d| d.0 > 0.0) {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("shadow"),
-                depth_stencil_attachment: depth(&self.shadow_map),
+                depth_stencil_attachment: depth(picture),
                 ..Default::default()
             });
-            pass.set_bind_group(0, &self.shadow_group, &[]);
+            pass.set_bind_group(0, frame, &[]);
             if let Some((_, group)) = &self.draw_buffer {
                 pass.set_pipeline(&self.shadow);
-                for (i, draw) in draws[..first_glass].iter().enumerate() {
+                // Seen up close, a sheet with holes would shade its own holes.
+                let solid = |d: &Draw| !near || !(d.cut_out || d.maps.alpha.is_some());
+                for (i, draw) in draws[..first_glass].iter().enumerate().filter(|(_, d)| solid(d)) {
                     let geometry = &self.geometry[&draw.geometry];
                     pass.set_bind_group(1, group, &[(i * self.draw_stride) as u32]);
                     pass.set_vertex_buffer(0, geometry.vertices.slice(..));
@@ -798,7 +811,9 @@ impl Renderer {
         let readable = attachment | wgpu::TextureUsages::TEXTURE_BINDING;
         let result = texture(size, COLOR, 1, readable | wgpu::TextureUsages::COPY_SRC);
         let mirror = view(half, COLOR, 1, readable);
-        let group = |buffer: usize, picture: &wgpu::TextureView| {
+        let near = view(size, DEPTH, 1, readable);
+        let no_depth = view([1, 1], DEPTH, 1, readable);
+        let group = |buffer: usize, picture: &wgpu::TextureView, near: &wgpu::TextureView| {
             let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("frame"),
@@ -809,12 +824,14 @@ impl Renderer {
                     entry(2, wgpu::BindingResource::Sampler(&self.shadow_sampler)),
                     entry(3, wgpu::BindingResource::TextureView(picture)),
                     entry(4, wgpu::BindingResource::Sampler(&self.mirror_sampler)),
+                    entry(5, wgpu::BindingResource::TextureView(near)),
                 ],
             })
         };
         Target {
             size,
-            groups: [group(0, &mirror), group(1, &self.empty_picture)],
+            groups: [group(0, &mirror, &near), group(1, &self.empty_picture, &no_depth)],
+            near,
             result_view: result.create_view(&Default::default()),
             result,
             color: view(size, COLOR, SAMPLES, attachment),

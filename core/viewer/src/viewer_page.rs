@@ -887,6 +887,9 @@ impl ViewerPage {
                         ui.radio_value(&mut o.shading, shading, name);
                     }
                     theme::line(ui);
+                    slider(ui, "Shadows in corners and gaps", &mut o.contact, 0.0..=2.0);
+                    ui.checkbox(&mut o.fine, "Smooth edges").on_hover_text("Draws the picture larger and scales it down. Switch it off on slow graphics cards.");
+                    theme::line(ui);
                     ui.checkbox(&mut o.wireframe, "Wireframe");
                     ui.checkbox(&mut o.normals, "Normals");
                     ui.checkbox(&mut o.boxes, "Bounding Boxes");
@@ -1698,7 +1701,8 @@ impl ViewerPage {
         self.aspect = aspect;
 
         let scale = ui.ctx().pixels_per_point();
-        let pixels = |r: &Rect| [(r.width() * scale).round() as u32, (r.height() * scale).round() as u32];
+        let options = view.options.clone();
+        let pixels = |r: &Rect| options.pixels([(r.width() * scale).round() as u32, (r.height() * scale).round() as u32]);
         self.renderer.pane(0);
         if self.redraw || self.renderer.size() != Some(pixels(&rect)) || self.pictures.len() < panes.len() {
             for (i, pane) in panes.iter().enumerate().rev() {
