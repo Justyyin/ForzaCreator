@@ -346,7 +346,7 @@ mod tests {
         let mut scene = Scene::from_objects("car", vec![part("door"), part("body")], Path::new("car.obj"));
         scene.models[0].model.meshes[0].bone_name = "door_LF".into();
         let looks = scene.models.iter().enumerate().map(|(i, m)| m.model.meshes.iter().map(|x| scene.look(i, x)).collect()).collect();
-        let loaded = crate::loader::Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), damaged: false };
+        let loaded = crate::loader::Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), own: Default::default(), shade: Default::default(), damaged: false };
         let mut view = View::new(loaded, Default::default());
         let position = Curve { degree: 1, width: 3, knots: vec![0.0, 2.0], controls: vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0] };
         let clip = Clip { name: "up".into(), duration: 2.0, additive: false, tracks: vec![Track { name: "boneDoorLF".into(), position, ..Track::default() }] };

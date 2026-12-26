@@ -142,8 +142,8 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
         return if livery { &[Page::Livery] } else { &[Page::Viewer] };
     }
     match path.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
-        Some("zip") => &[Page::Viewer, Page::Neon, Page::Zip, Page::ModValidator, Page::Swatchbin, Page::Carbin, Page::Lights, Page::Bxml, Page::StringTables],
-        Some("modelbin") => &[Page::Viewer, Page::ModelbinEditor, Page::Conversion, Page::ModValidator, Page::Physics],
+        Some("zip") => &[Page::Viewer, Page::Neon, Page::Zip, Page::ModValidator, Page::Swatchbin, Page::Carbin, Page::Lights, Page::Bxml, Page::StringTables, Page::WheelMaker],
+        Some("modelbin") => &[Page::Viewer, Page::ModelbinEditor, Page::Conversion, Page::ModValidator, Page::Physics, Page::WheelMaker],
         Some("fcproject") => &[Page::Project],
         Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "webp") => &[Page::Batch, Page::Project],
         Some("fbx" | "obj" | "glb" | "gltf") => &[Page::ModelbinCreator, Page::WheelMaker, Page::Viewer, Page::Bake, Page::Batch, Page::Project],

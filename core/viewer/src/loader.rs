@@ -8,7 +8,7 @@ use forzacreator_formats::{
 };
 use std::{
     collections::{HashMap, HashSet},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -24,6 +24,10 @@ pub struct Loaded {
     /// Diffuse textures by lower-case path, each with its smaller mip levels.
     pub textures: HashMap<String, Vec<Image>>,
     pub warnings: Vec<String>,
+    /// Textures of the game that a picture of the user stands in for
+    pub own: HashSet<String>,
+    /// Baked shadows of the rims, by model. They lie on the third texture layout.
+    pub shade: HashMap<usize, String>,
     /// Shows the parts as they are after a crash.
     pub damaged: bool,
 }
@@ -44,14 +48,30 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
         .map(|(i, m)| m.model.meshes.iter().map(|mesh| scene.look(i, mesh)).collect())
         .collect();
 
+    let shade: HashMap<usize, String> = scene.models.iter().enumerate().filter_map(|(i, m)| Some((i, shade_of(&scene, &m.path)?))).collect();
     let mut wanted: Vec<String> =
         looks.iter().flatten().flat_map(|l| [l.diffuse_texture.as_ref()].into_iter().chain(l.maps.textures())).flatten().map(|t| t.to_lowercase()).collect();
     let colors: HashSet<String> = looks.iter().flatten().filter_map(|l| l.diffuse_texture.as_ref()).map(|t| t.to_lowercase()).collect();
+    wanted.extend(shade.values().cloned());
     wanted.sort();
     wanted.dedup();
     // Shared textures live in the game's library and are normally not part of a car file.
     let total = wanted.len();
-    wanted.retain(|path| scene.has_texture(path));
+    let (mut own, mut replaced) = (HashMap::new(), HashMap::new());
+    wanted.retain(|path| {
+        let there = scene.has_texture(path);
+        if there {
+            return true;
+        }
+        // The choice of the user first, then the mod's own version of the picture.
+        if let Some(image) = own_picture(&scene.title, path) {
+            own.insert(path.clone(), limited(image, MAX_TEXTURE));
+        } else if let Some(image) = other_version(&scene, path) {
+            replaced.insert(path.clone(), limited(image, MAX_TEXTURE));
+        }
+        false
+    });
+    let total = total - own.len() - replaced.len();
     let mut warnings = scene.warnings.clone();
     if wanted.len() < total {
         warnings.push(format!("{} textures were not found; they belong to the game and are drawn from their description. Choose the folder of the game in the settings to see them", total - wanted.len()));
@@ -80,8 +100,69 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
             });
         }
     });
-    let (textures, warnings) = results.into_inner().expect("no panics while locked");
-    Ok(Loaded { scene, looks, textures, warnings, damaged: false })
+    let (mut textures, warnings) = results.into_inner().expect("no panics while locked");
+    let names = own.keys().cloned().collect();
+    textures.extend(own);
+    textures.extend(replaced);
+    Ok(Loaded { scene, looks, textures, warnings, own: names, shade, damaged: false })
+}
+
+/// The picture with the baked shadows of a rim: named like its model, with "_AO" behind.
+fn shade_of(scene: &Scene, model: &str) -> Option<String> {
+    let file = |path: &str| path.rsplit(['\\', '/']).next().unwrap_or(path).to_lowercase();
+    let name = file(model);
+    let start = format!("{}_ao", name.strip_suffix(".modelbin").filter(|n| n.contains("wheel"))?);
+    scene.textures.iter().find(|t| file(t).starts_with(&start)).map(|t| t.to_lowercase())
+}
+
+/// Name of a texture without the mark that each export puts behind it
+fn plain_name(path: &str) -> Option<String> {
+    let name = path.rsplit(['\\', '/']).next()?.to_lowercase();
+    let (name, mark) = name.strip_suffix(".swatchbin")?.rsplit_once('_')?;
+    // "ya3wh2h" or a long identifier, but not "alpha" or "001"
+    let is_mark = mark.len() >= 7 && mark.bytes().any(|b| b.is_ascii_digit());
+    (is_mark && name.contains('_')).then(|| name.to_owned())
+}
+
+/// The same picture in the opened file, saved again by its author under another mark.
+fn other_version(scene: &Scene, path: &str) -> Option<Image> {
+    let wanted = plain_name(path)?;
+    let found = scene.textures.iter().find(|t| plain_name(t).is_some_and(|n| n == wanted))?;
+    scene.load_texture(&found.to_lowercase()).and_then(|t| t.decode()).ok()
+}
+
+/// Where a picture of the user for a texture of the game is kept. Every mod has its own.
+pub fn own_file(title: &str, path: &str) -> PathBuf {
+    let car: String = title.trim_end_matches(".zip").chars().map(|c| if c.is_alphanumeric() || "_- ".contains(c) { c } else { '_' }).collect();
+    let name = path.rsplit(['\\', '/']).next().unwrap_or(path).to_lowercase();
+    let name = name.strip_suffix(".swatchbin").unwrap_or(&name);
+    crate::store::folder().join("Logos").join(car).join(format!("{name}.png"))
+}
+
+fn own_picture(title: &str, path: &str) -> Option<Image> {
+    let picture = image::open(own_file(title, path)).ok()?.into_rgba8();
+    Some(Image { width: picture.width(), height: picture.height(), rgba: picture.into_raw() })
+}
+
+/// Reads a picture or texture file. As a mask, its transparency counts, or else its brightness.
+pub fn read_logo(file: &Path, mask: bool) -> std::result::Result<Image, String> {
+    let is = |e: &str| file.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
+    let mut image = if is("swatchbin") || is("dds") {
+        let data = std::fs::read(file).map_err(|e| e.to_string())?;
+        forzacreator_formats::texture::Texture::parse(&data).and_then(|t| t.decode()).map_err(|e| e.to_string())?
+    } else {
+        let picture = image::open(file).map_err(|e| format!("{}: {e}", file.display()))?.into_rgba8();
+        Image { width: picture.width(), height: picture.height(), rgba: picture.into_raw() }
+    };
+    if mask {
+        let pixels = image.rgba.as_chunks_mut::<4>().0;
+        let see_through = pixels.iter().any(|p| p[3] < 250);
+        for p in pixels {
+            let value = if see_through { p[3] } else { ((u32::from(p[0]) * 3 + u32::from(p[1]) * 6 + u32::from(p[2])) / 10) as u8 };
+            *p = [value, value, value, 255];
+        }
+    }
+    Ok(image)
 }
 
 /// All levels down to 1 x 1, starting at a size every graphics card can handle.
@@ -121,6 +202,15 @@ fn half_size(image: &Image) -> Image {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn marks_of_exports_are_ignored() {
+        let name = |p| plain_name(p);
+        assert_eq!(name("Game:\\x\\POR_Emblem_001_BaseColorAlpha_ya3wh2h.swatchbin"), Some("por_emblem_001_basecoloralpha".into()));
+        assert_eq!(name("a/por_emblem_001_basecoloralpha_0f543ec9-c577-4b2b.swatchbin"), Some("por_emblem_001_basecoloralpha".into()));
+        assert_eq!(name("a/por_emblem_basecoloralpha.swatchbin"), None);
+        assert_ne!(own_file("A.zip", "x/logo.swatchbin"), own_file("B.zip", "x/logo.swatchbin"));
+    }
 
     #[test]
     fn mip_chain_ends_at_one_pixel() {

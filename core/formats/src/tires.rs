@@ -36,6 +36,11 @@ impl WheelSize {
     pub fn tire_radius(self) -> f32 {
         self.rim_radius + self.tire_width() * 0.40
     }
+    /// Turns a normal of the shared tire along with [`Self::fit`].
+    pub fn fit_normal(self, n: Vec3) -> Vec3 {
+        let radial = (self.tire_radius() - self.rim_radius) / (NORMALIZED_TIRE - NORMALIZED_RIM);
+        Vec3::new(n.x / self.tire_width(), n.y / radial, n.z / radial).normalize_or(n)
+    }
     /// Moves a point of the shared tire to its place around this wheel.
     pub fn fit(self, p: Vec3) -> Vec3 {
         let radius = p.y.hypot(p.z);
@@ -62,8 +67,11 @@ pub fn load(path: &Path) -> Result<Model> {
 
 /// A plain tire with grooves, stored like the shared one.
 pub fn plain() -> Geometry {
-    const STEPS: usize = 72;
-    let mut half = vec![(0.07, 0.1397), (0.015, 0.152), (0.0, 0.170), (0.003, 0.190), (0.03, 0.208), (0.075, 0.2185), (0.12, 0.2225)];
+    const STEPS: usize = 128;
+    let mut half = vec![
+        (0.075, 0.1397), (0.045, 0.1450), (0.022, 0.1530), (0.007, 0.1630), (0.0, 0.1750), (0.002, 0.1870), (0.010, 0.1980),
+        (0.026, 0.2080), (0.050, 0.2155), (0.082, 0.2202), (0.12, 0.2228),
+    ];
     for groove in [0.24, 0.40] {
         half.extend([(groove - 0.022, 0.2246), (groove - 0.018, 0.2175), (groove + 0.018, 0.2175), (groove + 0.022, 0.2246)]);
     }

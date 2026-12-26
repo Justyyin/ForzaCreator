@@ -48,6 +48,8 @@ pub struct Look {
     /// Color of what it is made of, for surfaces that name none and whose texture is missing
     pub fallback: Option<Vec3>,
     pub finish: Finish,
+    /// A logo, emblem or sticker
+    pub badge: bool,
     pub maps: Maps,
 }
 
@@ -128,6 +130,12 @@ pub enum Finish {
     Tire,
     Rotor,
     Forged,
+    /// Colored lacquer with a clear shine, as on calipers and rims
+    Painted,
+    /// A flat picture of a screw head
+    Screw,
+    /// Metal turned on a lathe, as the faces of rims
+    Machined,
 }
 
 impl Finish {
@@ -139,6 +147,9 @@ impl Finish {
             Finish::Fabric => "Fabric or Alcantara",
             Finish::Brushed => "Brushed metal",
             Finish::Metal => "Metal",
+            Finish::Painted => "Painted",
+            Finish::Screw => "Screw",
+            Finish::Machined => "Machined metal",
             Finish::Chrome => "Chrome or mirror",
             Finish::Rubber => "Rubber",
             Finish::Tire => "Tire",
@@ -153,6 +164,7 @@ impl Finish {
     /// The material of the game decides, then the name the author gave it.
     fn of(base: &str, name: &str) -> Self {
         const WORDS: &[(&str, Finish)] = &[
+            ("wheelpaint", Finish::Painted), ("paintedmetal", Finish::Painted), ("screw", Finish::Screw),
             ("forged_carbon", Finish::Forged), ("forgedcarbon", Finish::Forged), ("carbon", Finish::Carbon), ("leather", Finish::Leather), ("quilt", Finish::Leather), ("alcantara", Finish::Fabric),
             ("suede", Finish::Fabric), ("fabric", Finish::Fabric), ("carpet", Finish::Fabric), ("cloth", Finish::Fabric),
             ("seatbelt", Finish::Fabric), ("tire", Finish::Tire), ("rotor", Finish::Rotor), ("rubber", Finish::Rubber), ("chrome", Finish::Chrome),
@@ -217,12 +229,17 @@ impl Material {
             car_paint,
             diffuse_texture: None,
             fallback: plain_color(self.base.as_deref().unwrap_or(&self.name)),
+            badge: ["badge", "emblem", "sticker"].iter().any(|w| text.contains(w)),
             finish: Finish::of(self.base.as_deref().unwrap_or(""), &self.name),
             maps: Maps::of(
                 self.parameters.iter().chain(parent.iter().flat_map(|p| &p.parameters)),
                 ["gauge", "screen", "needle"].iter().any(|w| text.contains(w)),
             ),
         };
+        // Only the flat ones are drawn; a modelled screw is plain metal.
+        if look.finish == Finish::Screw && look.maps.alpha.is_none() {
+            look.finish = Finish::Metal;
+        }
         // One material of the game serves both kinds of carbon; only its texture tells which one it is.
         // The game's own file is misspelled as "froged".
         if look.finish == Finish::Carbon {

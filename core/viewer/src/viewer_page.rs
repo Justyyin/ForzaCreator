@@ -9,6 +9,7 @@ use crate::{
     motion_panel::{self, MotionPanel},
     neon_panel::{NeonPanel, Outcome},
     loader::{self, Loaded},
+    logos,
     render::{Renderer, Shading},
     uv_panel::{self, UvPanel},
     theme::{self, COMPACT, Kind, menu_item, palette, sized_button, strong},
@@ -74,6 +75,9 @@ pub struct ViewerPage {
     messages: (Sender<Message>, Receiver<Message>),
     loading: Option<String>,
     show_notes: bool,
+    show_logos: bool,
+    /// The light before a single wheel was shown
+    light_before: Option<[f32; 2]>,
     tool: Option<Tool>,
     grab: Option<Grab>,
     drags: u32,
@@ -194,6 +198,8 @@ impl ViewerPage {
             messages: channel(),
             loading: None,
             show_notes: false,
+            show_logos: false,
+            light_before: None,
             tool: None,
             grab: None,
             drags: 0,
@@ -568,6 +574,9 @@ impl ViewerPage {
         let selected = self.tabs.get(self.active).is_some_and(|t| t.view.selected.is_some());
         let labels = ui.available_width() > 900.0;
         let text = |t: &'static str| if labels { t } else { "" };
+        // The commands with a hint lose their label first.
+        let roomy = ui.available_width() > 1080.0;
+        let hinted = |t: &'static str| if roomy { t } else { "" };
         ui.spacing_mut().item_spacing.x = 2.0;
 
         theme::menu(ui, icon::FILE_ARROW_UP, text("Open"), COMPACT, |ui| {
@@ -617,13 +626,13 @@ impl ViewerPage {
             let small = |ui: &mut Ui, symbol, label, hint: &str| {
                 sized_button(ui, symbol, label, Kind::Ghost, vec2(0.0, COMPACT)).on_hover_text(hint).clicked()
             };
-            if small(ui, icon::X, text("Close Selected"), "Close the current file") {
+            if small(ui, icon::X, hinted("Close Selected"), "Close the current file") {
                 self.close_asking(&ctx, Closing::Tab(self.active));
             }
-            if small(ui, icon::TRASH, text("Close All"), "Close all files") {
+            if small(ui, icon::TRASH, hinted("Close All"), "Close all files") {
                 self.close_asking(&ctx, Closing::All);
             }
-            if small(ui, icon::ARROWS_CLOCKWISE, text("Reload"), "Read the current file again") {
+            if small(ui, icon::ARROWS_CLOCKWISE, hinted("Reload"), "Read the current file again") {
                 self.close_asking(&ctx, Closing::Reload);
             }
             theme::separator(ui);
@@ -678,9 +687,36 @@ impl ViewerPage {
                         ui.label("Car paint color");
                     });
                 });
+                logos::disc_choice(ui, &mut self.options.disc);
+                if menu_item(ui, icon::IMAGE, "Logos and Emblems...").clicked() {
+                    self.show_logos = true;
+                    ui.close();
+                }
                 theme::line(ui);
                 self.factory_paints(ui);
                 ui.checkbox(&mut self.show_uv, "UV Maps").on_hover_text("Texture layout of the selected mesh");
+            });
+            let wheels = self.tabs.get(self.active).map(|t| t.view.wheels()).unwrap_or_default();
+            ui.add_enabled_ui(!wheels.is_empty(), |ui| {
+                theme::menu(ui, icon::TIRE, text("Wheels"), COMPACT, |ui| {
+                    for (wheel, name) in &wheels {
+                        if menu_item(ui, icon::TIRE, name).clicked() {
+                            let light = self.tabs.get_mut(self.active).map(|t| t.view.show_wheel(*wheel, 1.0));
+                            self.light_before.get_or_insert(self.options.light);
+                            self.options.light[0] = light.unwrap_or(self.options.light[0]);
+                            self.redraw = true;
+                            self.frame_all = true;
+                            ui.close();
+                        }
+                    }
+                    theme::line(ui);
+                    if menu_item(ui, icon::EYE, "Whole File").clicked() {
+                        self.change(|v| v.hidden.clear());
+                        self.options.light = self.light_before.take().unwrap_or(self.options.light);
+                        self.frame_all = true;
+                        ui.close();
+                    }
+                });
             });
             theme::separator(ui);
             theme::flyout(ui, icon::EYE, text("View"), COMPACT, |ui| {
@@ -1166,6 +1202,7 @@ impl ViewerPage {
         }
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, shared));
         self.notes(ui.ctx());
+        self.logos(ui.ctx(), shared);
         self.uv_window(ui.ctx());
         self.export_window(ui.ctx());
         self.ask_before_closing(ui.ctx());
@@ -1417,6 +1454,28 @@ impl ViewerPage {
                 }
             });
         });
+    }
+
+    /// Logos that only the game has, with the choice of an own picture.
+    fn logos(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        if !self.show_logos {
+            return;
+        }
+        let Some(view) = self.tabs.get_mut(self.active).map(|t| &mut t.view) else { return };
+        let mut action = None;
+        egui::Window::new("Logos and Emblems").open(&mut self.show_logos).default_width(380.0).default_height(420.0).show(ctx, |ui| {
+            ScrollArea::vertical().auto_shrink(false).show(ui, |ui| action = logos::list(ui, view, shared));
+        });
+        match action {
+            Some(logos::Action::Changed) => (self.upload, self.redraw) = (true, true),
+            Some(logos::Action::Show(id)) => {
+                view.hidden.remove(&id);
+                view.selected = Some(id);
+                view.frame_selected(1.0);
+                self.redraw = true;
+            }
+            None => {}
+        }
     }
 
     /// Texture layout of the selected mesh.

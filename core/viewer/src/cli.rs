@@ -135,6 +135,16 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
         return Err("The file has no visible model".into());
     }
     view.frame_all(size[0] as f32 / size[1] as f32);
+    if let [disc] = numbers("FORZACREATOR_DISC")[..] {
+        view.options.disc = disc as u8;
+    }
+    // One of the wheels alone, counted from 0
+    let mut turned = None;
+    if let [wheel] = numbers("FORZACREATOR_WHEEL")[..]
+        && let Some((wheel, _)) = view.wheels().get(wheel as usize)
+    {
+        turned = Some(view.show_wheel(*wheel, size[0] as f32 / size[1] as f32));
+    }
     // Degrees around and above the car, distance, and the point to look at
     if let [yaw, pitch, distance, x, y, z] = numbers("FORZACREATOR_CAMERA")[..] {
         view.camera.yaw = yaw.to_radians();
@@ -155,6 +165,9 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
         }
         let index = SCENES.iter().position(|s| s.0.eq_ignore_ascii_case(name));
         view.options.choose_scene(index.ok_or("Unknown scene")?);
+        if let Some(light) = turned {
+            view.options.light[0] = light;
+        }
         if view.options.scene == "Dark Studio" {
             view.options.paint = [0.74, 0.75, 0.80];
             view.options.reflection = 0.0;

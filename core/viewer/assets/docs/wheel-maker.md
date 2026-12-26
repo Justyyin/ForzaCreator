@@ -15,6 +15,14 @@ Knowing this explains every option below.
 
 ---
 
+## Looking at a rim
+
+**View Rim** opens a rim ZIP, a wheel `.modelbin` or a whole car and shows the wheel in 3D as it is, with its own materials, its tire and, in a car, its brake. The eye beside a stock rim does the same. **Edit this rim** takes the shown rim into the list.
+
+**Logos and emblems** lists the pictures that only the game has. They appear when the folder of the game is set. Without it, choose the picture that belongs to the mod. It is kept for this mod, is only shown in the app and never written into the car. **Brake discs** sets how the discs look while the texture of the game is missing.
+
+---
+
 ## Converting a wheel
 
 1. **Add the wheel.** Drop one or more OBJ or FBX files on the page, or use **Add wheels**. A wheel named like a stock rim is matched to it.

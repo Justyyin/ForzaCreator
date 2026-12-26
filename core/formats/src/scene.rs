@@ -72,6 +72,8 @@ pub struct Instance {
     pub base: Mat4,
     /// A tire: the instance of the wheel it sits on
     pub wheel: Option<usize>,
+    /// A rim opened on its own: shown in a real size, saved as it is stored
+    pub loose: bool,
 }
 
 enum Source {
@@ -104,7 +106,7 @@ pub struct Scene {
 
 impl Instance {
     fn plain(model: usize, helper: bool) -> Self {
-        Self { model, transform: Mat4::IDENTITY, part: "", stock: true, helper, entry: None, base: Mat4::IDENTITY, wheel: None }
+        Self { model, transform: Mat4::IDENTITY, part: "", stock: true, helper, entry: None, base: Mat4::IDENTITY, wheel: None, loose: false }
     }
 }
 
@@ -223,7 +225,7 @@ impl Scene {
         }
         let model = model::parse(&data)?;
         self.push_model(name, Location::File(path.to_owned()), model);
-        self.instances.push(Instance::plain(0, false));
+        self.add_loose(0, false);
         // Textures next to the model, as in an unpacked car folder.
         if let Some(folder) = path.parent() {
             let _ = self.add_folder(folder, folder, 0);
@@ -403,6 +405,7 @@ impl Scene {
                     entry: (!part.on_root_bone()).then_some(entry),
                     base,
                     wheel: None,
+                    loose: false,
                 });
                 if let Some(size) = self.wheel_size(&car, part, model) {
                     self.wheels.push((self.instances.len() - 1, size));
@@ -419,7 +422,7 @@ impl Scene {
         for (model, used) in used.into_iter().enumerate() {
             if !used {
                 let helper = has_car || is_proxy(&self.models[model].path);
-                self.instances.push(Instance::plain(model, helper));
+                self.add_loose(model, helper);
             }
         }
     }
@@ -461,6 +464,26 @@ impl Scene {
         Some(WheelSize::estimate(radius, offset))
     }
 
+    /// A model without a car. Rims are stored 1 m wide, so they get the size of a common 20 inch wheel.
+    fn add_loose(&mut self, model: usize, helper: bool) {
+        self.instances.push(Instance::plain(model, helper));
+        let points = || self.models[model].model.meshes.iter().filter(|m| !m.shadow).flat_map(|m| &m.positions);
+        let (min, max) = points().fold((f32::MAX, f32::MIN), |r, p| (r.0.min(p.x), r.1.max(p.x)));
+        if helper || !(0.13..0.15).contains(&self.radius(model)) || !(0.85..1.15).contains(&(max - min)) || min < -0.15 {
+            return;
+        }
+        let size = WheelSize { rim_radius: 10.0 * tires::INCH, rim_width: 0.26 };
+        let radial = size.rim_radius / NORMALIZED_RIM;
+        // It stands on the ground beside the ones before it.
+        let place = Vec3::new(0.0, size.tire_radius(), self.wheels.len() as f32 * -0.85);
+        let base = Mat4::from_translation(place);
+        let at = self.instances.len() - 1;
+        let instance = &mut self.instances[at];
+        instance.transform = base * Mat4::from_scale(Vec3::new(size.rim_width, radial, radial));
+        (instance.base, instance.loose, instance.part) = (base, true, "Rim");
+        self.wheels.push((at, size));
+    }
+
     fn wheel_scale(&self, car: &CarScene, part: &CarModel, model: usize) -> Mat4 {
         self.wheel_size(car, part, model).map_or(Mat4::IDENTITY, |size| {
             let radial = size.rim_radius / NORMALIZED_RIM;
@@ -491,6 +514,7 @@ impl Scene {
                 let mut model = template.clone();
                 for mesh in &mut model.meshes {
                     mesh.positions.iter_mut().for_each(|p| *p = size.fit(*p));
+                    mesh.normals.iter_mut().for_each(|n| *n = size.fit_normal(*n));
                     mesh.damaged = None;
                     (mesh.min, mesh.max) = bounds(&mesh.positions);
                 }
@@ -605,7 +629,21 @@ impl Scene {
         let fallback = Material { name: mesh.material_name.clone(), ..Default::default() };
         let material = mesh.material.and_then(|i| materials.get(i)).unwrap_or(&fallback);
         let base = material.base.as_ref().and_then(|b| self.base_materials.get(&normalize(b)));
-        material.look(&mesh.name, mesh.transparent, base)
+        let mut look = material.look(&mesh.name, mesh.transparent, base);
+        // The bare metal of a rim is turned on a lathe.
+        if !look.badge && file_name(&self.models[model].path).to_ascii_lowercase().contains("wheel") {
+            use crate::material::Finish;
+            let made = material.base.as_deref().unwrap_or("").to_ascii_lowercase();
+            // Nuts and caps of hard plastic have a satin shine.
+            if look.finish == Finish::Plain && made.ends_with("plastic.materialbin") {
+                look.finish = Finish::Painted;
+                look.maps.roughness.get_or_insert(0.3);
+            }
+            if look.finish == Finish::Metal && made.ends_with("aluminum.materialbin") {
+                look.finish = Finish::Machined;
+            }
+        }
+        look
     }
 }
 
@@ -650,9 +688,9 @@ fn is_relevant(name: &str) -> bool {
 /// Colors for models from 3D programs, so rubber is black and lamps are bright.
 fn material_by_name(name: &str) -> Material {
     const COLORS: [(&str, [f32; 3]); 11] = [
-        ("rubber", [0.05; 3]),
-        ("tire", [0.05; 3]),
-        ("tyre", [0.05; 3]),
+        ("rubber", [0.016; 3]),
+        ("tire", [0.016; 3]),
+        ("tyre", [0.016; 3]),
         ("taillight", [0.55, 0.02, 0.03]),
         ("light", [0.92, 0.94, 0.98]),
         ("chrome", [0.85; 3]),
@@ -732,4 +770,29 @@ fn normalize(path: &str) -> String {
 fn paths_match(a: &str, b: &str) -> bool {
     let ends = |long: &str, short: &str| long.strip_suffix(short).is_some_and(|rest| rest.is_empty() || rest.ends_with('/'));
     !a.is_empty() && !b.is_empty() && (ends(a, b) || ends(b, a))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rim_alone_gets_a_real_size_and_a_tire() {
+        let mut rim = tires::plain();
+        let size = NORMALIZED_RIM / 0.2246;
+        rim.positions.iter_mut().for_each(|p| (p.y, p.z) = (p.y * size, p.z * size));
+        let mut scene = Scene::from_objects("rim", vec![rim], Path::new("rim"));
+        scene.instances.clear();
+        scene.add_loose(0, false);
+        let instance = &scene.instances[0];
+        assert!(instance.loose);
+        // 20 inches across and standing on the ground
+        let top = instance.transform.transform_vector3(Vec3::new(0.0, NORMALIZED_RIM, 0.0));
+        assert!((top.y - 0.254).abs() < 1e-4);
+        scene.add_tires(None);
+        let tire = &scene.instances[1];
+        let points = &scene.models[tire.model].model.meshes[0].positions;
+        let low = points.iter().map(|p| tire.transform.transform_point3(*p).y).fold(f32::MAX, f32::min);
+        assert!(tire.wheel == Some(0) && low.abs() < 0.002, "{low}");
+    }
 }

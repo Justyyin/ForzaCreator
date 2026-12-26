@@ -1241,7 +1241,7 @@ mod tests {
         let mut page = NeonPage::default();
         let scene = Scene::from_objects("", vec![body], Path::new(""));
         let looks = vec![scene.models[0].model.meshes.iter().map(|m| scene.look(0, m)).collect()];
-        page.stage.show_loaded(Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), damaged: false });
+        page.stage.show_loaded(Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), own: Default::default(), shade: Default::default(), damaged: false });
         page
     }
 

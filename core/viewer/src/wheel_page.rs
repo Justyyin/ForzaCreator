@@ -5,10 +5,12 @@ use crate::{
     compose::Composer,
     data::Page,
     kit::{self, Job, ToolPage},
+    loader::{self, Loaded},
+    logos,
     stage::{DECAL, Stage},
     store,
     theme::{self, Kind, caption, palette, strong},
-    view::SCENES,
+    view::{SCENES, View},
 };
 use eframe::egui::{self, Color32, Rect, RichText, ScrollArea, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
@@ -75,6 +77,14 @@ enum Tab {
     Output,
 }
 
+/// What to do with a rim of the game
+#[derive(Clone, Copy)]
+enum Pick {
+    Show,
+    Target,
+    Edit,
+}
+
 struct Conversion {
     job: Job<Result<library::Package, String>>,
     output: PathBuf,
@@ -82,7 +92,17 @@ struct Conversion {
     cancel: Arc<AtomicBool>,
 }
 
+/// A finished rim, shown as it is with its own materials
+struct Viewing {
+    name: String,
+    /// All wheels of the file, with the shown one
+    wheels: Vec<(usize, &'static str)>,
+    active: usize,
+}
+
 pub struct WheelPage {
+    viewing: Option<Viewing>,
+    opening: Option<(String, Job<Result<Loaded, String>>)>,
     wheels: Vec<Wheel>,
     active: usize,
     tab: Tab,
@@ -103,11 +123,15 @@ pub struct WheelPage {
 impl Default for WheelPage {
     fn default() -> Self {
         let history = std::fs::read_to_string(folder().join("history.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+        let mut stage = Stage::default();
+        stage.options.choose_scene(SCENES.iter().position(|s| s.0 == "Studio").unwrap_or(0));
         Self {
+            viewing: None,
+            opening: None,
             wheels: Vec::new(),
             active: 0,
             tab: Tab::Fit,
-            stage: Stage::default(),
+            stage,
             analyzing: None,
             outdated: false,
             frame: false,
@@ -194,7 +218,118 @@ impl WheelPage {
         }
     }
 
+    /// Shows a rim of the game, a wheel model or the wheels of a car.
+    fn view(&mut self, ctx: &egui::Context, shared: &Shared, name: String, path: PathBuf) {
+        let game = shared.settings.game_paths.get("FH6").filter(|p| !p.is_empty()).map(PathBuf::from);
+        let job = Job::start(ctx, move || {
+            loader::load_with(&path, game.as_deref(), &|_| {}).map_err(|e| format!("{}: {e}", kit::file_name(&path)))
+        });
+        self.opening = Some((name, job));
+    }
+
+    fn receive_view(&mut self, shared: &mut Shared) {
+        let Some(done) = self.opening.as_ref().and_then(|(_, job)| job.poll()) else { return };
+        let Some((name, _)) = self.opening.take() else { return };
+        match done.and_then(|r| r) {
+            Ok(loaded) => {
+                let view = View::new(loaded, self.stage.options.clone());
+                let wheels = view.wheels();
+                if wheels.is_empty() {
+                    return shared.error(format!("{name} holds no rim of Forza Horizon 6."));
+                }
+                self.stage.show_loaded(view.loaded);
+                self.viewing = Some(Viewing { name, wheels, active: 0 });
+                self.turn_to(0);
+            }
+            Err(e) => shared.error(e),
+        }
+    }
+
+    fn turn_to(&mut self, index: usize) {
+        let (Some(viewing), Some(view)) = (&mut self.viewing, &mut self.stage.view) else { return };
+        viewing.active = index;
+        self.stage.options.light[0] = view.show_wheel(viewing.wheels[index].0, 1.0);
+        self.stage.frame_all();
+        self.stage.redraw();
+    }
+
+    /// Back to the wheel that is worked on
+    fn stop_viewing(&mut self) {
+        if self.viewing.take().is_some() {
+            self.stage.clear();
+            (self.outdated, self.frame) = (true, true);
+        }
+    }
+
+    /// Takes the shown rim into the list, to change it.
+    fn edit_viewed(&mut self) {
+        let (Some(viewing), Some(view)) = (&self.viewing, &self.stage.view) else { return };
+        let scene = &view.loaded.scene;
+        let wheel = Wheel {
+            name: viewing.name.clone(),
+            path: None,
+            source: rim::from_stock(&scene.models[scene.instances[viewing.wheels[viewing.active].0].model].model),
+            axis: Axis::X,
+            flip: false,
+            split: false,
+            settings: Settings::default(),
+            target: None,
+            analysis: None,
+            result: None,
+        };
+        self.add(wheel);
+    }
+
+    fn view_settings(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        let Some(viewing) = &self.viewing else { return };
+        ui.label(strong(&viewing.name, 15.0));
+        caption(ui, "Shown as it is, with its own materials. The tire is not part of the rim.", 12.0);
+        let mut chosen = None;
+        if viewing.wheels.len() > 1 {
+            ui.horizontal_wrapped(|ui| {
+                for (i, (_, name)) in viewing.wheels.iter().enumerate() {
+                    if ui.selectable_label(i == viewing.active, *name).clicked() {
+                        chosen = Some(i);
+                    }
+                }
+            });
+        }
+        let (mut edit, mut close) = (false, false);
+        ui.horizontal(|ui| {
+            edit = theme::button(ui, icon::PENCIL_SIMPLE, "Edit this rim", Kind::Accent).clicked();
+            close = theme::button(ui, icon::X, "Close", Kind::Standard).clicked();
+        });
+        theme::line(ui);
+        ui.checkbox(&mut self.stage.options.tires, "Tire");
+        logos::disc_choice(ui, &mut self.stage.options.disc);
+        theme::line(ui);
+        ui.label(strong("Logos and emblems", 13.0));
+        let mut action = None;
+        ScrollArea::vertical().id_salt("wheel-logos").auto_shrink(false).show(ui, |ui| {
+            action = self.stage.view.as_mut().and_then(|view| logos::list(ui, view, shared));
+        });
+        match action {
+            Some(logos::Action::Changed) => self.stage.reload(),
+            Some(logos::Action::Show(id)) => {
+                if let Some(view) = &mut self.stage.view {
+                    view.selected = Some(id);
+                }
+                self.stage.redraw();
+            }
+            None => {}
+        }
+        if let Some(i) = chosen {
+            self.turn_to(i);
+        }
+        if edit {
+            self.edit_viewed();
+        } else if close {
+            self.stop_viewing();
+        }
+    }
+
     fn add(&mut self, wheel: Wheel) {
+        self.stop_viewing();
         self.wheels.push(wheel);
         self.active = self.wheels.len() - 1;
         (self.outdated, self.frame, self.tab) = (true, true, Tab::Fit);
@@ -247,7 +382,7 @@ impl WheelPage {
             self.analyzing = None;
             match done.and_then(|r| r) {
                 Ok(analysis) => {
-                    if let Some(wheel) = self.wheels.get_mut(self.active) {
+                    if self.viewing.is_none() && let Some(wheel) = self.wheels.get_mut(self.active) {
                         show_wheel(&mut self.stage, wheel, &analysis, std::mem::take(&mut self.frame));
                         wheel.analysis = Some(analysis);
                     }
@@ -320,9 +455,12 @@ impl WheelPage {
                 (None, Some(t)) => format!("Replaces {}", t.info.name),
                 _ => "No target yet".into(),
             };
-            if kit::list_row(ui, i == self.active, &wheel.name, &detail).clicked() {
+            if kit::list_row(ui, i == self.active && self.viewing.is_none(), &wheel.name, &detail).clicked() {
                 chosen = Some(i);
             }
+        }
+        if chosen.is_some() {
+            self.stop_viewing();
         }
         if let Some(i) = chosen.filter(|i| *i != self.active && self.converting.is_none()) {
             (self.active, self.outdated, self.frame) = (i, true, true);
@@ -352,21 +490,25 @@ impl WheelPage {
             for info in &shown[rows] {
                 ui.horizontal(|ui| {
                     let target = self.wheels.get(self.active).and_then(|w| w.target.as_ref()).is_some_and(|t| t.info == *info);
-                    if ui.selectable_label(target, &info.name).on_hover_text("Replace this rim").clicked() {
-                        action = Some((info.clone(), false));
+                    if ui.selectable_label(target, &info.name).on_hover_text(if self.wheels.is_empty() { "Show this rim in 3D" } else { "Replace this rim" }).clicked() {
+                        action = Some((info.clone(), if self.wheels.is_empty() { Pick::Show } else { Pick::Target }));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if theme::sized_button(ui, icon::PENCIL_SIMPLE, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Edit this rim").clicked() {
-                            action = Some((info.clone(), true));
+                            action = Some((info.clone(), Pick::Edit));
+                        }
+                        if theme::sized_button(ui, icon::EYE, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Show this rim in 3D").clicked() {
+                            action = Some((info.clone(), Pick::Show));
                         }
                     });
                 });
             }
         });
         match action {
-            Some((info, true)) => self.edit_stock(shared, &info),
-            Some((info, false)) if !self.wheels.is_empty() => self.set_target(shared, &info),
-            _ => {}
+            Some((info, Pick::Edit)) => self.edit_stock(shared, &info),
+            Some((info, Pick::Target)) => self.set_target(shared, &info),
+            Some((info, Pick::Show)) => self.view(&ui.ctx().clone(), shared, info.name, info.path),
+            None => {}
         }
     }
 
@@ -785,6 +927,7 @@ impl ToolPage for WheelPage {
         self.find_library(shared);
         self.finish_conversion(shared);
         self.refresh(&ui.ctx().clone(), shared);
+        self.receive_view(shared);
         self.compose(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             theme::page_header(ui, "Wheel Maker", "Turn a wheel model into a replacement for a stock Forza Horizon 6 rim.", |ui| {
@@ -794,7 +937,13 @@ impl ToolPage for WheelPage {
                         self.load(shared, path);
                     }
                 }
-                let idle = self.converting.is_none();
+                let hint = "A rim of the game, a wheel modelbin or a car: shown in 3D as it is";
+                if theme::button(ui, icon::EYE, "View Rim", Kind::Ghost).on_hover_text(hint).clicked()
+                    && let Some(path) = kit::pick("Rims and cars", &["modelbin", "zip"])
+                {
+                    self.view(&ui.ctx().clone(), shared, path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path);
+                }
+                let idle = self.converting.is_none() && self.viewing.is_none();
                 let wheel = self.wheels.get(self.active);
                 let path = wheel.and_then(|w| w.path.clone());
                 let some = wheel.is_some();
@@ -823,7 +972,7 @@ impl ToolPage for WheelPage {
                         self.stage.clear();
                     }
                 }
-                if !self.wheels.is_empty() {
+                if !self.wheels.is_empty() || self.viewing.is_some() {
                     theme::separator(ui);
                     let scene = self.stage.options.scene;
                     egui::ComboBox::from_id_salt("wheel-scene").selected_text(scene).show_ui(ui, |ui| {
@@ -866,14 +1015,20 @@ impl ToolPage for WheelPage {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect).id_salt(("wheel-side", i)), |ui| {
                     kit::panel(ui, |ui| {
                         ui.set_height(ui.available_height());
-                        if i == 0 { self.list(ui, shared) } else { self.settings(ui, shared) }
+                        match i {
+                            0 => self.list(ui, shared),
+                            _ if self.viewing.is_some() => self.view_settings(ui, shared),
+                            _ => self.settings(ui, shared),
+                        }
                     });
                 });
             }
             let middle = Rect::from_min_max(pos2(left + 10.0, area.top()), pos2(right - 10.0, area.bottom()));
-            if self.wheels.is_empty() {
+            if self.opening.is_some() {
+                ui.put(Rect::from_center_size(middle.center(), vec2(30.0, 30.0)), egui::Spinner::new().size(26.0));
+            } else if self.wheels.is_empty() && self.viewing.is_none() {
                 let hint = "The rim is sized, centred and turned automatically, whatever its size in your 3D program.";
-                theme::empty_state(ui, middle, icon::TIRE, "No wheel open", "Drop a wheel model (OBJ, FBX or GLB) here", hint);
+                theme::empty_state(ui, middle, icon::TIRE, "No wheel open", "Drop a wheel model (OBJ, FBX or GLB) here, or a rim or car of the game to see it in 3D", hint);
             } else {
                 self.stage.show(ui, middle, shared.gpu.as_ref());
                 if self.analyzing.is_some() {
@@ -883,8 +1038,13 @@ impl ToolPage for WheelPage {
         });
     }
 
-    fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
+    fn open(&mut self, ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         self.find_library(shared);
+        let ends = |e: &str| path.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
+        if path.is_dir() || ends("modelbin") || ends("zip") {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            return self.view(ctx, shared, name, path);
+        }
         self.load(shared, path);
     }
 }

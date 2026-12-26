@@ -97,6 +97,12 @@ pub struct Draw {
     pub texture: Option<String>,
     /// Color the texture is multiplied with
     pub tint: [f32; 3],
+    /// The transparency of the texture cuts the surface out.
+    pub cut_out: bool,
+    /// Baked shadows on the third texture layout
+    pub shade: Option<String>,
+    /// How the brake discs are made, for [`Finish::Rotor`]
+    pub disc: u8,
     pub finish: Finish,
     pub radii: [f32; 2],
     pub maps: Maps,
@@ -110,6 +116,8 @@ struct Vertex {
     position: [f32; 3],
     normal: [f32; 3],
     uv: [f32; 2],
+    /// Layout of the baked shadows
+    atlas: [f32; 2],
 }
 
 #[repr(C)]
@@ -154,6 +162,8 @@ struct DrawData {
     detail: [f32; 4],
     /// Which of the other textures are there
     maps: [f32; 4],
+    /// Whether there are baked shadows
+    baked: [f32; 4],
 }
 
 struct Geometry {
@@ -208,7 +218,7 @@ pub struct Renderer {
     textures: HashMap<String, wgpu::TextureView>,
     white: wgpu::TextureView,
     /// Textures that belong to one surface
-    groups: HashMap<[Option<String>; 5], wgpu::BindGroup>,
+    groups: HashMap<[Option<String>; 6], wgpu::BindGroup>,
     target: Option<Target>,
     /// Pictures of the other panes, see [`Renderer::pane`]
     others: Vec<Option<Target>>,
@@ -272,10 +282,11 @@ impl Renderer {
                 in_fragment(3, picture(wgpu::TextureSampleType::Float { filterable: true })),
                 in_fragment(4, picture(wgpu::TextureSampleType::Float { filterable: true })),
                 in_fragment(5, picture(wgpu::TextureSampleType::Float { filterable: true })),
+                in_fragment(6, picture(wgpu::TextureSampleType::Float { filterable: true })),
             ],
         });
 
-        let mesh_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
+        let mesh_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x2];
         let line_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
         let targets = [None, Some(wgpu::BlendState::ALPHA_BLENDING)]
             .map(|blend| [Some(wgpu::ColorTargetState { format: COLOR, blend, write_mask: wgpu::ColorWrites::ALL })]);
@@ -457,6 +468,7 @@ impl Renderer {
                         position: positions[v].to_array(),
                         normal: normals[v].to_array(),
                         uv: uvs.map_or([0.0; 2], |uv| uv[v].to_array()),
+                        atlas: mesh.uvs.get(2).and_then(|uv| uv.get(v)).map_or([0.0; 2], |p| p.to_array()),
                     })
                     .collect();
                 let buffer = |contents: &[u8], usage| {
@@ -689,10 +701,10 @@ impl Renderer {
     }
 
     /// The textures of a surface that are really there
-    fn names(&self, draw: &Draw) -> [Option<String>; 5] {
+    fn names(&self, draw: &Draw) -> [Option<String>; 6] {
         let there = |name: Option<&String>| name.map(|n| n.to_lowercase()).filter(|n| self.textures.contains_key(n));
         let [normal, surface, alpha, emissive] = draw.maps.textures().map(there);
-        [there(draw.texture.as_ref()), normal, surface, alpha, emissive]
+        [there(draw.texture.as_ref()), normal, surface, alpha, emissive, there(draw.shade.as_ref())]
     }
 
     fn write_draw_data(&mut self, draws: &[Draw]) {
@@ -706,18 +718,19 @@ impl Renderer {
             let maps = [there(1), there(2), there(3), there(4)];
             // What brings its own textures needs no drawn structure.
             let own = match draw.finish {
-                Finish::Carbon | Finish::Forged | Finish::Leather | Finish::Fabric | Finish::Brushed | Finish::Rotor => maps[0] > 0.0,
+                Finish::Carbon | Finish::Forged | Finish::Leather | Finish::Fabric | Finish::Brushed | Finish::Rotor | Finish::Machined => maps[0] > 0.0,
                 Finish::Tire => names[0].is_some(),
+                Finish::Screw => maps[2] > 0.0,
                 _ => false,
             };
             if !self.groups.contains_key(&names) {
-                let views = [0, 1, 2, 3, 4].map(|i| names[i].as_ref().and_then(|n| self.textures.get(n)).unwrap_or(&self.white));
+                let views = [0, 1, 2, 3, 4, 5].map(|i| names[i].as_ref().and_then(|n| self.textures.get(n)).unwrap_or(&self.white));
                 let group = texture_group(&self.device, &self.texture_layout, &self.sampler, views);
                 self.groups.insert(names.clone(), group);
             }
             let textured = self.geometry[&draw.geometry].has_uv
                 && draw.texture.as_ref().is_some_and(|t| self.textures.contains_key(t));
-            let cut = if draw.texture.as_ref().is_some_and(|t| t.starts_with(crate::stage::DECAL)) { 2.0 } else { 1.0 };
+            let cut = if draw.cut_out || draw.texture.as_ref().is_some_and(|t| t.starts_with(crate::stage::DECAL)) { 2.0 } else { 1.0 };
             let flag = |on: bool| if on { 1.0 } else { 0.0 };
             let values = DrawData {
                 world: draw.transform.to_cols_array(),
@@ -725,13 +738,18 @@ impl Renderer {
                 color: if textured { [draw.tint[0], draw.tint[1], draw.tint[2], draw.color[3]] } else { draw.color },
                 surface: [draw.specular[0], draw.specular[1], if textured { cut } else { 0.0 }, flag(draw.selected)],
                 finish: [
-                    if own { 0.0 } else { draw.finish as u8 as f32 },
+                    match draw.finish {
+                        Finish::Screw | Finish::Machined if own => Finish::Metal as u8 as f32,
+                        _ if own => 0.0,
+                        finish => finish as u8 as f32,
+                    },
                     draw.radii[0],
                     draw.radii[1],
-                    draw.maps.roughness.map_or(-1.0, |r| (r + draw.maps.roughness_shift).clamp(0.0, 1.0)),
+                    if draw.finish == Finish::Rotor { f32::from(draw.disc) } else { draw.maps.roughness.map_or(-1.0, |r| (r + draw.maps.roughness_shift).clamp(0.0, 1.0)) },
                 ],
                 detail: [draw.maps.tiling[0], draw.maps.tiling[1], draw.maps.normal_strength, draw.maps.roughness_shift],
                 maps,
+                baked: [there(5), 0.0, 0.0, 0.0],
             };
             slot[..size_of::<DrawData>()].copy_from_slice(bytemuck::bytes_of(&values));
         }
@@ -881,7 +899,7 @@ fn upload(device: &wgpu::Device, queue: &wgpu::Queue, levels: &[Image]) -> wgpu:
 }
 
 /// Color, relief, roughness with metal and occlusion, holes, and glow
-fn texture_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, views: [&wgpu::TextureView; 5]) -> wgpu::BindGroup {
+fn texture_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, views: [&wgpu::TextureView; 6]) -> wgpu::BindGroup {
     let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
     let picture = |view| wgpu::BindingResource::TextureView(view);
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -894,6 +912,7 @@ fn texture_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, sampler:
             entry(3, picture(views[2])),
             entry(4, picture(views[3])),
             entry(5, picture(views[4])),
+            entry(6, picture(views[5])),
         ],
     })
 }

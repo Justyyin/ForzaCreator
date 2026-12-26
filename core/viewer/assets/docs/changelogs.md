@@ -1,3 +1,11 @@
+## Next version
+
+- Wheel Maker: shows rims directly in 3D with their own materials. Open a rim of the game, a wheel modelbin or a car with **View Rim**.
+- 3D Viewer: the **Wheels** menu shows one wheel alone, with its tire and brake. A single wheel modelbin opens in a real size.
+- Tires have a proper sidewall and tread, brake discs a polished face, screws and nuts their shape. Rims use the baked shadows of the game.
+- Brake discs can be shown smooth, drilled, slotted or as ceramic, while the texture of the game is missing.
+- Logos and emblems: pictures of the mod are found even when their file was exported again, and a missing one can be chosen for each mod.
+
 ## ForzaCreator 0.6.0
 
 - 3D Viewer: draws carbon, forged carbon, leather, metal, tires, brake discs, logos and emblems with all textures of the car. Model Properties names the surface of a part and its textures.

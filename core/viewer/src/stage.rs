@@ -54,7 +54,7 @@ impl Stage {
         let looks = vec![looks.collect()];
         let textures: HashMap<_, _> = pictures.into_iter().map(|(n, i)| (n.to_lowercase(), mip_chain(i))).collect();
         let camera = self.view.take().map(|v| v.camera);
-        let mut view = View::new(Loaded { scene, looks, textures, warnings: Vec::new(), damaged: false }, self.options.clone());
+        let mut view = View::new(Loaded { scene, looks, textures, warnings: Vec::new(), own: Default::default(), shade: Default::default(), damaged: false }, self.options.clone());
         self.frame |= frame || camera.is_none();
         view.camera = camera.unwrap_or_else(|| {
             let mut camera = Camera::default();
@@ -83,6 +83,11 @@ impl Stage {
 
     pub fn redraw(&mut self) {
         self.redraw = true;
+    }
+
+    /// Sends all textures of the shown file again.
+    pub fn reload(&mut self) {
+        self.upload = true;
     }
 
     pub fn frame_all(&mut self) {

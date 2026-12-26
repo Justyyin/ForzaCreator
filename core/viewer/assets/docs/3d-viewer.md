@@ -21,6 +21,10 @@ Drop a car ZIP, folder, carbin, modelbin, FBX, OBJ or glTF on the window, or use
 
 Eight scenes from Dark to Winter. Sky, ground, sun, shadows, reflection, fog, rain and snow can be changed one by one. The split view shows two states side by side. Click a part, and **Model Properties** names its surface, for example forged carbon or woven carbon, and its textures. *Only in the game* marks textures that lie in the library of the game: choose the game folder in the settings to see the real ones. Animations play from the car or from a gr2 file; the skeleton of the car is linked by itself. If a clip moves nothing, the page names the bones on which parts would have to hang, and the damage slider shows a crashed car if the model has that data.
 
+## Wheels and logos
+
+**Wheels** shows one wheel of the car alone, with its tire and brake. **Whole File** brings the car back. Under **Materials** you choose how brake discs look and open **Logos and Emblems**, where a picture that only the game has can be replaced by the one that belongs to the mod. Both only change the view, never the files.
+
 ## Changing
 
 - **Move, turn and scale** a part with its handles, or type the numbers.

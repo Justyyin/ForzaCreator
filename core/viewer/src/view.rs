@@ -9,7 +9,7 @@ use crate::{
 };
 use forzacreator_formats::{
     glam::{Mat4, Quat, Vec2, Vec3, Vec4},
-    material::{Finish, Maps},
+    material::{Finish, Look, Maps},
     lamps,
     model::{Bone, Mesh, normal_matrix},
     neon::{Colors, Neon},
@@ -49,6 +49,8 @@ pub struct Options {
     pub single_color: bool,
     /// Shows carbon, leather, metal and fabric as such
     pub structure: bool,
+    /// How the brake discs are drawn, see [`DISCS`]
+    pub disc: u8,
     pub color: [f32; 3],
     pub paint: [f32; 3],
     pub opacity: f32,
@@ -206,6 +208,7 @@ impl Default for Options {
             skeleton: false,
             single_color: false,
             structure: true,
+            disc: 0,
             color: [0.5; 3],
             paint: [0.62, 0.05, 0.07],
             opacity: 1.0,
@@ -326,7 +329,79 @@ impl View {
 
     /// Whether the mesh belongs into the picture right now; the selected one always does.
     fn drawn(&self, id: MeshId) -> bool {
-        self.options.blurred_rims || !self.mesh(id).is_blur() || self.is_selected(id)
+        self.is_selected(id) || (self.options.blurred_rims || !self.mesh(id).is_blur()) && !self.is_blank(id)
+    }
+
+    /// A logo or sticker whose picture is missing. Without its outline it would only be a plain patch.
+    fn is_blank(&self, (instance, mesh): MeshId) -> bool {
+        let model = self.loaded.scene.instances[instance].model;
+        let look = &self.loaded.looks[model][mesh];
+        let there = |t: &Option<String>| t.as_ref().is_some_and(|t| self.loaded.textures.contains_key(&t.to_lowercase()));
+        let flat = self.mesh((instance, mesh)).indices.len() <= 12;
+        look.maps.alpha.is_some() && !there(&look.maps.alpha) && !there(&look.diffuse_texture) && look.finish != Finish::Screw && (look.badge || flat)
+    }
+
+    /// Pictures of logos and stickers that only the game has: part, material, texture and whether it is a mask.
+    pub fn missing_logos(&self) -> Vec<(MeshId, String, String, bool)> {
+        let scene = &self.loaded.scene;
+        let mut list: Vec<(MeshId, String, String, bool)> = Vec::new();
+        for (i, instance) in scene.instances.iter().enumerate().filter(|(_, i)| !i.helper) {
+            for (k, mesh) in scene.models[instance.model].model.meshes.iter().enumerate().filter(|(_, m)| m.in_lod(0) && !m.shadow) {
+                let look = &self.loaded.looks[instance.model][k];
+                // The color picture is enough; its transparency is the outline.
+                let (texture, mask) = match (&look.diffuse_texture, &look.maps.alpha) {
+                    _ if !look.badge => continue,
+                    (Some(color), _) => (color.to_lowercase(), false),
+                    (None, Some(alpha)) => (alpha.to_lowercase(), true),
+                    _ => continue,
+                };
+                let missing = self.loaded.own.contains(&texture) || !self.loaded.textures.contains_key(&texture);
+                if missing && list.iter().all(|l| l.2 != texture) {
+                    list.push(((i, k), mesh.material_name.clone(), texture, mask));
+                }
+            }
+        }
+        list
+    }
+
+    /// The wheels of the car with a name, as they stand
+    pub fn wheels(&self) -> Vec<(usize, &'static str)> {
+        let scene = &self.loaded.scene;
+        let tires = scene.instances.iter().filter(|i| i.stock || self.options.upgrades).filter_map(|i| i.wheel);
+        let mut list: Vec<(usize, Vec3)> = tires.map(|w| (w, scene.instances[w].base.w_axis.truncate())).collect();
+        let middle = list.iter().map(|w| w.1.z).sum::<f32>() / list.len().max(1) as f32;
+        list.sort_by(|a, b| (b.1.z > middle).cmp(&(a.1.z > middle)).then(a.1.x.total_cmp(&b.1.x)));
+        let name = |at: &Vec3| match (at.z > middle, at.x < 0.0) {
+            (true, true) => "Front left",
+            (true, false) => "Front right",
+            (false, true) => "Rear left",
+            (false, false) => "Rear right",
+        };
+        let loose = |w: usize| scene.instances[w].loose;
+        list.iter().map(|(w, at)| (*w, if loose(*w) { "Rim" } else { name(at) })).collect()
+    }
+
+    /// Shows one wheel alone, with its tire and brake, from outside.
+    /// Returns the horizontal angle of a light that falls on its face.
+    pub fn show_wheel(&mut self, wheel: usize, aspect: f32) -> f32 {
+        let scene = &self.loaded.scene;
+        let center = scene.instances[wheel].base.w_axis.truncate();
+        let belongs = |i: usize| {
+            let instance = &scene.instances[i];
+            let path = scene.models[instance.model].path.to_lowercase();
+            let at = instance.base.w_axis.truncate();
+            let brake = ["rotor", "caliper", "brake"].iter().any(|w| path.contains(w));
+            i == wheel || instance.wheel == Some(wheel) || brake && (at - center).length() < 0.45
+        };
+        let kept: HashSet<usize> = (0..scene.instances.len()).filter(|i| belongs(*i)).collect();
+        let others = scene.instances.iter().enumerate().filter(|(i, _)| !kept.contains(i));
+        self.hidden = others.flat_map(|(i, instance)| (0..scene.models[instance.model].model.meshes.len()).map(move |k| (i, k))).collect();
+        // The face of a rim lies at its zero point and looks away from the car.
+        let out = -scene.instances[wheel].base.x_axis.truncate().normalize_or(Vec3::X);
+        self.selected = None;
+        self.camera.look_from((out + Vec3::new(0.0, 0.10, 0.42 * out.x.signum())).normalize());
+        self.frame_all(aspect);
+        (-out.x).atan2(-out.z).to_degrees().rem_euclid(360.0) - 30.0
     }
 
     pub fn has_lod(&self, lod: u8) -> bool {
@@ -392,7 +467,10 @@ impl View {
             .map(|id| obj::Item {
                 model: self.loaded.scene.instances[id.0].model,
                 mesh: id.1,
-                transform: self.placed(id),
+                transform: {
+                    let instance = &self.loaded.scene.instances[id.0];
+                    if instance.loose { self.placed(id) * instance.transform.inverse() } else { self.placed(id) }
+                },
             })
             .collect()
     }
@@ -469,7 +547,8 @@ impl View {
                         None => [0.7; 3],
                     }
                 };
-                let tint = look.color.filter(|_| !look.car_paint).map_or([1.0; 3], shown);
+                let own = look.diffuse_texture.as_ref().is_some_and(|t| self.loaded.own.contains(&t.to_lowercase()));
+                let tint = look.color.filter(|_| !look.car_paint && !own).map_or([1.0; 3], shown);
                 let plain = options.single_color || !options.structure;
                 let alpha = options.opacity * if glass { look.alpha } else { 1.0 };
                 let shiny = glass || (look.car_paint && !options.single_color);
@@ -485,7 +564,11 @@ impl View {
                         .filter(|_| !options.single_color)
                         .map(|t| t.to_lowercase()),
                     tint,
-                    finish: if plain { Finish::Plain } else { look.finish },
+                    cut_out: own,
+                    shade: self.loaded.shade.get(&model).filter(|_| !plain && mesh.uvs.len() > 2).cloned(),
+                    disc: if options.disc == 0 { disc_of(look) } else { options.disc },
+                    // A colored picture is not bare metal.
+                    finish: if plain { Finish::Plain } else if own { Finish::Painted } else { look.finish },
                     // Tires and brake discs are drawn around their axis.
                     radii: match look.finish {
                         Finish::Tire | Finish::Rotor => radii(mesh),
@@ -781,6 +864,21 @@ fn collision(definition: &Definition, lines: &mut Vec<LineVertex>) {
 /// Materials hold linear light; the picture is made of colors as a screen shows them.
 fn shown(color: Vec3) -> [f32; 3] {
     color.to_array().map(|c| if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 })
+}
+
+/// How brake discs can be drawn. The first one goes by the names in the file.
+pub const DISCS: [&str; 5] = ["As the file says", "Smooth steel", "Drilled steel", "Slotted steel", "Drilled ceramic"];
+
+/// The game names the kind of disc in its texture.
+fn disc_of(look: &Look) -> u8 {
+    let names = [look.diffuse_texture.as_ref(), look.maps.surface.as_ref(), look.maps.normal.as_ref()];
+    let has = |word: &str| names.iter().flatten().any(|n| n.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase().contains(word));
+    match () {
+        () if has("ceramic") || has("carbon") => 4,
+        () if has("drill") || has("hole") => 2,
+        () if has("slot") => 3,
+        () => 1,
+    }
 }
 
 /// Smallest and largest distance from the axis of a wheel

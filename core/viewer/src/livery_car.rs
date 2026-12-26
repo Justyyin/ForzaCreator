@@ -403,7 +403,7 @@ mod tests {
         let load = |body: Geometry| {
             let scene = Scene::from_objects("", vec![body], Path::new(""));
             let looks = vec![scene.models[0].model.meshes.iter().map(|m| scene.look(0, m)).collect()];
-            Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), damaged: false }
+            Loaded { scene, looks, textures: Default::default(), warnings: Vec::new(), own: Default::default(), shade: Default::default(), damaged: false }
         };
         let fitted = fit(load(body.clone())).unwrap();
         let meshes = &fitted.loaded.scene.models[0].model.meshes;

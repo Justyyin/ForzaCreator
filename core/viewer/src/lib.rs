@@ -29,6 +29,7 @@ mod neon_panel;
 mod fxb_page;
 mod journal;
 mod kit;
+mod logos;
 mod layout_panel;
 mod lights_page;
 mod livery_car;

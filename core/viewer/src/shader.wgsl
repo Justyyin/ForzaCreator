@@ -44,6 +44,8 @@ struct Draw {
     detail: vec4<f32>,
     // Whether there are textures for relief, roughness, holes and glow
     maps: vec4<f32>,
+    // x: there are baked shadows
+    baked: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var shadow_map: texture_depth_2d;
@@ -57,6 +59,7 @@ struct Draw {
 @group(2) @binding(3) var surface_texture: texture_2d<f32>;
 @group(2) @binding(4) var alpha_texture: texture_2d<f32>;
 @group(2) @binding(5) var glow_texture: texture_2d<f32>;
+@group(2) @binding(6) var baked_texture: texture_2d<f32>;
 
 const SOLID = 0.0;
 const RENDERED = 1.0;
@@ -215,12 +218,14 @@ struct Vertex {
     // Place and direction on the part itself, so that patterns turn with it
     @location(3) place: vec3<f32>,
     @location(4) way: vec3<f32>,
+    // Layout of the baked shadows
+    @location(5) atlas: vec2<f32>,
 }
 
 @vertex
-fn mesh_vertex(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) uv: vec2<f32>) -> Vertex {
+fn mesh_vertex(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) atlas: vec2<f32>) -> Vertex {
     let world = draw.world * vec4(position, 1.0);
-    return Vertex(frame.view_projection * world, world.xyz, (draw.normal * vec4(normal, 0.0)).xyz, uv, position, normal);
+    return Vertex(frame.view_projection * world, world.xyz, (draw.normal * vec4(normal, 0.0)).xyz, uv, position, normal, atlas);
 }
 
 @vertex
@@ -239,6 +244,13 @@ const RUBBER = 7.0;
 const TIRE = 8.0;
 const ROTOR = 9.0;
 const FORGED = 10.0;
+const PAINTED = 11.0;
+const SCREW = 12.0;
+const MACHINED = 13.0;
+// Kinds of brake discs
+const DRILLED = 2.0;
+const SLOTTED = 3.0;
+const CERAMIC = 4.0;
 
 // Weave of carbon in 2 x 2 twill. xy: tilt of the thread, z: brightness, w: how much of it can be seen
 fn twill(p: vec2<f32>, pixel: f32) -> vec4<f32> {
@@ -313,12 +325,7 @@ fn turned_part(kind: f32, place: vec3<f32>, way: vec3<f32>, pixel: f32) -> vec4<
     let turn = atan2(place.z, place.y) / 6.2831853;
     let t = clamp((radius - draw.made.y) / max(draw.made.z - draw.made.y, 1e-4), 0.0, 1.0);
     if kind == ROTOR {
-        // Fine rings from the pads on the face, plain metal in the middle and at the edge
-        let seen = 1.0 - smoothstep(0.0004, 0.003, pixel);
-        let face = smoothstep(0.75, 0.95, abs(way.x));
-        let ring = soft(vec2(radius * 2600.0, 3.0)) * 0.6 + soft(vec2(radius * 700.0, 9.0)) * 0.4 - 0.5;
-        let worn = smoothstep(0.40, 0.46, t) * smoothstep(0.995, 0.97, t) * face;
-        return vec4(outward * ring * 0.25 * seen * worn, mix(0.55, 1.05, worn) + ring * 0.35 * seen * worn);
+        return brake_disc(radius, turn, t, abs(way.x), outward, around, pixel);
     }
     let seen = 1.0 - smoothstep(0.0015, 0.006, pixel);
     let side = smoothstep(0.55, 0.9, abs(way.x));
@@ -341,6 +348,57 @@ fn turned_part(kind: f32, place: vec3<f32>, way: vec3<f32>, pixel: f32) -> vec4<
     shade *= mix(1.0, 0.86 + 0.28 * h, side);
     shade *= 0.92 + 0.16 * soft(vec2(turn * 900.0, t * 40.0)) * seen;
     return vec4(tilt * seen, shade);
+}
+
+// The pads polish the face between two narrow borders. Between the plates the air channels can be seen.
+fn brake_disc(radius: f32, turn: f32, t: f32, facing: f32, outward: vec3<f32>, around: vec3<f32>, pixel: f32) -> vec4<f32> {
+    let made = draw.made.w;
+    let blur = max(pixel, 0.00015);
+    if facing < 0.5 {
+        let count = 54.0;
+        let step = 6.2831853 * radius / count;
+        let wall = (abs(fract(turn * count) - 0.5) - 0.27) * step;
+        let open = 1.0 - smoothstep(-blur, blur, wall);
+        return vec4(0.0, 0.0, 0.0, mix(0.75, 0.10, open * (1.0 - smoothstep(0.004, 0.012, pixel))));
+    }
+    let seen = 1.0 - smoothstep(0.0003, 0.0022, pixel);
+    let ring = soft(vec2(radius * 3400.0, 3.0)) * 0.5 + soft(vec2(radius * 1100.0, 9.0)) * 0.5 - 0.5;
+    let bands = soft(vec2(radius * 170.0, 5.0)) - 0.5;
+    let worn = smoothstep(0.035, 0.06, t) * smoothstep(0.985, 0.965, t);
+    var tilt = outward * ring * 0.07 * seen * worn;
+    var shade = mix(0.42, 1.25, worn) * (1.0 + bands * 0.16 * worn) + ring * 0.12 * seen * worn;
+    if made == CERAMIC {
+        // Short fibres in every direction, darker than steel
+        let p = vec2(cos(turn * 6.2831853), sin(turn * 6.2831853)) * radius;
+        let fibre = soft(p * vec2(900.0, 260.0)) * 0.5 + soft(p * vec2(240.0, 1000.0) + 40.0) * 0.5;
+        shade *= 0.50 + (fibre - 0.5) * 0.55 * (1.0 - smoothstep(0.0006, 0.003, pixel));
+        tilt *= 0.5;
+    }
+    let height = draw.made.z - draw.made.y;
+    if made == DRILLED || made == CERAMIC {
+        let rows = max(floor(height * 0.80 / 0.0125), 2.0);
+        let at = (t - 0.10) / 0.80 * rows;
+        if at > 0.0 && at < rows {
+            let row = floor(at);
+            let count = 30.0;
+            // The holes run outwards in curves.
+            let along = (fract(turn * count + row * 0.38) - 0.5) * 6.2831853 * radius / count;
+            let up = (at - row - 0.5) / rows * 0.80 * height;
+            let far = length(vec2(along, up));
+            let clear = 1.0 - smoothstep(0.002, 0.008, pixel);
+            let rim = smoothstep(0.0040, 0.0034, far) * smoothstep(0.0024, 0.0030, far);
+            tilt += (outward * up + around * along) / max(far, 1e-4) * rim * 0.6 * clear;
+            shade *= mix(1.0, 0.03, (1.0 - smoothstep(0.0027 - blur, 0.0027 + blur, far)) * clear);
+        }
+    }
+    if made == SLOTTED {
+        let count = 12.0;
+        let lean = t * 0.55;
+        let across = (fract(turn * count + lean) - 0.5) * 6.2831853 * radius / count;
+        let inside = smoothstep(0.09, 0.11, t) * smoothstep(0.93, 0.91, t);
+        shade *= mix(1.0, 0.10, (1.0 - smoothstep(0.0011 - blur, 0.0011 + blur, abs(across))) * inside);
+    }
+    return vec4(tilt, shade);
 }
 
 // Height of the sidewall. t: from the rim to the tread
@@ -479,6 +537,30 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
         let part = turned_part(kind, v.place, normalize(v.way), pixel);
         made = Structure(part.xyz, part.w);
     }
+    if kind == SCREW {
+        // The game cuts the head out of a square; its picture is drawn here.
+        let corner = fract(v.uv) - 0.5;
+        let far = length(corner);
+        if far > 0.46 {
+            discard;
+        }
+        let hexagon = max(abs(corner.x), abs(corner.x) * 0.5 + abs(corner.y) * 0.866);
+        let blur = max(fwidth(far), 0.01);
+        let socket = 1.0 - smoothstep(0.20 - blur, 0.20 + blur, hexagon);
+        made.shade = mix(1.3, 0.12, socket) * mix(1.0, 0.55, smoothstep(0.36, 0.46, far));
+    }
+    // Lines left by the lathe or the pads; along them the light is drawn out.
+    var turned = 0.0;
+    let from_axis = length(v.place.yz);
+    if kind == MACHINED {
+        let line = soft(vec2(from_axis * 5200.0, 3.0)) * 0.6 + soft(vec2(from_axis * 1500.0, 9.0)) * 0.4 - 0.5;
+        let seen = 1.0 - smoothstep(0.00015, 0.0012, pixel);
+        turned = smoothstep(0.6, 0.9, abs(normalize(v.way).x));
+        made.shade = 1.0 + line * 0.16 * seen * turned;
+    }
+    if kind == ROTOR {
+        turned = smoothstep(0.75, 0.95, abs(normalize(v.way).x)) * select(1.0, 0.45, draw.made.w == CERAMIC);
+    }
     let color = linear(base.rgb) * made.shade * (1.0 - 0.3 * rain());
     let shininess = draw.surface.y;
     var gloss_of = clamp((shininess - 32.0) / 48.0, 0.0, 1.0);
@@ -490,13 +572,18 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
     if kind == CHROME { gloss_of = 1.0; }
     if kind == TIRE { gloss_of = 0.12; }
     if kind == ROTOR { gloss_of = 0.62; }
-    var metal = select(0.0, 1.0, kind >= BRUSHED && kind <= CHROME || kind == ROTOR);
+    if kind == PAINTED { gloss_of = 0.82; }
+    if kind == SCREW { gloss_of = 0.6; }
+    if kind == MACHINED { gloss_of = 0.72; }
+    var metal = select(0.0, 1.0, kind >= BRUSHED && kind <= CHROME || kind == ROTOR || kind == SCREW || kind == MACHINED);
+    // The game bakes an open surface as a middle grey.
     var covered = 1.0;
+    let baked = select(1.0, clamp((textureSample(baked_texture, diffuse_sampler, v.atlas).r - 0.04) / 0.52, 0.0, 1.0), draw.baked.x > 0.5);
     if draw.maps.y > 0.5 {
         gloss_of = 1.0 - smoothstep(0.05, 0.75, clamp(coat.r + draw.detail.w, 0.0, 1.0));
         metal = coat.g;
         covered = coat.b;
-    } else if draw.made.w >= 0.0 {
+    } else if draw.made.w >= 0.0 && kind != ROTOR {
         gloss_of = max(1.0 - smoothstep(0.05, 0.75, draw.made.w), gloss_of * 0.5);
     }
     // Small bends would sparkle, so they are taken as roughness.
@@ -519,9 +606,10 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
             n = normalize(n + (t * slope.x + b * slope.y) / sqrt(size));
         }
     }
+    covered *= baked;
     let to_light = -normalize(frame.light.xyz);
     let facing = max(dot(n, to_light), 0.0);
-    let lit = facing * shadow_at(v.world, n) * frame.light.w * frame.sun.w;
+    let lit = facing * shadow_at(v.world, n) * frame.light.w * frame.sun.w * mix(0.35, 1.0, baked);
     // Close to the ground less light comes from the sides.
     let height = clamp((v.world.y - frame.ground.w) / 0.5, 0.0, 1.0);
     let occlusion = mix(mix(0.55, 0.85, n.y * 0.5 + 0.5), 1.0, height) * covered;
@@ -530,8 +618,20 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
     // Metal has hardly a color of its own; it shows what is around it.
     var metallic = vec3(0.0);
     if metal > 0.01 {
-        let around = surroundings(reflect(-view, n), polished);
-        let shine = pow(max(dot(n, normalize(to_light + view)), 0.0), mix(30.0, 300.0, polished)) * lit * mix(0.8, 3.0, polished);
+        var around = surroundings(reflect(-view, n), polished);
+        var shine = pow(max(dot(n, normalize(to_light + view)), 0.0), mix(30.0, 300.0, polished)) * lit * mix(0.8, 3.0, polished);
+        if turned > 0.0 && from_axis > 1e-4 {
+            // Every line mirrors a whole fan of directions across itself.
+            let out = normalize((draw.normal * vec4(0.0, v.place.yz / from_axis, 0.0)).xyz);
+            var fan = vec3(0.0);
+            for (var i = 0; i < 7; i++) {
+                let lean = (f32(i) - 3.0) / 3.0;
+                fan += surroundings(reflect(-view, normalize(n + out * lean * 0.55)), polished) * (1.0 - 0.6 * abs(lean));
+            }
+            around = mix(around, fan / 4.6, turned);
+            let along = dot(normalize(cross(n, out)), normalize(to_light + view));
+            shine = mix(shine, pow(max(1.0 - along * along, 0.0), 60.0) * lit * 0.55, turned);
+        }
         let tint = max(linear(base.rgb) * made.shade * 1.5, vec3(0.01));
         metallic = tint * (around * occlusion * 1.1 + linear(frame.sun.rgb) * shine) + color * (0.15 + 0.3 * lit) + lamps(v.world, n, view, polished, color);
     }
@@ -544,7 +644,17 @@ fn mesh_fragment(v: Vertex) -> @location(0) vec4<f32> {
     let gloss = pow(max(dot(n, half_way), 0.0), mix(24.0, 420.0, polished)) * mix(0.18, 3.0, polished);
     let fresnel = mix(0.03, 0.05, polished) + 0.95 * pow(1.0 - max(dot(n, view), 0.0), 5.0) * mix(0.22, 1.0, polished);
     let reflected = surroundings(reflect(-view, n), polished);
-    result += reflected * fresnel * mix(occlusion, 1.0, polished) + linear(frame.sun.rgb) * gloss * lit * 0.5;
+    // Rubber and cloth swallow the light even at a flat angle.
+    let dull = select(1.0, 0.22, kind == TIRE || kind == RUBBER || kind == FABRIC);
+    result += reflected * fresnel * dull * mix(occlusion, 1.0, polished * 0.6) + linear(frame.sun.rgb) * gloss * lit * 0.5;
+    if kind == PAINTED {
+        // A wide soft lamp above the viewer, as a photographer uses it, shows the edges of dark parts.
+        let mirrored = reflect(-view, n);
+        let sky = dot(surroundings(vec3(0.0, 1.0, 0.0), 0.0), vec3(0.333));
+        let soft_box = pow(max(dot(mirrored, normalize(view + vec3(0.0, 1.1, 0.0))), 0.0), 4.0);
+        let edge = pow(1.0 - max(dot(n, view), 0.0), 2.0);
+        result += vec3(0.95, 0.98, 1.0) * (soft_box * 0.26 + edge * 0.10) * min(sky * 2.5 + 0.15, 1.0) * covered;
+    }
     result = mix(result, metallic, metal);
     if draw.maps.w > 0.5 {
         result += linear(shine_through) * 1.2;
