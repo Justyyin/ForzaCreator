@@ -2,6 +2,14 @@
 //! progress, career and a database.
 //! The layout follows the Forza Mod Tool by JXRDN and Draff. This module does not contain a decryption.
 
+pub mod catalog;
+pub mod early;
+pub mod journal;
+pub mod playlist;
+#[cfg(test)]
+mod progress_tests;
+pub mod unlocks;
+
 use crate::{
     Result, bxml, err,
     reader::Reader,

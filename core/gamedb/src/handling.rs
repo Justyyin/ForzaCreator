@@ -4,7 +4,7 @@ use crate::{Database, Error, Result, err, q};
 use rusqlite::{ToSql, types::Value};
 use std::collections::BTreeSet;
 
-type Row = Vec<(String, Value)>;
+pub(crate) type Row = Vec<(String, Value)>;
 
 /// The car whose race setup the improved handling is based on
 const DONOR: &str = "LOT_00_ExigeWTA_18";
@@ -26,12 +26,16 @@ const STIFFER_BARS: f64 = 1.20;
 const AERO: f64 = 1.12;
 const DOWNFORCE: f64 = 1.15;
 
-const SCALARS: [&str; 12] = [
+pub(crate) const SCALARS: [&str; 12] = [
     "LatFrontScalarMax", "LatFrontScalarClamp", "LatRearScalarMax", "LatRearScalarClamp", "LongAccelFrontScalarMax",
     "LongAccelFrontScalarClamp", "LongAccelRearScalarMax", "LongAccelRearScalarClamp", "LongBrakeFrontScalarMax",
     "LongBrakeFrontScalarClamp", "LongBrakeRearScalarMax", "LongBrakeRearScalarClamp",
 ];
-const HANDLING: [&str; 28] = [
+/// Tables that the improved handling changes
+pub(crate) const HANDLING_TABLES: [&str; 10] = [
+    SPRINGS, BARS, SUSPENSION, TIRES, GRIP, WEIGHT, CHASSIS, "List_UpgradeAntiSwayFront", "List_UpgradeAntiSwayRear", "List_AeroPhysics",
+];
+pub(crate) const HANDLING: [&str; 28] = [
     "FixListingRearFricScale", "FixListingNormSlip0", "FixListingNormSlip1", "FixListingSteerAngle0", "FixListingSteerAngle1",
     "BodyAeroVerticalDrag", "BodyAeroLateralDragFront", "BodyAeroLateralDragRear", "BodyAeroForwardDownforceFront",
     "BodyAeroForwardDownforceRear", "BodyAeroAngleZeroDownforce", "BodyAeroWIForceScale", "TireAeroHackShouldApply",
@@ -95,21 +99,21 @@ pub enum Suspension {
     Drift = 5,
 }
 
-fn get<'a>(row: &'a Row, name: &str) -> Option<&'a Value> {
+pub(crate) fn get<'a>(row: &'a Row, name: &str) -> Option<&'a Value> {
     row.iter().find(|c| c.0.eq_ignore_ascii_case(name)).map(|c| &c.1)
 }
-fn number(row: &Row, name: &str) -> Option<f64> {
+pub(crate) fn number(row: &Row, name: &str) -> Option<f64> {
     match get(row, name)? {
         Value::Integer(v) => Some(*v as f64),
         Value::Real(v) if v.is_finite() => Some(*v),
         _ => None,
     }
 }
-fn whole(row: &Row, name: &str) -> i64 {
+pub(crate) fn whole(row: &Row, name: &str) -> i64 {
     number(row, name).unwrap_or(0.0) as i64
 }
 /// Changes a value if the row has it.
-fn set(row: &mut Row, name: &str, value: impl Into<Value>) {
+pub(crate) fn set(row: &mut Row, name: &str, value: impl Into<Value>) {
     if let Some(cell) = row.iter_mut().find(|c| c.0.eq_ignore_ascii_case(name)) {
         cell.1 = value.into();
     }
@@ -143,19 +147,19 @@ fn tune(row: &mut Row, all: bool) -> Result<()> {
 }
 
 impl Database {
-    fn rows(&self, sql: &str, values: &[&dyn ToSql]) -> Result<Vec<Row>> {
+    pub(crate) fn rows(&self, sql: &str, values: &[&dyn ToSql]) -> Result<Vec<Row>> {
         let mut statement = self.connection.prepare_cached(sql)?;
         let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
         let read = |r: &rusqlite::Row| names.iter().enumerate().map(|(i, n)| Ok((n.clone(), r.get(i)?))).collect();
         Ok(statement.query_map(values, read)?.collect::<rusqlite::Result<_>>()?)
     }
-    fn first(&self, table: &str, rest: &str, values: &[&dyn ToSql]) -> Result<Option<Row>> {
+    pub(crate) fn first(&self, table: &str, rest: &str, values: &[&dyn ToSql]) -> Result<Option<Row>> {
         self.row(&format!("SELECT * FROM main.{} WHERE {rest} LIMIT 1", q(table)), values)
     }
-    fn count(&self, table: &str, rest: &str, values: &[&dyn ToSql]) -> Result<i64> {
+    pub(crate) fn count(&self, table: &str, rest: &str, values: &[&dyn ToSql]) -> Result<i64> {
         Ok(self.one(&format!("SELECT COUNT(*) FROM main.{} WHERE {rest}", q(table)), values)?.unwrap_or(0))
     }
-    fn insert_row(&self, table: &str, row: &Row) -> Result<()> {
+    pub(crate) fn insert_row(&self, table: &str, row: &Row) -> Result<()> {
         let values: Vec<(&str, &dyn ToSql)> = row.iter().map(|(n, v)| (n.as_str(), v as &dyn ToSql)).collect();
         self.insert(table, &values)
     }
@@ -168,7 +172,7 @@ impl Database {
         }
         Ok(())
     }
-    fn free(&self, table: &str, key: &str, range: std::ops::Range<i64>) -> Result<i64> {
+    pub(crate) fn free(&self, table: &str, key: &str, range: std::ops::Range<i64>) -> Result<i64> {
         let used: BTreeSet<i64> =
             self.list(&format!("SELECT {key} FROM main.{} WHERE {key}>=? AND {key}<?", q(table)), &[&range.start, &range.end])?.into_iter().collect();
         range.clone().find(|i| !used.contains(i)).ok_or_else(|| Error(format!("No free number is left in {table} for this car")))
@@ -667,7 +671,7 @@ impl Database {
 }
 
 /// First number of the parts of a body
-fn block(body: i64) -> i64 {
+pub(crate) fn block(body: i64) -> i64 {
     let car = body / 1000 * 1000;
     car + (body - car) * 100
 }

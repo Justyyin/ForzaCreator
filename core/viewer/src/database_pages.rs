@@ -7,15 +7,20 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::profile::{Balance, Profile, Property};
+use forzacreator_formats::strings::StringTable;
 use forzacreator_gamedb::{
     Column, Database, PAGE_SIZE, Page, Request,
     cars::{Car, Engine, Fitment, Power},
+    extras::{BODY_PARTS, Bucket, Drive, Geometry},
     handling::Suspension,
     merge::{Report, merge},
+    names,
     parse_value, show,
 };
-use std::path::{Path, PathBuf};
+use std::{
+    collections::{BTreeSet, HashMap},
+    path::{Path, PathBuf},
+};
 
 const FILES: &[&str] = &["slt", "sqlite", "db"];
 
@@ -47,7 +52,27 @@ impl Shop {
     }
 }
 
-fn open(shared: &mut Shared, path: &Path) {
+/// Runs a change for several cars. A car it does not fit stays as it is, and the status names the reason.
+fn each<T>(shared: &mut Shared, cars: &[i64], done: &str, work: impl Fn(&mut Database, i64) -> forzacreator_gamedb::Result<T>) -> bool {
+    let Some(database) = shared.shop.database.as_mut() else { return false };
+    let mut problems = Vec::new();
+    for car in cars {
+        if let Err(e) = work(database, *car) {
+            problems.push(e.0);
+        }
+    }
+    shared.shop.version += 1;
+    let fine = cars.len() - problems.len();
+    match problems.first() {
+        None if cars.len() == 1 => shared.status = done.into(),
+        None => shared.status = format!("{done} ({fine} cars)"),
+        Some(e) if fine == 0 => shared.error(e.clone()),
+        Some(e) => shared.status = format!("{done} ({fine} of {} cars; the others: {e})", cars.len()),
+    }
+    fine > 0
+}
+
+pub(crate) fn open(shared: &mut Shared, path: &Path) {
     match Database::open(path) {
         Ok(database) => {
             shared.shop.database = Some(database);
@@ -113,9 +138,25 @@ pub struct CarsPage {
     engines: Vec<Engine>,
     motors: Vec<Engine>,
     filter: String,
-    electric_only: bool,
+    drive: Option<Drive>,
     hidden_only: bool,
+    kit_only: bool,
+    changed_only: bool,
     selected: Option<i64>,
+    /// Everything a change applies to, the selected car included
+    chosen: BTreeSet<i64>,
+    /// What each car was built with
+    drives: HashMap<i64, Drive>,
+    kits: BTreeSet<i64>,
+    changed: Option<(u64, BTreeSet<i64>)>,
+    buckets: Vec<Bucket>,
+    bucket: Option<i64>,
+    release: Option<String>,
+    parts: [Option<i64>; 5],
+    geometry: Option<Geometry>,
+    offsets: Option<[f64; 4]>,
+    /// A file with cars that would change others, and what differs
+    question: Option<(PathBuf, Vec<String>)>,
     engine_filter: String,
     make: String,
     kind: String,
@@ -163,9 +204,22 @@ impl CarsPage {
                     return shared.error(format!("This database has another layout: {e}"));
                 }
             }
+            self.cars.retain(|c| !names::is_opening_drive(c.id, &c.media));
+            self.drives = self.cars.iter().filter_map(|c| Some((c.id, db.drive(c.id, &c.media, c.electric).ok()?))).collect();
+            self.kits = db.cars_with_kit().unwrap_or_default();
+            self.buckets = db.buckets().unwrap_or_default();
             self.selected = self.selected.filter(|s| self.cars.iter().any(|c| c.id == *s)).or(self.cars.first().map(|c| c.id));
+            self.chosen.retain(|s| self.cars.iter().any(|c| c.id == *s));
         }
+        if self.changed_only
+            && self.changed.as_ref().is_none_or(|c| c.0 != self.version)
+            && let Some(db) = &mut shared.shop.database
+        {
+            self.changed = Some((self.version, db.changed_cars().unwrap_or_default()));
+        }
+        let Some(db) = &shared.shop.database else { return };
         let Some(car) = self.selected else { return };
+        self.chosen.insert(car);
         if self.loaded == Some((car, self.body, self.version)) {
             return;
         }
@@ -184,38 +238,87 @@ impl CarsPage {
             let mut fitment = db.fitment(car, *body).unwrap_or_default();
             let text = |l: &mut Vec<f64>| l.iter().map(f64::to_string).collect::<Vec<_>>().join("  ");
             self.fitment = fitment.lists().map(text);
+            self.parts = db.body_parts(car, *body).unwrap_or_default();
+            self.geometry = db.geometry(car, *body).unwrap_or_default();
         }
+        self.bucket = db.bucket(car).unwrap_or_default();
+        self.release = db.release_date(car).unwrap_or_default();
+        self.offsets = db.track_offsets(car).unwrap_or_default();
         self.loaded = Some((car, self.body, self.version));
     }
 
     fn list(&mut self, ui: &mut Ui) {
         kit::search_field(ui, &mut self.filter, "Search a car: Supra, NIS, 1998");
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut self.electric_only, "Electric");
+        ui.horizontal_wrapped(|ui| {
+            let kinds = [
+                (None, "All drives"), (Some(Drive::Combustion), "Combustion"), (Some(Drive::Electric), "Electric"),
+                (Some(Drive::MadeElectric), "Made electric"), (Some(Drive::MadeCombustion), "Made combustion"),
+            ];
+            let shown = kinds.iter().find(|k| k.0 == self.drive).map_or("", |k| k.1);
+            egui::ComboBox::from_id_salt("drive").selected_text(shown).show_ui(ui, |ui| {
+                for (value, name) in kinds {
+                    ui.selectable_value(&mut self.drive, value, name);
+                }
+            });
             ui.checkbox(&mut self.hidden_only, "Not in the Autoshow");
+            ui.checkbox(&mut self.kit_only, "With kit").on_hover_text("Cars whose ready-made tune has a widebody kit");
+            ui.checkbox(&mut self.changed_only, "Changed").on_hover_text("Cars that differ from the reference, or from the opened file");
         });
         let filter = self.filter.to_lowercase();
         let fits = |c: &&Car| {
-            let text = format!("{} {} {}", c.media, c.year, c.engine).to_lowercase();
-            filter.split_whitespace().all(|w| text.contains(w)) && (!self.electric_only || c.electric) && (!self.hidden_only || !c.autoshow)
+            let text = format!("{} {} {} {}", c.media, names::friendly(&c.media), names::year(c.id, &c.media, c.year), c.engine).to_lowercase();
+            filter.split_whitespace().all(|w| text.contains(w))
+                && self.drive.is_none_or(|d| self.drives.get(&c.id) == Some(&d))
+                && (!self.hidden_only || !c.autoshow)
+                && (!self.kit_only || self.kits.contains(&c.id))
+                && (!self.changed_only || self.changed.as_ref().is_some_and(|l| l.1.contains(&c.id)))
         };
         let shown: Vec<&Car> = self.cars.iter().filter(fits).collect();
-        ui.label(RichText::new(format!("{} cars", shown.len())).size(11.0));
-        let mut chosen = None;
+        ui.horizontal(|ui| {
+            let count = if self.chosen.len() > 1 { format!("{} of {} cars chosen", self.chosen.len(), shown.len()) } else { format!("{} cars", shown.len()) };
+            ui.label(RichText::new(count).size(11.0));
+            if theme::sized_button(ui, "", "All", Kind::Ghost, vec2(40.0, 20.0)).on_hover_text("Choose every car of the list, to change them together").clicked() {
+                self.chosen = shown.iter().map(|c| c.id).collect();
+                self.selected = self.selected.filter(|s| self.chosen.contains(s)).or(shown.first().map(|c| c.id));
+            }
+            if self.chosen.len() > 1 && theme::sized_button(ui, "", "One", Kind::Ghost, vec2(40.0, 20.0)).clicked() {
+                self.chosen = self.selected.into_iter().collect();
+            }
+        });
+        let (mut clicked, more) = (None, ui.input(|i| i.modifiers.command));
         ScrollArea::vertical().id_salt("cars").auto_shrink(false).show_rows(ui, 40.0, shown.len(), |ui, rows| {
             for car in &shown[rows] {
-                let detail = format!("{}{}  {}", car.year, if car.electric { "  Electric" } else { "" }, car.engine);
-                if kit::list_row(ui, self.selected == Some(car.id), &car.media, &detail).clicked() {
-                    chosen = Some(car.id);
+                let kind = match self.drives.get(&car.id) {
+                    Some(Drive::Electric) => "  Electric",
+                    Some(Drive::MadeElectric) => "  Made electric",
+                    Some(Drive::MadeCombustion) => "  Made combustion",
+                    _ => "",
+                };
+                let detail = format!("{}{kind}  {}", names::year(car.id, &car.media, car.year), car.engine);
+                let response = kit::list_row(ui, self.chosen.contains(&car.id), &names::friendly(&car.media), &detail);
+                if response.on_hover_text(format!("{} (ID {}). Hold Command or Ctrl to choose several", car.media, car.id)).clicked() {
+                    clicked = Some(car.id);
                 }
             }
         });
-        if chosen.is_some() {
-            self.selected = chosen;
+        match clicked {
+            Some(id) if more && self.chosen.contains(&id) && self.chosen.len() > 1 => {
+                self.chosen.remove(&id);
+                self.selected = self.selected.filter(|s| *s != id).or(self.chosen.first().copied());
+            }
+            Some(id) => {
+                if !more {
+                    self.chosen.clear();
+                }
+                self.chosen.insert(id);
+                self.selected = Some(id);
+            }
+            None => {}
         }
     }
 
     fn engine_list(&mut self, ui: &mut Ui, shared: &mut Shared, car: &Car) {
+        let cars: Vec<i64> = self.chosen.iter().copied().collect();
         ui.label(strong("Engines and motors", 15.0));
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.show_motors, false, "Engines");
@@ -249,7 +352,7 @@ impl CarsPage {
         };
         let shown: Vec<&Engine> = all.iter().filter(fits).collect();
         let ids: Vec<i64> = shown.iter().map(|e| e.id).collect();
-        let height = (ui.available_height() - 200.0).max(120.0);
+        let height = (ui.available_height() - 280.0).max(120.0);
         let mut chosen = None;
         ScrollArea::vertical().id_salt("engines").max_height(height).auto_shrink(false).show_rows(ui, 40.0, shown.len(), |ui, rows| {
             for e in &shown[rows] {
@@ -272,7 +375,9 @@ impl CarsPage {
                     && let Some(e) = engine
                 {
                     if motors {
-                        Shop::change(shared, "The car is electric now.", |db| db.convert_to_electric(car.id, e));
+                        each(shared, &cars, "The car is electric now.", |db, car| db.convert_to_electric(car, e));
+                    } else if cars.len() > 1 {
+                        each(shared, &cars, "The stock engine was changed.", |db, car| db.set_stock_engine(car, e));
                     } else if let Some(text) = Shop::change(shared, "", |db| db.set_stock_engine(car.id, e)) {
                         shared.status = text;
                     }
@@ -280,15 +385,32 @@ impl CarsPage {
                 if theme::button(ui, icon::PLUS, "Add as swap", Kind::Standard).clicked()
                     && let Some(e) = engine
                 {
-                    Shop::change(shared, "The swap was added.", |db| db.add_swaps(car.id, motors, &[e]));
+                    each(shared, &cars, "The swap was added.", |db, car| db.add_swaps(car, motors, &[e]));
                 }
             });
         });
-        if theme::button(ui, icon::PLUS_CIRCLE, &format!("Add all {} shown", ids.len()), Kind::Standard).clicked()
-            && let Some(count) = Shop::change(shared, "", |db| db.add_swaps(car.id, motors, &ids))
-        {
-            shared.status = format!("{count} swaps were added.");
-        }
+        ui.horizontal_wrapped(|ui| {
+            let hint = "Choose a make or a type above to add only those";
+            if theme::button(ui, icon::PLUS_CIRCLE, &format!("Add all {} shown", ids.len()), Kind::Standard).on_hover_text(hint).clicked() {
+                each(shared, &cars, "The swaps were added.", |db, car| db.add_swaps(car, motors, &ids));
+            }
+        });
+        ui.horizontal(|ui| {
+            let known = shared.shop.database.as_ref().is_some_and(Database::has_reference);
+            if !motors {
+                let hint = "Writes the car an engine comes from in front of its name, so swaps are easy to tell apart in the game. Needs the reference";
+                if kit::command(ui, icon::TAG, "Name by car", hint, known)
+                    && let Some(count) = Shop::change(shared, "", |db| db.name_stock_engines(false))
+                {
+                    shared.status = format!("{count} engines have the name of their car now.");
+                }
+                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Original names", "Takes the names of the cars away again", known)
+                    && let Some(count) = Shop::change(shared, "", |db| db.name_stock_engines(true))
+                {
+                    shared.status = format!("{count} engines have their original name.");
+                }
+            }
+        });
         ui.label(strong("On this car", 13.0));
         let mut remove = None;
         ScrollArea::vertical().id_salt("fitted").auto_shrink(false).show(ui, |ui| {
@@ -308,30 +430,122 @@ impl CarsPage {
         }
     }
 
+    /// Reads cars from a file. Rows that other cars use as well are only replaced after a question.
+    fn take(&mut self, shared: &mut Shared, path: &Path, replace: bool) {
+        let Some(done) = Shop::change(shared, "", |db| db.import_cars(path, replace)) else { return };
+        if done.conflicts.is_empty() {
+            shared.status = format!("{} cars were taken over: {} rows removed, {} added.", done.cars, done.removed, done.added);
+            self.question = None;
+        } else {
+            self.question = Some((path.to_owned(), done.conflicts));
+        }
+    }
+
+    fn ask(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        let Some((path, conflicts)) = self.question.clone() else { return };
+        ui.label(strong(format!("{} shared values differ", conflicts.len()), 15.0));
+        caption(ui, "Other cars use these as well, for example an engine. Nothing was changed yet.", 12.0);
+        ui.label(RichText::new(conflicts.iter().take(12).cloned().collect::<Vec<_>>().join(", ")).size(11.0));
+        ui.horizontal(|ui| {
+            if theme::button(ui, icon::CHECK, "Replace them for all cars", Kind::Accent).clicked() {
+                self.take(shared, &path, true);
+            }
+            if theme::button(ui, "", "Cancel", Kind::Standard).clicked() {
+                self.question = None;
+            }
+        });
+        theme::line(ui);
+    }
+
     fn details(&mut self, ui: &mut Ui, shared: &mut Shared, car: &Car) {
+        let cars: Vec<i64> = self.chosen.iter().copied().collect();
         ScrollArea::vertical().id_salt("details").auto_shrink(false).show(ui, |ui| {
-            ui.label(strong(&car.media, 17.0));
+            self.ask(ui, shared);
+            ui.label(strong(names::friendly(&car.media), 17.0));
+            caption(ui, format!("{}, ID {}", car.media, car.id), 11.0);
+            if cars.len() > 1 {
+                ui.label(RichText::new(format!("Changes apply to all {} chosen cars. This one is the template.", cars.len())).color(palette(ui).text));
+            }
             ui.horizontal_wrapped(|ui| {
                 let mut available = car.autoshow;
                 if ui.checkbox(&mut available, "Available in the Autoshow").changed() {
-                    Shop::change(shared, "Changed.", |db| db.set_autoshow(&[car.id], available));
+                    Shop::change(shared, "Changed.", |db| db.set_autoshow(&cars, available));
                 }
                 ui.label("Price");
                 kit::integer(ui, &mut self.price, 90.0);
                 if theme::button(ui, "", "Set", Kind::Standard).clicked() {
                     let price = self.price;
-                    Shop::change(shared, "The price was changed.", |db| db.set_price(Some(&[car.id]), price));
-                }
-                if theme::button(ui, "", "All cars 1 CR", Kind::Ghost).clicked() {
-                    Shop::change(shared, "Every car costs 1 CR.", |db| db.set_price(None, 1));
+                    Shop::change(shared, "The price was changed.", |db| db.set_price(Some(&cars), price));
                 }
             });
-            let known = shared.shop.database.as_ref().is_some_and(Database::has_reference);
-            if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Restore this car", "Puts everything of this car back to the reference", known)
-                && let Some(count) = Shop::change(shared, "", |db| db.restore(car.id))
-            {
-                shared.status = format!("{count} tables of {} were restored.", car.media);
+            if !self.buckets.is_empty() {
+                kit::row(ui, 150.0, "Category", |ui| {
+                    let name = |id: Option<i64>| self.buckets.iter().find(|b| Some(b.id) == id).map_or("None", |b| &b.name);
+                    let mut new = self.bucket;
+                    ui.add_enabled_ui(self.bucket.is_some(), |ui| {
+                        egui::ComboBox::from_id_salt("bucket").width(200.0).selected_text(name(new)).show_ui(ui, |ui| {
+                            for bucket in self.buckets.iter().filter(|b| !b.group) {
+                                ui.selectable_value(&mut new, Some(bucket.id), &bucket.name).on_hover_text(format!("ID {}", bucket.id));
+                            }
+                        });
+                    });
+                    if new != self.bucket
+                        && let Some(bucket) = new
+                    {
+                        Shop::change(shared, "The category was changed.", |db| db.set_bucket(&cars, bucket));
+                    }
+                });
             }
+            if let Some(date) = self.release.clone() {
+                kit::row(ui, 150.0, "Release date", |ui| {
+                    ui.label(if date.is_empty() { "None, the car is there already" } else { &date });
+                    if !date.is_empty() && theme::button(ui, icon::X, "Remove", Kind::Ghost).on_hover_text("Only changes the date in this file. Cars you do not own stay locked").clicked() {
+                        Shop::change(shared, "The release date was removed.", |db| db.set_released(&cars, true));
+                    }
+                    if date.is_empty() && theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "", Kind::Ghost).on_hover_text("Puts the date of the opened file back").clicked()
+                        && let Some(count) = Shop::change(shared, "", |db| db.set_released(&cars, false))
+                    {
+                        shared.status = if count == 0 { "There was no date in the opened file.".into() } else { "The release date is back.".into() };
+                    }
+                });
+            }
+            ui.horizontal_wrapped(|ui| {
+                let known = shared.shop.database.as_ref().is_some_and(Database::has_reference);
+                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Restore", "Puts everything of the chosen cars back to the reference", known) {
+                    each(shared, &cars, "Restored.", |db, car| db.restore(car));
+                }
+                if theme::button(ui, icon::SHARE_NETWORK, "Share", Kind::Ghost).on_hover_text("A small file with the chosen cars and everything they need, for other people").clicked()
+                    && let Some(path) = kit::pick_save(&format!("{}.sqlite", car.media), "Cars", "sqlite")
+                    && let Some(done) = Shop::change(shared, "", |db| db.export_cars(&cars, &path))
+                {
+                    shared.saved(&path);
+                    shared.status = format!("{} cars with {} rows were written.", done.cars, done.added);
+                }
+                if theme::button(ui, icon::DOWNLOAD_SIMPLE, "Get cars", Kind::Ghost).on_hover_text("Puts the cars of such a file into this database").clicked()
+                    && let Some(path) = kit::pick("Cars", FILES)
+                {
+                    self.take(shared, &path, false);
+                }
+            });
+            ui.collapsing("All cars", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if theme::button(ui, "", "All cars 1 CR", Kind::Standard).clicked() {
+                        Shop::change(shared, "Every car costs 1 CR.", |db| db.set_price(None, 1));
+                    }
+                    if theme::button(ui, "", "Original prices", Kind::Standard).on_hover_text("Those of the opened file").clicked()
+                        && let Some(count) = Shop::change(shared, "", Database::revert_prices)
+                    {
+                        shared.status = format!("{count} prices are back.");
+                    }
+                    for (show, name) in [(true, "Show Forza Editions"), (false, "Hide Forza Editions")] {
+                        if theme::button(ui, "", name, Kind::Standard).on_hover_text("In the Autoshow").clicked()
+                            && let Some(count) = Shop::change(shared, "", |db| db.set_editions_available(show))
+                        {
+                            shared.status = format!("{count} Forza Edition cars were changed.");
+                        }
+                    }
+                });
+            });
             theme::line(ui);
 
             ui.label(strong("Power", 15.0));
@@ -390,6 +604,14 @@ impl CarsPage {
                 let mut fitment = Fitment::default();
                 let read = fitment.lists().into_iter().zip(&self.fitment).try_for_each(|(list, text)| numbers(text).map(|n| *list = n));
                 match read {
+                    Ok(()) if cars.len() > 1 => {
+                        each(shared, &cars, "The choices were added.", |db, car| {
+                            let Some(body) = db.bodies(car)?.first().copied() else { return db.fitment(car, car * 1000).map(|_| 0) };
+                            let (mut new, mut all) = (fitment.clone(), db.fitment(car, body)?);
+                            all.lists().into_iter().zip(new.lists()).for_each(|(own, more)| own.append(more));
+                            db.set_fitment(car, body, all)
+                        });
+                    }
                     Ok(()) => {
                         if let Some(count) = Shop::change(shared, "", |db| db.set_fitment(car.id, body, fitment)) {
                             shared.status = format!("{count} lists were changed.");
@@ -398,49 +620,114 @@ impl CarsPage {
                     Err(e) => shared.error(e),
                 }
             }
+            if cars.len() > 1 {
+                caption(ui, "With several cars, these choices are added to the stock body of each; its own stay.", 11.0);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Reset fitment", Kind::Ghost).on_hover_text("Rims, tires and track widths of the reference, or of the opened file").clicked() {
+                    let body = self.body;
+                    each(shared, &cars, "The fitment is back.", |db, car| {
+                        let bodies = db.bodies(car)?;
+                        db.reset_fitment(car, *bodies.get(body).or(bodies.first()).unwrap_or(&(car * 1000)))
+                    });
+                }
+                let hint = "Gives every track width its own entry with its size. Then add the names to Upgrades.str of the game, in each language you need";
+                if theme::button(ui, icon::TEXT_AA, "Name track widths", Kind::Ghost).on_hover_text(hint).clicked()
+                    && let Some(texts) = Shop::change(shared, "", |db| db.name_track_widths(&cars))
+                {
+                    name_widths(shared, &texts);
+                }
+            });
+            if let Some(offsets) = self.offsets.as_mut().filter(|_| cars.len() == 1) {
+                ui.label("Direct track offsets (mm)");
+                ui.horizontal_wrapped(|ui| {
+                    for (value, hint) in offsets.iter_mut().zip(["Front", "Rear", "Front with the upgrade", "Rear with the upgrade"]) {
+                        ui.add(egui::DragValue::new(value).range(-1000.0..=1000.0).speed(0.5).max_decimals(3)).on_hover_text(hint);
+                    }
+                    let values = *offsets;
+                    if theme::button(ui, "", "Set", Kind::Standard).clicked() {
+                        Shop::change(shared, "The offsets were written.", |db| db.set_track_offsets(car.id, values));
+                    }
+                });
+            }
+            let body = self.bodies.get(self.body).copied().unwrap_or(car.id * 1000);
+            if let Some(geometry) = self.geometry.as_mut().filter(|_| cars.len() == 1) {
+                ui.collapsing("Wheelbase", |ui| {
+                    let field = |ui: &mut Ui, name: &str, value: &mut f64, hint: &str| {
+                        kit::row(ui, 150.0, name, |ui| ui.add(egui::DragValue::new(value).speed(0.001).max_decimals(6).suffix(" m")).on_hover_text(hint));
+                    };
+                    field(ui, "Wheelbase", &mut geometry.wheelbase, "Distance between the axles");
+                    field(ui, "Position along the car", &mut geometry.position, "Middle of the wheelbase, seen from the middle of the model");
+                    if let Some([front, rear]) = &mut geometry.track {
+                        field(ui, "Model track front", front, "Only for this added kit");
+                        field(ui, "Model track rear", rear, "Only for this added kit");
+                    }
+                    let new = *geometry;
+                    if theme::button(ui, "", "Set", Kind::Standard).clicked() {
+                        Shop::change(shared, "The wheelbase was written.", |db| db.set_geometry(car.id, body, &new));
+                    }
+                });
+            }
+            if cars.len() == 1 && self.parts.iter().any(Option::is_some) {
+                ui.collapsing("Body parts", |ui| {
+                    caption(ui, "Places for more parts in the upgrade menu. The models have to be in the car's files.", 11.0);
+                    for (kind, count) in self.parts.iter().enumerate() {
+                        let Some(count) = count else { continue };
+                        kit::row(ui, 150.0, BODY_PARTS[kind].2, |ui| {
+                            ui.label(count.to_string());
+                            if theme::sized_button(ui, icon::PLUS, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Add one").clicked() {
+                                Shop::change(shared, "A part was added.", |db| db.add_body_part(car.id, body, kind));
+                            }
+                            if theme::sized_button(ui, icon::MINUS, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Remove the last one that was added").clicked() {
+                                Shop::change(shared, "The part was removed.", |db| db.remove_body_part(car.id, body, kind));
+                            }
+                        });
+                    }
+                });
+            }
             theme::line(ui);
 
             ui.label(strong("Drivetrain", 15.0));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for (front, name) in [(false, "Add RWD option"), (true, "Add FWD option")] {
                     if theme::button(ui, icon::PLUS, name, Kind::Standard).clicked() {
-                        Shop::change(shared, "The drivetrain can be bought now.", |db| db.add_drive(car.id, front));
+                        each(shared, &cars, "The drivetrain can be bought now.", |db, car| db.add_drive(car, front));
                     }
+                }
+                if theme::button(ui, icon::GEAR_SIX, "Six gears for an electric car", Kind::Standard).on_hover_text("The gearbox of a combustion car with its upgrades; the car stays electric").clicked() {
+                    each(shared, &cars, "The car has six gears now.", |db, car| db.fit_manual(car));
                 }
             });
             theme::line(ui);
             ui.label(strong("Tires and stance", 15.0));
-            caption(ui, "Each button changes this car only. Restore puts everything back to the reference.", 11.0);
+            caption(ui, "Each button changes the chosen cars only. Restore puts everything back to the reference.", 11.0);
             ui.horizontal_wrapped(|ui| {
-                if theme::button(ui, icon::TIRE, "Whitewalls and vintage set", Kind::Standard).on_hover_text("Replaces the tires of this car").clicked()
-                    && let Some(count) = Shop::change(shared, "", |db| db.add_whitewalls(car.id))
-                {
-                    shared.status = format!("The car now has {count} vintage tires to choose from.");
+                if theme::button(ui, icon::TIRE, "Whitewalls and vintage set", Kind::Standard).on_hover_text("Replaces the tires of this car").clicked() {
+                    each(shared, &cars, "The vintage tires can be chosen now.", |db, car| db.add_whitewalls(car));
                 }
-                if theme::button(ui, icon::TIRE, "Forza Edition tire set", Kind::Standard).on_hover_text("Adds the tires of the special editions").clicked()
-                    && let Some(count) = Shop::change(shared, "", |db| db.add_edition_tires(car.id))
-                {
-                    shared.status = format!("{count} tires were added.");
+                if theme::button(ui, icon::TIRE, "Forza Edition tire set", Kind::Standard).on_hover_text("Adds the tires of the special editions").clicked() {
+                    each(shared, &cars, "The tires were added.", |db, car| db.add_edition_tires(car));
                 }
-                if theme::button(ui, icon::ARROW_LINE_UP, "Lift kit", Kind::Standard).on_hover_text("The rally suspension can go 20 inches higher").clicked()
-                    && let Some([front, rear]) = Shop::change(shared, "", |db| db.lift(car.id))
-                {
-                    shared.status = format!("Highest ride height: {front:.2} m in front, {rear:.2} m at the rear.");
+                if theme::button(ui, icon::ARROW_LINE_UP, "Lift kit", Kind::Standard).on_hover_text("The rally suspension can go 20 inches higher").clicked() {
+                    each(shared, &cars, "The rally suspension goes higher now.", |db, car| db.lift(car));
                 }
                 if theme::button(ui, icon::GAUGE, "Enhanced handling", Kind::Standard).on_hover_text("Race grip, springs and downforce, scaled to the weight of the car. FH6 only").clicked() {
-                    Shop::change(shared, "The handling was improved.", |db| db.improve_handling(car.id));
+                    each(shared, &cars, "The handling was improved.", |db, car| db.improve_handling(car));
+                }
+                if theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Undo handling", Kind::Ghost).on_hover_text("Grip, suspension, bars and tires of the opened file").clicked() {
+                    each(shared, &cars, "The handling is back.", |db, car| db.revert_handling(car));
                 }
             });
             ui.label("Remove the suspension limit");
             ui.horizontal_wrapped(|ui| {
                 if theme::button(ui, icon::ARROW_LINE_DOWN, "Race", Kind::Standard).on_hover_text("The race suspension can go down to the ground").clicked() {
-                    Shop::change(shared, "The race suspension has no limit now.", |db| db.remove_height_limit(car.id, Suspension::Race, None));
+                    each(shared, &cars, "The race suspension has no limit now.", |db, car| db.remove_height_limit(car, Suspension::Race, None));
                 }
                 if theme::button(ui, icon::ARROW_LINE_DOWN, "Drift", Kind::Standard).on_hover_text("The same for the drift suspension, with this steering angle").clicked() {
                     let angle = self.angle;
-                    Shop::change(shared, "The drift suspension has no limit now.", |db| db.remove_height_limit(car.id, Suspension::Drift, Some(angle)));
+                    each(shared, &cars, "The drift suspension has no limit now.", |db, car| db.remove_height_limit(car, Suspension::Drift, Some(angle)));
                 }
-                ui.add(egui::DragValue::new(&mut self.angle).range(20.0..=90.0).speed(0.5).suffix("° steering"));
+                ui.add(egui::DragValue::new(&mut self.angle).range(0.0..=180.0).speed(0.5).suffix("° steering"));
             });
             ui.label("Widebody");
             ui.horizontal_wrapped(|ui| {
@@ -458,6 +745,30 @@ impl CarsPage {
                 }
             });
         });
+    }
+}
+
+/// Adds the names of track widths to a text table of the game.
+fn name_widths(shared: &mut Shared, texts: &std::collections::BTreeMap<String, String>) {
+    if texts.is_empty() {
+        shared.status = "These cars have no track widths to choose from yet.".into();
+        return;
+    }
+    let work = || -> Result<Option<PathBuf>, String> {
+        let Some(path) = kit::pick("Upgrades.str of the game", &["str"]) else { return Ok(None) };
+        let mut table = StringTable::parse(&std::fs::read(&path).map_err(|e| e.to_string())?).map_err(|e| e.0)?;
+        if table.name != "Upgrades" {
+            return Err(format!("This is the table {}, but the names belong into Upgrades", table.name));
+        }
+        table.put(texts);
+        let Some(output) = kit::pick_save("Upgrades.str", "Texts", "str") else { return Ok(None) };
+        std::fs::write(&output, table.write()).map_err(|e| e.to_string())?;
+        Ok(Some(output))
+    };
+    match work() {
+        Ok(Some(path)) => shared.saved(&path),
+        Ok(None) => shared.status = "The entries were made, but no text table was written. The game shows no names without it.".into(),
+        Err(e) => shared.error(e),
     }
 }
 
@@ -805,193 +1116,5 @@ impl ToolPage for MergePage {
         if let Some(free) = self.files.iter_mut().find(|f| f.is_none()) {
             *free = Some(path);
         }
-    }
-}
-
-// ---------------------------------------------------------------- save of the player
-
-#[derive(Default)]
-pub struct SavePage {
-    file: Option<PathBuf>,
-    save: Option<Profile>,
-    filter: String,
-    /// Setting being edited, with its new text
-    edit: Option<(String, String)>,
-    /// The garage is open in the DB Browser
-    lent: bool,
-}
-
-fn settings(list: &[Property], above: &str, filter: &str, out: &mut Vec<(String, String, &'static str, bool)>) {
-    for property in list {
-        let path = if above.is_empty() { property.name.clone() } else { format!("{above}/{}", property.name) };
-        if property.is_group() {
-            settings(&property.children, &path, filter, out);
-        } else if path.to_lowercase().contains(filter) {
-            out.push((path, property.value(), property.kind(), property.can_change()));
-        }
-    }
-}
-
-impl SavePage {
-    fn load(&mut self, shared: &mut Shared, path: PathBuf) {
-        match Profile::open(&path) {
-            Ok((path, save)) => *self = Self { file: Some(path), save: Some(save), ..Self::default() },
-            Err(e) => shared.error(e.0),
-        }
-    }
-
-    fn values(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        let Some(save) = &mut self.save else { return };
-        ui.label(strong("Everyday values", 15.0));
-        let mut error = None;
-        let credits = save.setting("Main/Credits").and_then(|p| p.value().parse::<u32>().ok());
-        if let Some(mut value) = credits {
-            let changed = kit::row(ui, 150.0, "Credits", |ui| ui.add(egui::DragValue::new(&mut value).range(0..=999_999_999).speed(1000)).changed());
-            if changed && let Some(Err(e)) = save.setting("Main/Credits").map(|p| p.set(&value.to_string())) {
-                error = Some(e);
-            }
-        }
-        let mut known = credits.is_some();
-        for (name, kind) in [("Skill points", Balance::SkillPoints), ("Wheelspins", Balance::Wheelspins), ("Super Wheelspins", Balance::SuperWheelspins)] {
-            let Some(mut value) = save.balance(kind) else { continue };
-            known = true;
-            if kit::row(ui, 150.0, name, |ui| ui.add(egui::DragValue::new(&mut value).range(0..=999_999).speed(1)).changed())
-                && let Err(e) = save.set_balance(kind, value)
-            {
-                error = Some(e);
-            }
-        }
-        if !known {
-            caption(ui, "This save does not store these values in a known way.", 12.0);
-        }
-        theme::line(ui);
-        ui.label(strong("Garage and progress", 15.0));
-        caption(ui, "The save holds a database with cars, parts and more. Open it in the DB Browser, change it there and take it back here.", 12.0);
-        if theme::button(ui, icon::DATABASE, "Open in the DB Browser", Kind::Standard).clicked() {
-            let file = std::env::temp_dir().join(format!("forzacreator-garage-{}.sqlite", std::process::id()));
-            match std::fs::write(&file, save.database()) {
-                Ok(()) => {
-                    open(shared, &file);
-                    let _ = std::fs::remove_file(&file);
-                    self.lent = shared.shop.database.is_some();
-                    shared.status = "The garage is open in the DB Browser.".into();
-                }
-                Err(e) => shared.error(e.to_string()),
-            }
-        }
-        if kit::command(ui, icon::ARROW_LINE_DOWN, "Take over the changes", "Puts the database of the DB Browser into this save", self.lent)
-            && let Some(database) = &mut shared.shop.database
-        {
-            let file = std::env::temp_dir().join(format!("forzacreator-garage-back-{}.sqlite", std::process::id()));
-            let _ = std::fs::remove_file(&file);
-            let result = match database.has("Career_Garage", "Id") || database.tables().is_ok_and(|t| t.iter().any(|t| t.0 == "Career_Garage")) {
-                true => database.export(&file).map_err(|e| e.0),
-                false => Err("The DB Browser shows another database now, not the garage of a save".into()),
-            };
-            match result.and_then(|_| std::fs::read(&file).map_err(|e| e.to_string())).and_then(|d| save.set_database(d).map_err(|e| e.0)) {
-                Ok(()) => shared.status = "The garage was taken over.".into(),
-                Err(e) => shared.error(e),
-            }
-            let _ = std::fs::remove_file(&file);
-        }
-        let career = save.career();
-        if !career.is_empty() {
-            theme::line(ui);
-            ui.label(strong(format!("Career ({} parts, kept as they are)", career.len()), 15.0));
-            ScrollArea::vertical().id_salt("career").auto_shrink(false).show_rows(ui, 20.0, career.len(), |ui, rows| {
-                for (name, size) in &career[rows] {
-                    ui.label(RichText::new(format!("{name}: {size} bytes")).size(12.0));
-                }
-            });
-        }
-        if let Some(e) = error {
-            shared.error(e.0);
-        }
-    }
-
-    fn list(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        kit::search_field(ui, &mut self.filter, "Search a setting");
-        let Some(save) = &mut self.save else { return };
-        let mut rows = Vec::new();
-        settings(save.properties.as_deref().unwrap_or_default(), "", &self.filter.to_lowercase(), &mut rows);
-        if save.properties.is_none() {
-            caption(ui, "The settings of this save have a layout this program does not know. They are kept as they are.", 12.0);
-        }
-        let mut done = None;
-        ScrollArea::vertical().id_salt("settings").auto_shrink(false).show_rows(ui, 28.0, rows.len(), |ui, shown| {
-            for (path, value, kind, can) in &rows[shown] {
-                ui.horizontal(|ui| {
-                    ui.set_height(28.0);
-                    let width = ui.available_width() * 0.6;
-                    ui.allocate_ui(vec2(width, 28.0), |ui| {
-                        ui.set_min_width(width);
-                        ui.add(egui::Label::new(path).truncate()).on_hover_text(*kind);
-                    });
-                    let editing = self.edit.as_ref().is_some_and(|e| e.0 == *path);
-                    if editing && let Some((_, text)) = &mut self.edit {
-                        let field = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()));
-                        if field.lost_focus() {
-                            done = Some(ui.input(|i| i.key_pressed(egui::Key::Enter)));
-                        } else {
-                            field.request_focus();
-                        }
-                    } else if ui.add_enabled(*can, egui::Button::selectable(false, value).truncate()).clicked() {
-                        self.edit = Some((path.clone(), value.clone()));
-                    }
-                });
-            }
-        });
-        if let Some(accept) = done
-            && let Some((path, text)) = self.edit.take().filter(|_| accept)
-            && let Some(Err(e)) = save.setting(&path).map(|p| p.set(&text))
-        {
-            shared.error(e.0);
-        }
-    }
-}
-
-impl ToolPage for SavePage {
-    fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        egui::Frame::new().inner_margin(12).show(ui, |ui| {
-            let text = "Change a decrypted save of FH6 or an FH2 save of Azimuth. Online play with changed saves can lead to a ban; keep a copy of the original.";
-            theme::page_header(ui, "Save Editor", text, |ui| {
-                if theme::button(ui, icon::FOLDER_OPEN, "Open save", Kind::Accent).clicked()
-                    && let Some(path) = rfd::FileDialog::new().add_filter("All files", &["*"]).pick_file()
-                {
-                    self.load(shared, path);
-                }
-                if theme::button(ui, icon::FOLDER, "Open FH2 save", Kind::Ghost).on_hover_text("The User_ folder, or one of its revisions").clicked()
-                    && let Some(path) = rfd::FileDialog::new().pick_folder()
-                {
-                    self.load(shared, path);
-                }
-                let (hint, name) = match &self.save {
-                    Some(s) if s.is_folder() => ("Writes a new folder with commit and data", "FH2 save edited"),
-                    _ => ("Writes a new decrypted save", "C_ProfileData.decrypted"),
-                };
-                if kit::command(ui, icon::EXPORT, "Save a copy", hint, self.save.is_some())
-                    && let Some(save) = &self.save
-                    && let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file()
-                {
-                    if self.file.as_ref() == Some(&path) {
-                        shared.error("Choose another name, so that the original stays");
-                    } else {
-                        match save.save(&path) {
-                            Ok(()) => shared.saved(&path),
-                            Err(e) => shared.error(e.0),
-                        }
-                    }
-                }
-            });
-            if self.save.is_none() {
-                let hint = "Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first, and encrypt the result there again. FH2 saves of Azimuth open directly.";
-                let rect = ui.available_rect_before_wrap();
-                return theme::empty_state(ui, rect, icon::GAME_CONTROLLER, "No save open", "Open a decrypted C_ProfileData", hint);
-            }
-            kit::columns(ui, &[1.0, 1.7], |ui, i| if i == 0 { self.values(ui, shared) } else { self.list(ui, shared) });
-        });
-    }
-    fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
-        self.load(shared, path);
     }
 }

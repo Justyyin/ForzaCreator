@@ -150,10 +150,13 @@ fn only<T>(mut list: impl Iterator<Item = T>) -> Option<T> {
     if list.next().is_some() { None } else { Some(first) }
 }
 
-/// Place of a number in the progress: the property of the only object of a type
+/// Place of a value in the progress: a property of the only object of a type, or of the one with an id
 pub(crate) fn number(state: &str, object: &str, property: &str) -> Option<Range<usize>> {
+    value(state, object, None, property)
+}
+pub(crate) fn value(state: &str, object: &str, id: Option<&str>, property: &str) -> Option<Range<usize>> {
     let is = |tag: &str, name: &str, value: &str| attribute(tag, name).is_some_and(|r| &tag[r] == value);
-    let (start, tag) = only(tags(state, "<Object").filter(|t| is(t.1, "Type", object)))?;
+    let (start, tag) = only(tags(state, "<Object").filter(|t| is(t.1, "Type", object) && id.is_none_or(|id| is(t.1, "Id", id))))?;
     if tag.ends_with("/>") {
         return None;
     }
@@ -161,6 +164,11 @@ pub(crate) fn number(state: &str, object: &str, property: &str) -> Option<Range<
     let (at, tag) = only(tags(&state[start..end], "<Property").filter(|t| is(t.1, "Name", property)))?;
     let value = attribute(tag, "Value")?;
     Some(start + at + value.start..start + at + value.end)
+}
+/// Ids of all objects of a type
+pub(crate) fn ids<'a>(state: &'a str, object: &str) -> Vec<&'a str> {
+    let tags = tags(state, "<Object").filter(|(_, t)| attribute(t, "Type").is_some_and(|r| &t[r] == object));
+    tags.filter_map(|(_, t)| Some(&t[attribute(t, "Id")?])).collect()
 }
 
 #[cfg(test)]

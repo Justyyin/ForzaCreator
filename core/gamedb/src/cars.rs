@@ -58,16 +58,16 @@ pub struct Power {
 }
 
 #[derive(Clone, Copy)]
-struct Choice {
-    table: &'static str,
-    column: &'static str,
+pub(crate) struct Choice {
+    pub table: &'static str,
+    pub column: &'static str,
     /// Belongs to the body instead of the car
-    body: bool,
+    pub body: bool,
     /// Database value for one unit in the window
     unit: f64,
 }
 
-const CHOICES: [Choice; 8] = [
+pub(crate) const CHOICES: [Choice; 8] = [
     Choice { table: "List_UpgradeRimSizeFront", column: "FrontWheelDiameter", body: false, unit: 1.0 },
     Choice { table: "List_UpgradeRimSizeRear", column: "RearWheelDiameter", body: false, unit: 1.0 },
     Choice { table: "List_UpgradeCarBodyTireWidthFront", column: "FrontTireWidth", body: true, unit: 1.0 },
@@ -240,6 +240,8 @@ impl Database {
     /// Makes an engine the one from the factory. Electric cars become combustion cars.
     pub fn set_stock_engine(&mut self, car: i64, engine: i64) -> Result<String> {
         let was_electric = self.is_electric(car)?;
+        let media: String = self.one("SELECT MediaName FROM main.Data_Car WHERE Id=?", &[&car])?.unwrap_or_default();
+        let electric_before = self.drive(car, &media, was_electric)? != crate::extras::Drive::Combustion;
         let spec = SPEC.map(|s| format!("c.{s}")).join(",");
         let not_electric = "c.EngineConfigID<>6";
         let by_name = format!(
@@ -278,8 +280,12 @@ impl Database {
             if db.has("List_UpgradeMotor", "Ordinal") {
                 db.exec("DELETE FROM main.List_UpgradeMotor WHERE Ordinal=?", &[&car])?;
             }
-            if let Some((_, Value::Integer(id))) = donor.as_ref().and_then(|d| d.first()) {
-                db.copy_drivetrain(car, *id)?;
+            let from = donor.as_ref().and_then(|d| d.first()).and_then(|d| if let Value::Integer(id) = d.1 { Some(id) } else { None });
+            // An electric car has one gear, in its other drivetrains as well.
+            if !(electric_before && db.fit_gears(car, from.unwrap_or(0))?)
+                && let Some(id) = from
+            {
+                db.copy_drivetrain(car, id)?;
             }
             Ok(if was_electric { "The car now has a combustion engine and a gearbox." } else { "The stock engine was changed." }.into())
         })
@@ -494,16 +500,21 @@ impl Database {
         if self.one::<i64>("SELECT COUNT(*) FROM stockref.Data_Car WHERE Id=?", &[&car])?.unwrap_or(0) == 0 {
             return err("The reference does not have this car");
         }
+        self.bring_back(car, "stockref", None)
+    }
+
+    /// Copies the rows of a car from another attached database, for all of its tables or for some
+    pub(crate) fn bring_back(&mut self, car: i64, schema: &str, only: Option<&[&str]>) -> Result<usize> {
         let body_list = "SELECT CarBodyID FROM {}.List_UpgradeCarBody WHERE Ordinal=";
         let tables = self.list::<String>("SELECT name FROM main.sqlite_master WHERE type='table'", &[])?;
         let mut bodies: Vec<i64> = self.list(&format!("{}?", body_list.replace("{}", "main")), &[&car])?;
-        bodies.extend(self.list::<i64>(&format!("{}?", body_list.replace("{}", "stockref")), &[&car])?);
+        bodies.extend(self.list::<i64>(&format!("{}?", body_list.replace("{}", schema)), &[&car])?);
         bodies.sort_unstable();
         bodies.dedup();
         let bodies = bodies.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
         self.atomic(|db| {
             let mut changed = 0;
-            for table in tables {
+            for table in tables.into_iter().filter(|t| only.is_none_or(|o| o.contains(&t.as_str()))) {
                 let columns = db.columns(&table)?;
                 let find = |name: &str| columns.iter().find(|c| c.name.eq_ignore_ascii_case(name)).map(|c| q(&c.name));
                 let mine = if table == "Data_Car" || table == "CarTrackOffsets" {
@@ -521,13 +532,13 @@ impl Database {
                 } else {
                     continue;
                 };
-                let known = db.columns_in("stockref", &table)?;
+                let known = db.columns_in(schema, &table)?;
                 if known.len() != columns.len() || !columns.iter().all(|c| known.iter().any(|k| k.name.eq_ignore_ascii_case(&c.name))) {
                     continue;
                 }
                 let list = columns.iter().map(|c| q(&c.name)).collect::<Vec<_>>().join(",");
                 let (name, side) = (q(&table), |schema: &str| format!("SELECT {list} FROM {schema}.{} WHERE {mine}", q(&table)));
-                let (now, then) = (side("main"), side("stockref"));
+                let (now, then) = (side("main"), side(schema));
                 let sql = format!("SELECT (SELECT COUNT(*) FROM ({now} EXCEPT {then})) + (SELECT COUNT(*) FROM ({then} EXCEPT {now}))");
                 if db.one::<i64>(&sql, &[])?.unwrap_or(0) == 0 {
                     continue;

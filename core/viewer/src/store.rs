@@ -39,8 +39,6 @@ pub struct Settings {
     pub live: bool,
     /// Seconds between two copies of unsaved work; 0 switches that off
     pub autosave: u32,
-    /// "en" or "de"; empty until chosen, then the system decides
-    pub language: String,
     /// Seconds since 1970
     pub update_checked: u64,
     pub skipped_version: String,
@@ -70,7 +68,6 @@ impl Default for Settings {
             check_updates: true,
             live: true,
             autosave: 60,
-            language: String::new(),
             update_checked: 0,
             skipped_version: String::new(),
             recent: Vec::new(),

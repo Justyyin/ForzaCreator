@@ -244,3 +244,129 @@ fn a_real_database_works_too() {
     println!("{done} cars, {kits} kits");
     assert!(done > 100 && kits > 50);
 }
+
+#[test]
+fn everything_else_about_cars() {
+    use forzacreator_gamedb::extras::{Drive, Geometry};
+    let folder = folder("extras");
+    let file = folder.join("a.sqlite");
+    sample(&file);
+    let wing = "Id INTEGER PRIMARY KEY, IsStock INT, Level INT, Sequence INT, ManufacturerId INT, Price INT, RequiresGraphics INT";
+    Connection::open(&file)
+        .unwrap()
+        .execute_batch(&format!(
+            "UPDATE Data_Car SET MediaName='CCC_FE_70' WHERE Id=12;
+             CREATE TABLE CarBuckets (Id INTEGER PRIMARY KEY, Name TEXT, ParentBucketId INT);
+             INSERT INTO CarBuckets VALUES (1,'_&12810209389255790099',0),(2,'My own',1);
+             CREATE TABLE Data_Car_Buckets (CarId INTEGER PRIMARY KEY, CarBucket INT);
+             INSERT INTO Data_Car_Buckets VALUES (10,2);
+             CREATE TABLE ContentOffersMapping (Id INTEGER PRIMARY KEY, ContentId TEXT, ContentType INT, ReleaseDateUTC TEXT);
+             INSERT INTO ContentOffersMapping VALUES (1,'10',1,'2027-01-01'),(2,'11',1,'');
+             CREATE TABLE List_UpgradeRearWing ({wing}, Ordinal INT);
+             INSERT INTO List_UpgradeRearWing VALUES (10000,1,0,1,0,0,0,10);
+             CREATE TABLE Data_CarBody (Id INTEGER PRIMARY KEY, Wheelbase REAL, BottomCenterWheelbasePosZ REAL, ModelFrontTrackOuter REAL, ModelRearTrackOuter REAL);
+             INSERT INTO Data_CarBody VALUES (10000,2.5,1.2,1.5,1.6);
+             CREATE TABLE UpgradeTypes (Id INTEGER PRIMARY KEY, PartName TEXT, IsException INT);
+             INSERT INTO UpgradeTypes VALUES (5,'TrackSpacingFront',0);
+             CREATE TABLE Upgrades (Id INTEGER PRIMARY KEY, TypeId INT, IsException INT, Name TEXT, Level INT, SortOrder INT, Description TEXT);
+             INSERT INTO Upgrades VALUES (1,5,0,'_&1',1,1,'_&2');"
+        ))
+        .unwrap();
+    let mut db = Database::open(&file).unwrap();
+    let buckets = db.buckets().unwrap();
+    assert_eq!((buckets[0].name.as_str(), buckets[0].group, buckets[1].group), ("Cult Cars", true, false));
+    db.set_bucket(&[10], 1).unwrap();
+    assert!(db.bucket(10) == Ok(Some(1)) && db.set_bucket(&[10, 11], 2).is_err() && db.bucket(10) == Ok(Some(1)));
+
+    assert_eq!((db.set_released(&[10, 11], true), db.release_date(10)), (Ok(1), Ok(Some(String::new()))));
+    assert_eq!((db.set_released(&[10], false), db.release_date(10)), (Ok(1), Ok(Some("2027-01-01".into()))));
+    db.set_price(None, 1).unwrap();
+    assert_eq!((db.revert_prices(), db.changed_cars().unwrap().len()), (Ok(3), 0));
+    assert_eq!((db.set_editions_available(false), db.cars().unwrap()[2].autoshow), (Ok(1), false));
+
+    db.add_body_part(10, 10000, 4).unwrap();
+    assert_eq!(db.body_parts(10, 10000).unwrap(), [None, None, None, None, Some(1)]);
+    assert!(db.remove_body_part(10, 10000, 4).is_ok() && db.remove_body_part(10, 10000, 4).is_err());
+    let old = db.geometry(10, 10000).unwrap().unwrap();
+    assert_eq!(old, Geometry { wheelbase: 2.5, position: 1.2, track: None });
+    assert!(db.set_geometry(10, 10000, &Geometry { wheelbase: 0.0, ..old }).is_err());
+    db.set_geometry(10, 10000, &Geometry { wheelbase: 2.7, ..old }).unwrap();
+
+    let mut wide = db.fitment(10, 10000).unwrap();
+    (wide.track_front, wide.rims_front) = (vec![12.5, 20.0], vec![21.0]);
+    db.set_fitment(10, 10000, wide).unwrap();
+    let texts = db.name_track_widths(&[10]).unwrap();
+    assert_eq!(texts["FMT_TrackWidthPerSide_Front_12.5_Name"], "12.5 mm");
+    assert_eq!(db.run("SELECT DISTINCT u.Level FROM Upgrades u JOIN List_UpgradeCarBodyTrackSpacingFront t ON t.Level=u.Level").unwrap().1.len(), 2);
+    assert_eq!(db.name_track_widths(&[10]).unwrap(), texts);
+    assert_eq!(db.changed_cars().unwrap().into_iter().collect::<Vec<_>>(), [10, 12]);
+
+    // A changed car moves into an untouched database, and the others there stay.
+    let shared = folder.join("car.sqlite");
+    let out = db.export_cars(&[10], &shared).unwrap();
+    assert!(out.added > 10);
+    let mut clean = Database::open(&file).unwrap();
+    clean.set_price(Some(&[11]), 77).unwrap();
+    let done = clean.import_cars(&shared, false).unwrap();
+    assert!(done.conflicts.is_empty() && done.removed > 5);
+    assert_eq!((clean.fitment(10, 10000), clean.geometry(10, 10000).unwrap().unwrap().wheelbase), (db.fitment(10, 10000), 2.7));
+    assert_eq!((clean.cars().unwrap().len(), clean.cars().unwrap()[1].price), (3, 77));
+    // An engine that another car uses as well is not changed without asking.
+    clean.add_swaps(12, false, &[100]).unwrap();
+    clean.run("UPDATE Data_Engine SET EngineName='Mine' WHERE EngineID=100").unwrap();
+    assert_eq!(clean.import_cars(&shared, false).unwrap().conflicts, ["Data_Engine 100"]);
+    assert!(clean.import_cars(&shared, true).unwrap().conflicts.is_empty());
+    assert_eq!(clean.engines().unwrap()[0].name, "4.0 V8");
+
+    assert_eq!(db.reset_fitment(10, 10000), Ok(2));
+    assert_eq!(db.fitment(10, 10000).unwrap().rims_front, [19.0]);
+    db.set_reference(&file).unwrap();
+    assert_eq!(db.name_stock_engines(false), Ok(2));
+    assert!(db.engines().unwrap()[0].name.starts_with("2020 AAA Fast - 4.0"));
+    assert_eq!(db.name_stock_engines(true), Ok(2));
+    db.set_stock_engine(11, 100).unwrap();
+    assert_eq!((db.drive(11, "BBB_Volt_22", false), db.drive(10, "", true)), (Ok(Drive::MadeCombustion), Ok(Drive::MadeElectric)));
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn sharing_with_a_real_database() {
+    let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) else { return };
+    let folder = folder("share");
+    let mut db = Database::open(&file).unwrap();
+    db.set_reference(&file).unwrap();
+    let cars = db.cars().unwrap();
+    let time = std::time::Instant::now();
+    assert!(db.changed_cars().unwrap().is_empty());
+    println!("comparing took {:?}", time.elapsed());
+    println!("{:?}", db.buckets().unwrap().iter().map(|b| &b.name).take(60).collect::<Vec<_>>());
+    let (car, electric) = (cars.iter().find(|c| !c.electric).unwrap().id, cars.iter().find(|c| c.electric).unwrap().id);
+    println!("{} better gearboxes", db.fit_manual(electric).unwrap());
+    db.restore(electric).unwrap();
+    let engine = db.fitted(car, false).unwrap()[0].0;
+    db.set_stock_engine(electric, engine).unwrap();
+    let body = db.bodies(car).unwrap()[0];
+    for kind in 0..5 {
+        db.add_body_part(car, body, kind).unwrap();
+    }
+    let mut wide = db.fitment(car, body).unwrap();
+    wide.track_front.push(31.0);
+    db.set_fitment(car, body, wide.clone()).unwrap();
+    assert!(!db.name_track_widths(&[car]).unwrap().is_empty());
+    println!("{} engines named", db.name_stock_engines(false).unwrap());
+    db.name_stock_engines(true).unwrap();
+    assert_eq!(db.changed_cars().unwrap(), [car, electric].into_iter().collect());
+    let time = std::time::Instant::now();
+    let shared = folder.join("cars.sqlite");
+    let out = db.export_cars(&[car, electric], &shared).unwrap();
+    println!("{out:?} in {:?}, {} kB", time.elapsed(), std::fs::metadata(&shared).unwrap().len() / 1024);
+    let mut clean = Database::open(&file).unwrap();
+    let time = std::time::Instant::now();
+    let done = clean.import_cars(&shared, false).unwrap();
+    println!("{done:?} in {:?}", time.elapsed());
+    assert!(time.elapsed().as_secs() < 10);
+    assert!(done.conflicts.is_empty());
+    assert_eq!(clean.fitment(car, body).unwrap(), wide);
+    assert_eq!(clean.changed_cars().unwrap(), [car, electric].into_iter().collect());
+    std::fs::remove_dir_all(folder).unwrap();
+}

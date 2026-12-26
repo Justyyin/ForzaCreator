@@ -3,8 +3,13 @@
 //! Encrypted databases have to be decrypted first; this module does not contain a decryption.
 
 pub mod cars;
+pub mod extras;
+pub mod fh2;
+pub mod garage;
 pub mod handling;
 pub mod merge;
+pub mod names;
+pub mod share;
 
 use fallible_iterator::FallibleIterator;
 use rusqlite::{Connection, ToSql, backup::Backup, types::Value};
@@ -66,6 +71,8 @@ pub struct Database {
     /// Something differs from the last export
     pub changed: bool,
     pub(crate) has_reference: bool,
+    /// The opened file is attached as `loaded`
+    pub(crate) has_baseline: bool,
 }
 
 impl Drop for Database {
@@ -153,7 +160,7 @@ impl Database {
         let connection = Connection::open(&copy)?;
         // The game's files are not always consistent in this respect.
         connection.execute_batch("PRAGMA foreign_keys=OFF; PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;")?;
-        let database = Self { connection, source: path.to_owned(), copy, changed: false, has_reference: false };
+        let database = Self { connection, source: path.to_owned(), copy, changed: false, has_reference: false, has_baseline: false };
         database.tables()?;
         Ok(database)
     }
@@ -162,7 +169,7 @@ impl Database {
     pub fn set_reference(&mut self, path: &Path) -> Result<()> {
         check_file(path)?;
         if self.has_reference {
-            self.connection.execute_batch("DETACH stockref")?;
+            self.release("stockref")?;
             self.has_reference = false;
         }
         self.connection.execute("ATTACH ? AS stockref", [path.to_string_lossy()])?;

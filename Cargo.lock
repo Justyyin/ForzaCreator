@@ -792,6 +792,7 @@ dependencies = [
  "glam",
  "lzxd",
  "png",
+ "serde",
  "serde_json",
  "sha2",
  "texture2ddecoder",

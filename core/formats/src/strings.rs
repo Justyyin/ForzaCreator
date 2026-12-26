@@ -16,6 +16,8 @@ pub struct StringTable {
     pub version: u16,
     pub name: String,
     pub entries: Vec<Entry>,
+    /// Some games leave the twelve bytes of its head out of the size of a section.
+    pub short_size: bool,
 }
 
 /// Hash of a key or table name: XOR and rotate by 7 for every character.
@@ -25,11 +27,12 @@ pub fn hash(text: &str) -> u32 {
 
 impl StringTable {
     pub fn new(name: &str) -> Self {
-        Self { version: 0x0400, name: name.into(), entries: Vec::new() }
+        Self { version: 0x0400, name: name.into(), entries: Vec::new(), short_size: false }
     }
 
     pub fn parse(data: &[u8]) -> Result<Self> {
         let mut r = Reader::new(data);
+        let short_size = has_short_size(data);
         match r.u16()? {
             version @ 0x0400 => {
                 let name = fixed_name(r.bytes(128)?, 127);
@@ -37,7 +40,7 @@ impl StringTable {
                 r.skip(8)?; // section offsets
                 let texts = section_utf16(&mut r)?;
                 let keys = if sections >= 2 && r.remaining() > 0 { section_utf16(&mut r)? } else { Vec::new() };
-                Ok(Self { version, name, entries: merge(texts, keys) })
+                Ok(Self { version, name, entries: merge(texts, keys), short_size })
             }
             version @ 0x0800 => {
                 let name = fixed_name(r.bytes(0x7E)?, 0x7D);
@@ -53,7 +56,7 @@ impl StringTable {
                 }
                 let mut tables = tables.into_iter();
                 let texts = tables.next().unwrap_or_default();
-                Ok(Self { version, name, entries: merge(texts, tables.next().unwrap_or_default()) })
+                Ok(Self { version, name, entries: merge(texts, tables.next().unwrap_or_default()), short_size })
             }
             other => err(format!("Unsupported .str version 0x{other:04X}; expected 0x0400 or 0x0800")),
         }
@@ -75,7 +78,8 @@ impl StringTable {
                 }
             }
             let mut out = Vec::with_capacity(12 + symbols.len() + data.len());
-            out.extend((12 + symbols.len() as u32 + data.len() as u32).to_le_bytes());
+            let head = if self.short_size { 0 } else { 12 };
+            out.extend((head + symbols.len() as u32 + data.len() as u32).to_le_bytes());
             out.extend((data.len() as u32).to_le_bytes());
             out.extend((self.entries.len() as u32).to_le_bytes());
             out.extend(symbols);
@@ -110,6 +114,17 @@ impl StringTable {
         out
     }
 
+    /// Sets texts by their keys and adds those that are missing at the end.
+    pub fn put<'a>(&mut self, texts: impl IntoIterator<Item = (&'a String, &'a String)>) {
+        for (key, text) in texts {
+            let hash = hash(key);
+            match self.entries.iter_mut().find(|e| e.hash == hash) {
+                Some(entry) => entry.text.clone_from(text),
+                None => self.entries.push(Entry { hash, key: key.clone(), text: text.clone() }),
+            }
+        }
+    }
+
     pub fn to_csv(&self) -> String {
         let quote = |s: &str| s.replace('"', "\"\"");
         let mut out = String::from("HashId,HashIdHex,KeyName,Content\r\n");
@@ -118,6 +133,19 @@ impl StringTable {
         }
         out
     }
+}
+
+fn has_short_size(data: &[u8]) -> bool {
+    let read = || -> Result<bool> {
+        let start = Reader::at(data, 132).u32()? as usize;
+        if start > data.len() {
+            return Ok(false);
+        }
+        let mut r = Reader::at(data, start);
+        let (size, texts, count) = (r.u32()?, r.u32()?, r.u32()?);
+        Ok(u64::from(size) == u64::from(texts) + u64::from(count) * 8)
+    };
+    data.len() > 136 && read().unwrap_or(false)
 }
 
 fn fixed_name(bytes: &[u8], max: usize) -> String {
@@ -179,4 +207,23 @@ fn merge(texts: Vec<(u32, String)>, keys: Vec<(u32, String)>) -> Vec<Entry> {
         }
     }
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_and_new_texts_are_kept() {
+        for (version, short_size) in [(0x0400, false), (0x0800, true), (0x0400, true)] {
+            let mut table = StringTable { version, short_size, ..StringTable::new("Upgrades") };
+            let add = |t: &mut StringTable, k: &str, v: &str| t.put([(&k.to_owned(), &v.to_owned())]);
+            add(&mut table, "A", "Straße");
+            add(&mut table, "B", "two");
+            add(&mut table, "A", "one");
+            let back = StringTable::parse(&table.write()).unwrap();
+            assert_eq!((back.entries.len(), back.entries[0].text.as_str()), (2, "one"));
+            assert_eq!(back, table);
+        }
+    }
 }

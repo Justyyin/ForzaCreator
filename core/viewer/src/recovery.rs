@@ -123,7 +123,7 @@ pub fn left_behind() -> Vec<Entry> {
 pub fn recover(entries: &[Entry]) -> Result<Vec<(Page, PathBuf)>, String> {
     let mut out = Vec::new();
     for entry in entries {
-        let target = store::folder().join("Recovered").join(format!("{}-{}", entry.time, &entry.file)).join(Path::new(&entry.name).file_name().unwrap_or("file".as_ref()));
+        let target = store::folder().join("Recovered").join(format!("{}-{}", entry.time, entry.file)).join(Path::new(&entry.name).file_name().unwrap_or("file".as_ref()));
         let copy = || {
             std::fs::create_dir_all(target.parent().expect("has a folder"))?;
             std::fs::copy(entry.folder.join(&entry.file), &target)
