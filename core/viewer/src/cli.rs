@@ -142,7 +142,7 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
         }
         let index = SCENES.iter().position(|s| s.0.eq_ignore_ascii_case(name));
         view.options.choose_scene(index.ok_or("Unknown scene")?);
-        if view.options.scene == "Neon" {
+        if view.options.scene == "Dark Studio" {
             view.options.paint = [0.74, 0.75, 0.80];
             view.options.reflection = 0.0;
         }

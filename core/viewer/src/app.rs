@@ -3,6 +3,7 @@
 use crate::{
     Platform,
     backup_page::{self, BackupPage},
+    assistant_page::AssistantPage,
     bake_page::BakePage,
     batch_page::BatchPage,
     blender,
@@ -29,7 +30,8 @@ use crate::{
     project_page::ProjectPage,
     recovery::{self, Recovery},
     scene_xml_page::SceneXmlPage,
-    store::Settings,
+    store::{self, Settings},
+    vault::Vault,
     strings_page::StringsPage,
     validator_page::ValidatorPage,
     wheel_page::WheelPage,
@@ -195,6 +197,12 @@ impl Shared {
     pub fn saved(&mut self, path: &Path) {
         self.status = format!("Saved {}", path.display());
         self.saved = Some(path.to_owned());
+        if self.settings.vault_log
+            && let Some(vault) = Vault::open(&self.settings.vault)
+            && let Err(e) = vault.log(store::now(), &format!("Saved `{}`", path.display()))
+        {
+            self.status = format!("Saved, but not noted in Obsidian. {e}");
+        }
     }
     pub fn open_url(&self, url: &str) {
         (self.platform.open)(url.as_ref());
@@ -812,6 +820,7 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::DbMerge => Box::<MergePage>::default(),
             Page::DbSave => Box::<SavePage>::default(),
             Page::AnimationSwap => Box::<AnimationPage>::default(),
+            Page::Assistant => Box::<AssistantPage>::default(),
             Page::Project => Box::<ProjectPage>::default(),
             Page::Bake => Box::<BakePage>::default(),
             Page::Batch => Box::<BatchPage>::default(),
@@ -984,7 +993,7 @@ fn welcome(ui: &mut Ui, shared: &mut Shared, hide: &mut bool) -> bool {
         let ready: Vec<&str> =
             pages::all_pages().filter(|p| p.tool().ready && !matches!(p, Page::Home | Page::Support)).map(|p| p.tool().title).collect();
         let bullets = [
-            "New: Neon Light, Livery, a winter landscape for the 3D views and updates from inside the app. Bugs may still be present.".to_owned(),
+            "New: Light Editor, Livery, a winter landscape for the 3D views and updates from inside the app. Bugs may still be present.".to_owned(),
             format!("Tools: {}.", ready.join(", ")),
             "Check out the Paris Club Discord for support and suggestions.".to_owned(),
         ];

@@ -187,7 +187,7 @@ pub fn recover_dialog(ui: &mut Ui, shared: &mut Shared, entries: &[crate::recove
                     }
                     files.into_iter().filter(|f| !kit::has_extension(&f.1, "json")).for_each(|(page, path)| shared.later(page, path));
                     if entries.iter().any(|e| e.name.ends_with(".json")) {
-                        shared.status = "The lights were recovered as a layout. Open the car in Neon Light and use Load layout.".into();
+                        shared.status = "The lights were recovered as a layout. Open the car in the Light Editor and use Load layout.".into();
                     }
                 }
                 Err(e) => shared.error(e),

@@ -1,4 +1,4 @@
-//! Neon in the 3D view: placing lights on a car and writing them into its light files.
+//! Lights in the 3D view: placing lights on a car and writing them into its light files.
 
 use crate::{
     kit::{self, Source},
@@ -73,31 +73,23 @@ impl NeonPanel {
         self.placing = false;
         if let Some(neon) = view.neon.get_mut(self.selected) {
             neon.center = point + normal * 0.03;
-            if neon.shape != Shape::Underglow {
-                neon.shine = normal;
-            }
+            neon.shine = normal;
         }
     }
 
     pub fn show(&mut self, ui: &mut Ui, view: &mut View) -> Option<Outcome> {
         let before = (view.neon.clone(), view.own_colors.clone());
         let mut outcome = None;
-        ui.label(strong("Neon and lights", 13.0));
+        ui.label(strong("Added lights", 13.0));
         ui.horizontal_wrapped(|ui| {
-            for (shape, name) in SHAPES.into_iter().take(3) {
+            for (shape, name, _) in SHAPES.into_iter().take(2) {
                 if theme::button(ui, icon::PLUS, name, Kind::Standard).clicked() {
                     let mut new = Neon::new(shape, format!("{name} {}", view.neon.len() + 1));
                     let scene = &view.loaded.scene;
                     let all = view.visible().map(|id| (view.mesh(id), view.placed(id)));
                     if let Some((min, max)) = placed_bounds(all).filter(|_| !scene.models.is_empty()) {
-                        let (middle, size) = ((min + max) / 2.0, max - min);
-                        new.center = match shape {
-                            Shape::Underglow => Vec3::new(middle.x, min.y + 0.16, middle.z),
-                            _ => Vec3::new(max.x + 0.05, middle.y, middle.z),
-                        };
-                        if shape == Shape::Underglow {
-                            (new.length, new.width) = (size.z * 0.66, size.x * 0.84);
-                        }
+                        let middle = (min + max) / 2.0;
+                        new.center = Vec3::new(max.x + 0.05, middle.y, middle.z);
                         if shape == Shape::Single {
                             new.shine = Vec3::X;
                         }
@@ -146,11 +138,7 @@ impl NeonPanel {
             });
             if n.shape != Shape::Single {
                 slider(ui, "Length (m)", &mut n.length, 0.05..=6.0);
-                if n.shape == Shape::Underglow {
-                    slider(ui, "Width (m)", &mut n.width, 0.05..=3.0);
-                } else {
-                    slider(ui, "Tilt (°)", &mut n.tilt, -90.0..=90.0);
-                }
+                slider(ui, "Tilt (°)", &mut n.tilt, -90.0..=90.0);
                 slider(ui, "Turn (°)", &mut n.turn, -180.0..=180.0);
                 ui.label(RichText::new("Number of lights").size(12.0));
                 ui.add(egui::Slider::new(&mut n.count, 1..=64));

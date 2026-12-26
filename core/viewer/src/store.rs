@@ -35,6 +35,12 @@ pub struct Settings {
     pub livery_shapes: String,
     /// Folder with pictures of the cars, instead of the ones of the game
     pub thumbnails: String,
+    /// Obsidian vault for notes; empty for none
+    pub vault: String,
+    /// Write down saved files in the vault
+    pub vault_log: bool,
+    /// Programs of the assistants that were chosen by hand
+    pub assistants: BTreeMap<String, String>,
     /// Ask GitHub once a day for a new version
     pub check_updates: bool,
     /// Read files again when another program has saved them
@@ -68,6 +74,9 @@ impl Default for Settings {
             default_game: String::new(),
             livery_shapes: String::new(),
             thumbnails: String::new(),
+            vault: String::new(),
+            vault_log: true,
+            assistants: BTreeMap::new(),
             check_updates: true,
             live: true,
             autosave: 60,

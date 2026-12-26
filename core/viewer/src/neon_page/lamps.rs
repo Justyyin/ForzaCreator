@@ -136,7 +136,7 @@ impl NeonPage {
         }
         theme::line(ui);
         let text = "What a light does is not written in the car files. It is recognized by names, color and reach, so check the ticks on the right and try it in the game. \
-                    Real beams are heavier for the game than neon: a few sets are enough.";
+                    Real beams are heavier for the game than small lights: a few sets are enough.";
         caption(ui, text, 11.0);
     }
 

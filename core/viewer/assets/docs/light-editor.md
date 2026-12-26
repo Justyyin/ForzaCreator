@@ -1,11 +1,11 @@
-# Neon Light
+# Light Editor
 
-Adds light to a car: underglow, strips along the body and single lights. It also changes the light color of the lamps the car already has.
+Gives light to a car: cockpit lights, single lights and strips, working beams for your own headlight and taillight models, and a starlight roof. It also changes the light color of the lamps the car already has.
 
 ## Quick start
 
 1. Click **Open car** and choose a car ZIP. The car needs `Lights.bin` and `LightPresets.bin`.
-2. Click **Underglow**. Four strips appear under the car, all selected.
+2. Click **Cockpit** for a light in the cabin, or **Single** and then a place on the car.
 3. Choose a color, brightness and glow on the right.
 4. Click **Save car** and choose a name. You get a new copy of the ZIP; the original is never changed.
 5. Put the copy in place of the car ZIP of the game and look at it there.
@@ -15,7 +15,7 @@ Adds light to a car: underglow, strips along the body and single lights. It also
 - **Select**: click a light to select it, drag it to move it. A white dot is a corner of a strip and slides along the body.
 - **Single**: one click on the car places one light.
 - **Strip**: every click adds a point. With *Follow the surface between points* the strip hugs the body. Return or Esc ends it.
-- **Underglow**: a finished set around the car.
+- **Cockpit**: a warm light in the cabin that the cockpit camera shows too. **Inside** above the view looks at it from the driver's seat.
 
 Hold X, Y or Z while dragging to move in one direction only. The arrow keys and Page Up / Page Down nudge the selection.
 

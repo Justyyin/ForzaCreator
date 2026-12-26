@@ -1,4 +1,4 @@
-//! Neon: extra lights on a car. They are placed freely and written into the light files of the car.
+//! Extra lights on a car. They are placed freely and written into the light files of the car.
 
 use crate::{
     Result, err,
@@ -12,8 +12,6 @@ use serde_json::{Value, json};
 pub enum Shape {
     Single,
     Strip,
-    /// Four strips around the underside
-    Underglow,
     /// Line through any number of points
     Path,
 }
@@ -25,9 +23,8 @@ pub enum Colors {
     Alternating,
 }
 
-/// The place in this list is the number in layout files.
-pub const SHAPES: [(Shape, &str); 4] =
-    [(Shape::Single, "Single light"), (Shape::Strip, "Strip"), (Shape::Underglow, "Underglow kit"), (Shape::Path, "Curved strip")];
+/// With the number in layout files. 2 was a kit that no longer exists.
+pub const SHAPES: [(Shape, &str, u64); 3] = [(Shape::Single, "Single light", 0), (Shape::Strip, "Strip", 1), (Shape::Path, "Curved strip", 3)];
 /// Most lights in one entry
 const MOST: usize = 64;
 pub const COLORS: [(Colors, &str); 3] = [(Colors::One, "One color"), (Colors::Gradient, "Gradient"), (Colors::Alternating, "Alternating")];
@@ -38,9 +35,8 @@ pub struct Neon {
     pub on: bool,
     pub shape: Shape,
     pub center: Vec3,
-    /// Length of a strip, or length and width of the kit in metres
+    /// Length of a strip in metres
     pub length: f32,
-    pub width: f32,
     /// Direction of a strip on the ground plane and upwards, in degrees
     pub turn: f32,
     pub tilt: f32,
@@ -69,8 +65,7 @@ impl Neon {
             on: true,
             shape,
             center: Vec3::ZERO,
-            length: if shape == Shape::Underglow { 2.6 } else { 1.0 },
-            width: 1.4,
+            length: 1.0,
             turn: 0.0,
             tilt: 0.0,
             shine: Vec3::NEG_Y,
@@ -82,7 +77,6 @@ impl Neon {
             count: match shape {
                 Shape::Single => 1,
                 Shape::Strip | Shape::Path => 5,
-                Shape::Underglow => 14,
             },
             path: Vec::new(),
             dots: false,
@@ -101,11 +95,6 @@ impl Neon {
                 let half = turn * Quat::from_rotation_x(-self.tilt.to_radians()) * Vec3::Z * self.length * 0.5;
                 vec![(self.center - half, self.center + half)]
             }
-            Shape::Underglow => {
-                let corner = |x: f32, z: f32| self.center + turn * Vec3::new(x * self.width * 0.5, 0.0, z * self.length * 0.5);
-                let c = [corner(1.0, 1.0), corner(1.0, -1.0), corner(-1.0, -1.0), corner(-1.0, 1.0)];
-                (0..4).map(|i| (c[i], c[(i + 1) % 4])).collect()
-            }
         }
     }
 
@@ -119,10 +108,8 @@ impl Neon {
         let lines = self.lines();
         let count = if self.shape == Shape::Single { 1 } else { self.count.clamp(1, MOST) };
         let total: f32 = lines.iter().map(|l| l.0.distance(l.1)).sum();
-        let closed = self.shape == Shape::Underglow;
         let place = |i: usize| {
-            let t = if closed { i as f32 / count as f32 } else { (i as f32 + 0.5) / count as f32 };
-            let mut left = t * total;
+            let mut left = (i as f32 + 0.5) / count as f32 * total;
             for (a, b) in &lines {
                 let length = a.distance(*b);
                 if left <= length {
@@ -135,11 +122,6 @@ impl Neon {
         let color = |i: usize| match self.colors {
             Colors::One => self.color[0],
             Colors::Alternating => self.color[i % 2],
-            Colors::Gradient if closed => {
-                // Back to the first color, so that the ring has no seam
-                let t = i as f32 / count as f32 * 2.0;
-                self.color[0].lerp(self.color[1], if t > 1.0 { 2.0 - t } else { t })
-            }
             Colors::Gradient => self.color[0].lerp(self.color[1], i as f32 / (count.max(2) - 1) as f32),
         };
         (0..count).map(|i| (place(i), color(i))).collect()
@@ -161,8 +143,8 @@ fn index<T: PartialEq>(list: &[(T, &str)], value: &T) -> usize {
 pub fn to_json(list: &[Neon]) -> String {
     let entries = list.iter().map(|n| {
         json!({
-            "name": n.name, "on": n.on, "shape": index(&SHAPES, &n.shape), "center": n.center.to_array(), "length": n.length,
-            "width": n.width, "turn": n.turn, "tilt": n.tilt, "shine": n.shine.to_array(), "bundle": n.bundle,
+            "name": n.name, "on": n.on, "shape": SHAPES.iter().find(|s| s.0 == n.shape).map_or(0, |s| s.2), "center": n.center.to_array(), "length": n.length,
+            "turn": n.turn, "tilt": n.tilt, "shine": n.shine.to_array(), "bundle": n.bundle,
             "colors": index(&COLORS, &n.colors), "color": [n.color[0].to_array(), n.color[1].to_array()],
             "dots": n.dots, "cockpit": n.cockpit, "brightness": n.brightness, "reach": n.reach, "count": n.count,
             "path": n.path.iter().map(|p| p.to_array()).collect::<Vec<_>>(),
@@ -180,13 +162,13 @@ pub fn from_json(text: &str) -> Result<Vec<Neon>> {
     let number = |v: &Value, old: f32| v.as_f64().map(|v| v as f32).filter(|v| v.is_finite()).unwrap_or(old);
     let vector = |v: &Value, old: Vec3| Vec3::new(number(&v[0], old.x), number(&v[1], old.y), number(&v[2], old.z));
     let read = |v: &Value| {
-        let shape = SHAPES.get(v["shape"].as_u64().unwrap_or(0) as usize).map_or(Shape::Single, |s| s.0);
+        let number_of_shape = v["shape"].as_u64().unwrap_or(0);
+        let shape = SHAPES.iter().find(|s| s.2 == number_of_shape)?.0;
         let old = Neon::new(shape, v["name"].as_str().unwrap_or("Light").into());
-        Neon {
+        Some(Neon {
             on: v["on"].as_bool().unwrap_or(true),
             center: vector(&v["center"], old.center),
             length: number(&v["length"], old.length),
-            width: number(&v["width"], old.width),
             turn: number(&v["turn"], old.turn),
             tilt: number(&v["tilt"], old.tilt),
             shine: vector(&v["shine"], old.shine),
@@ -200,9 +182,9 @@ pub fn from_json(text: &str) -> Result<Vec<Neon>> {
             count: v["count"].as_u64().map_or(old.count, |c| c.clamp(1, MOST as u64) as usize),
             path: v["path"].as_array().into_iter().flatten().take(4096).map(|p| vector(p, Vec3::ZERO)).collect(),
             ..old
-        }
+        })
     };
-    Ok(list.iter().map(read).collect())
+    Ok(list.iter().filter_map(read).collect())
 }
 
 // ---------------------------------------------------------------- lamps of the car
@@ -378,18 +360,21 @@ mod tests {
 
     #[test]
     fn layouts_survive_and_lights_get_their_own_colors() {
-        let kit = Neon { colors: Colors::Alternating, center: Vec3::new(0.0, 0.1, 0.2), ..Neon::new(Shape::Underglow, "Kit".into()) };
+        let kit = Neon { colors: Colors::Alternating, center: Vec3::new(0.0, 0.1, 0.2), count: 14, length: 2.6, ..Neon::new(Shape::Strip, "Long".into()) };
         let strip = Neon { colors: Colors::Gradient, bundle: 0.5, turn: 90.0, dots: true, cockpit: true, ..Neon::new(Shape::Strip, "Strip".into()) };
         let list = vec![kit, strip.mirrored(), Neon { on: false, ..strip }];
         assert_eq!(from_json(&to_json(&list)).unwrap(), list);
         assert!(from_json("{}").is_err());
+        // The kit of older layouts is left out, everything else is still read.
+        let old = r#"{"format":"ForzaCreator neon","lights":[{"shape":2},{"shape":3,"name":"Curve"}]}"#;
+        assert_eq!(from_json(old).unwrap(), [Neon::new(Shape::Path, "Curve".into())]);
 
         let preset = Preset { id: 7, parameters: vec![(INTENSITY, 3f32.to_le_bytes().to_vec())], trailing: Vec::new() };
         let mut presets = Presets { version: 2, presets: vec![preset], trailing: Vec::new() };
         let light = Light { id: 7, flags: 5, attachment: 1, ..Light::default() };
         let mut lights = Lights { version: 3, lights: vec![light], ..Lights::default() };
         assert_eq!(add(&mut lights, &mut presets, 0, &list).unwrap(), 14 + 5);
-        // Two colors in the kit, five steps in the gradient
+        // Two colors in the long one, five steps in the gradient
         assert_eq!((lights.lights.len(), presets.presets.len()), (20, 1 + 2 + 5));
         assert!(lights.lights[1..15].iter().all(|l| l.flags == 5) && lights.lights[15..].iter().all(|l| l.flags == 7));
         assert_eq!(presets.presets.iter().filter(|p| p.parameters.iter().any(|v| v.0 == GLOW && v.1 == [1])).count(), 5);
@@ -403,9 +388,7 @@ mod tests {
         assert!(own.iter().any(|g| g.presets.contains(&7) && g.color == Vec3::ONE), "{own:?}");
         recolor(&mut presets, &[7], Vec3::new(1.0, 0.0, 0.5));
         assert!(preset_color(&presets, 7).unwrap().distance(Vec3::new(1.0, 0.0, 0.5)) < 1e-3);
-        // All lights of the kit lie on its edge.
-        for (p, _) in list[0].points() {
-            assert!((p.x.abs() - 0.7).abs() < 1e-4 || ((p.z - 0.2).abs() - 1.3).abs() < 1e-4, "{p}");
-        }
+        // All lights lie on the line.
+        assert!(list[0].points().iter().all(|(p, _)| p.x.abs() < 1e-4 && (p.z - 0.2).abs() < 1.3));
     }
 }

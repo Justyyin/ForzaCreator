@@ -1,4 +1,4 @@
-//! Neon Light: extra lights on a car, in the layout of Forza Chroma Studio. Left the lights, right their values,
+//! Light Editor: headlights, cockpit lights and other lights of a car, in the layout of Forza Chroma Studio. Left the lights, right their values,
 //! in the middle the car with its glow.
 
 use crate::{
@@ -104,7 +104,7 @@ impl Default for NeonPage {
 }
 
 fn dark(stage: &mut Stage) {
-    let scene = SCENES.iter().position(|s| s.0 == "Neon").unwrap_or(0);
+    let scene = SCENES.iter().position(|s| s.0 == "Dark Studio").unwrap_or(0);
     stage.options.choose_scene(scene);
     stage.options.paint = [0.74, 0.75, 0.80];
     stage.options.reflection = 0.0;
@@ -241,31 +241,22 @@ impl NeonPage {
         self.changed("");
     }
 
-    /// Four strips around the underside of the car
-    fn underglow(&mut self) {
+    /// A light in the cabin, seen from the driver's seat too
+    fn cockpit(&mut self) {
         let Some((min, max)) = self.stage.view.as_ref().and_then(View::bounds) else { return };
-        let (middle, size) = ((min + max) / 2.0, max - min);
-        let strip = |name: &str, x: f32, z: f32, length: f32, turn: f32| {
-            let center = Vec3::new(middle.x + x * size.x * 0.5, min.y + 0.14, middle.z + z * size.z * 0.5);
-            let count = (length / 0.14).round().clamp(2.0, 14.0) as usize;
-            Neon {
-                center,
-                length,
-                turn,
-                count,
-                reach: 0.62,
-                brightness: 0.55,
-                color: [Vec3::new(1.0, 0.168, 0.839), Vec3::new(0.576, 0.2, 1.0)],
-                ..Neon::new(Shape::Strip, name.into())
-            }
+        let center = (min + max) / 2.0 + Vec3::Y * (max.y - min.y) * 0.3;
+        let color = [Vec3::new(1.0, 0.88, 0.72); 2];
+        self.add(vec![Neon { center, color, cockpit: true, reach: 1.2, brightness: 0.4, ..Neon::new(Shape::Single, "Cockpit light".into()) }]);
+    }
+
+    /// Four strips beside the car
+    #[cfg(test)]
+    fn sample(&mut self) {
+        let strip = |i: usize| {
+            let center = Vec3::new(if i % 2 == 0 { -1.2 } else { 1.2 }, 0.4 + (i / 2) as f32 * 0.4, 0.0);
+            Neon { center, count: 8, ..Neon::new(Shape::Strip, format!("Strip {}", i + 1)) }
         };
-        let (long, wide) = (size.z * 0.42, size.x * 0.62);
-        self.add(vec![
-            strip("Underglow L", -0.86, 0.0, long, 0.0),
-            strip("Underglow R", 0.86, 0.0, long, 0.0),
-            strip("Underglow front", 0.0, 0.84, wide, 90.0),
-            strip("Underglow rear", 0.0, -0.84, wide, 90.0),
-        ]);
+        self.add((0..4).map(strip).collect());
     }
 
     /// A click on the car with one of the drawing tools
@@ -397,7 +388,7 @@ impl NeonPage {
         let keys = kit::file_keys(ui);
         let open = self.stage.view.is_some();
         ui.horizontal(|ui| {
-            ui.label(strong("Neon Light", 18.0));
+            ui.label(strong("Light Editor", 18.0));
             if let (Some(path), Some(view)) = (&self.path, &self.stage.view) {
                 let scene = &view.loaded.scene;
                 let text = format!("{}   {} lights · {} parts", kit::file_name(path), scene.extras.lights.len(), scene.instances.len());
@@ -405,7 +396,7 @@ impl NeonPage {
             }
             ui.add_space(8.0);
             for (mode, symbol, name, hint) in [
-                (Mode::Lights, icon::LIGHTBULB, "Lights", "Lights and strips on the car"),
+                (Mode::Lights, icon::LIGHTBULB, "Lights", "Single lights, cockpit lights and strips"),
                 (Mode::Stars, icon::STAR_FOUR, "Star dots", "A model of small dots, for a starlight roof or a logo"),
                 (Mode::Lamps, icon::HEADLIGHTS, "Lamps", "Working lights for a new headlight or taillight model"),
             ] {
@@ -461,9 +452,9 @@ impl NeonPage {
                 if tile(ui, self.tool == Tool::Strip, icon::LINE_SEGMENTS, "Strip", "Curved line", width) {
                     (self.tool, self.drawing) = (Tool::Strip, None);
                 }
-                if tile(ui, false, icon::CAR_PROFILE, "Underglow", "One click", width) {
+                if tile(ui, false, icon::STEERING_WHEEL, "Cockpit", "Cabin light", width) {
                     self.tool = Tool::Select;
-                    self.underglow();
+                    self.cockpit();
                 }
             });
         });
@@ -519,7 +510,7 @@ impl NeonPage {
                 }
             }
             if view.neon.is_empty() {
-                caption(ui, "No lights yet. \"Underglow\" places a finished set around the car.", 11.0);
+                caption(ui, "No lights yet. \"Cockpit\" puts a light into the cabin, \"Single\" places one where you click.", 11.0);
             }
         });
         if let Some(i) = clicked {
@@ -802,7 +793,7 @@ impl NeonPage {
         self.own_lights(ui, rect);
         if let (Some(path), Some(view)) = (&self.path, &self.stage.view) {
             let used: usize = view.neon.iter().filter(|n| n.on).map(|n| n.points().len()).sum();
-            let text = format!("{} · {used} neon lights", kit::file_name(path));
+            let text = format!("{} · {used} added lights", kit::file_name(path));
             let galley = ui.painter().layout_no_wrap(text, FontId::proportional(11.0), Color32::from_gray(190));
             let at = Rect::from_min_size(rect.left_bottom() + vec2(10.0, -32.0), galley.size() + vec2(16.0, 10.0));
             ui.painter().rect(at, 6.0, Color32::from_black_alpha(150), Stroke::new(1.0, Color32::from_gray(50)), egui::StrokeKind::Inside);
@@ -1216,10 +1207,10 @@ impl ToolPage for NeonPage {
                 self.lamps_demo("scene/new_headlightR_a.modelbin", Vec3::new(0.6, 0.62, 2.0));
             }
             Ok("dots") => {
-                self.underglow();
+                self.sample();
                 self.stage.view.iter_mut().flat_map(|v| &mut v.neon).for_each(|n| n.dots = true);
             }
-            _ => self.underglow(),
+            _ => self.sample(),
         }
     }
 }
@@ -1307,11 +1298,11 @@ mod tests {
     }
 
     #[test]
-    fn lamp_sets_are_written_with_the_neon() {
+    fn lamp_sets_are_written_with_the_lights() {
         let mut page = page();
         let folder = std::env::temp_dir().join("forzacreator_lamps_test");
         with_lights(&mut page, &folder);
-        page.underglow();
+        page.sample();
         let neon: usize = page.stage.view.as_ref().unwrap().neon.iter().map(|n| n.points().len()).sum();
         page.lamps_demo("scene/newL.modelbin", Vec3::new(-0.6, 0.8, 1.9));
         let (files, bytes, count) = written(page.stage.view.as_ref().unwrap(), 0).unwrap();
@@ -1328,7 +1319,7 @@ mod tests {
     #[test]
     fn strips_follow_the_body_and_changes_can_be_undone() {
         let mut page = page();
-        page.underglow();
+        page.sample();
         assert_eq!(page.selected.len(), 4);
         page.tool = Tool::Strip;
         page.place(Vec3::new(1.0, 0.5, -1.0), Vec3::X);

@@ -138,7 +138,7 @@ pub const SCENES: [(&str, Surroundings); 8] = [
         },
     ),
     (
-        "Neon",
+        "Dark Studio",
         Surroundings {
             show_lines: true,
             ..scene([17, 17, 21], [15, 15, 18], [19, 19, 22], [33, 33, 37], [235, 238, 255], [1.5, 0.35], [318.0, 58.0])

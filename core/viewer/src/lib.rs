@@ -3,6 +3,8 @@
 
 mod animation_page;
 mod app;
+mod assistant;
+mod assistant_page;
 mod backup_page;
 mod bake_page;
 mod batch_page;
@@ -51,6 +53,7 @@ mod wheel_page;
 #[cfg(target_os = "macos")]
 mod vibrancy;
 mod thumbnails;
+mod vault;
 mod uv_panel;
 mod view;
 mod viewer_page;

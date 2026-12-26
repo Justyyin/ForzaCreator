@@ -784,7 +784,7 @@ impl ViewerPage {
                 (SettingsTab::Scene, "Scene"),
                 (SettingsTab::Camera, "Camera"),
                 (SettingsTab::Lighting, "Light"),
-                (SettingsTab::Neon, "Neon"),
+                (SettingsTab::Neon, "Lights"),
                 (SettingsTab::Animation, "Animation"),
                 (SettingsTab::Weather, "Weather"),
                 (SettingsTab::Post, "Post"),
