@@ -23,7 +23,7 @@ ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Da
 | :-- | :-- | :-- |
 | [Neu in 0.6.0](#neu-in-060) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
 | [Installieren](#installieren) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
-| [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
+| [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Lampen und Lacke](#lampen-displays-und-lacke) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
 | [Fragen](#fragen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) | [Bekannte Grenzen](#bekannte-grenzen) |
 | [Credits und Lizenzen](#credits-und-lizenzen) | [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) |
 
@@ -169,6 +169,24 @@ Cockpit-Licht, einzelne Lichter und Streifen am Auto, mit Farben, Verläufen und
 </tr>
 </table>
 
+## Lampen, Displays und Lacke
+
+Neu nach 0.6.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speichert sie ins Auto. Die Dateien werden richtig geschrieben und wieder gelesen, im Spiel sind sie noch nicht ausprobiert.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/lamp-glass.png" alt="Lamp Glass"><br><b>Lamp Glass</b><br>Farbe des Glases und der Lampe dahinter, für Scheinwerfer, Rückfahrlicht, Rücklichter und mehr.</td>
+<td width="50%" valign="top"><img src="docs/pictures/license-plate.png" alt="License Plate"><br><b>License Plate</b><br>Lichter ums Nummernschild: Anordnung, Farben, Helligkeit und Reichweite.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/display-lights.png" alt="Display Lights"><br><b>Display Lights</b><br>Schaltblitze, Ziffern und Bilder in den Displays und am Lenkrad.</td>
+<td width="50%" valign="top"><img src="docs/pictures/interior-paint.png" alt="Interior Paint"><br><b>Interior Paint</b><br>Der Innenraum folgt dem Lack der Haube oder bekommt Leder, Alcantara, Stoff, Carbon, Holz oder jeden Lack des Spiels.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/rim-paint.png" alt="Rim Paint"><br><b>Rim Paint</b><br>Jeder Lack des Spiels für die Felgen, von matt bis Chrom und Camouflage.</td>
+</tr>
+</table>
+
 ## Livery
 
 ![Livery](docs/pictures/livery.png)
@@ -176,6 +194,7 @@ Cockpit-Licht, einzelne Lichter und Streifen am Auto, mit Farben, Verläufen und
 Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte.
 
 - **Zeichnen:** Formen, Stift, Linien, Kurven, gefüllte Flächen, Bilder als Formen
+- **Eigene Bilder:** jedes Bild aufs Auto setzen und in 3D mit einem Klick verschieben. Fürs Spiel wird es aus Formen gebaut (neu nach 0.6.0)
 - **Anordnen:** Ebenen, Gruppen, Masken, Ausrichten, Verteilen, Einrasten, Kopieren zwischen den Seiten
 - **Ansehen:** jede Änderung sofort auf einem 3D-Auto
 - **Exportieren:** für das Spiel, als SVG oder direkt in Spielstände der Microsoft-Store-Version (FH3, FH4, FH5, FM7) und von Azimuth (FH2, FH3, FM5, FM6)
@@ -187,6 +206,8 @@ Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben 
 ![Wheel Maker](docs/pictures/wheel-maker.png)
 
 Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfelge aus Forza Horizon 6. Er findet die Achse, teilt die Felge in Zonen, ergänzt Oberflächen, Logos, Gravuren und gebackene Schatten und gestaltet das Menübild mit deinem eigenen Text.
+
+Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner eingestellt, öffnen sich die Felgen von Forza Horizon 5 und 6 in 3D, und aus einer von Forza Horizon 5 lässt sich eine neue Felge für 6 machen (neu nach 0.6.0).
 
 ## Assistant
 

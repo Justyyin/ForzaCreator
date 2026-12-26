@@ -23,7 +23,7 @@ ForzaCreator opens cars, models, textures, lights, liveries and car databases of
 | :-- | :-- | :-- |
 | [New in 0.6.0](#new-in-060) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
 | [Install](#install) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
-| [Your first mod](#your-first-mod) | [Light Editor](#light-editor) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Shortcuts and command line](#shortcuts-and-command-line) |
+| [Your first mod](#your-first-mod) | [Light Editor](#light-editor) · [Lamps and paints](#lamps-displays-and-paints) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Shortcuts and command line](#shortcuts-and-command-line) |
 | [Questions](#questions) | [Assistant](#assistant) · [Car database](#car-database-and-saves) | [Known limits](#known-limits) |
 | [Credits and licenses](#credits-and-licenses) | [All tools](#all-tools) | [For developers](#for-developers) |
 
@@ -169,6 +169,24 @@ Cockpit lights, single lights and strips on a car, with colors, gradients and pa
 </tr>
 </table>
 
+## Lamps, displays and paints
+
+New after 0.6.0. Each page changes one thing of a car, shows it in 3D and saves it into the car. The files are written and read back correctly, but have not been tried in the game yet.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/lamp-glass.png" alt="Lamp Glass"><br><b>Lamp Glass</b><br>Color of the glass and of the lamp behind it, for headlights, reverse lights, taillights and more.</td>
+<td width="50%" valign="top"><img src="docs/pictures/license-plate.png" alt="License Plate"><br><b>License Plate</b><br>Lights around the plate: arrangement, colors, brightness and reach.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/display-lights.png" alt="Display Lights"><br><b>Display Lights</b><br>Shift lights, digits and pictures on the displays and the steering wheel.</td>
+<td width="50%" valign="top"><img src="docs/pictures/interior-paint.png" alt="Interior Paint"><br><b>Interior Paint</b><br>The cabin follows the paint of the hood, or gets leather, Alcantara, fabric, carbon, wood or any paint of the game.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/rim-paint.png" alt="Rim Paint"><br><b>Rim Paint</b><br>Every paint of the game for the rims, from matte to chrome and camouflage.</td>
+</tr>
+</table>
+
 ## Livery
 
 ![Livery](docs/pictures/livery.png)
@@ -176,6 +194,7 @@ Cockpit lights, single lights and strips on a car, with colors, gradients and pa
 Opens and saves vinyl groups (`C_group`), liveries of whole cars (`C_livery`) and `.3so` projects.
 
 - **Draw:** shapes, pen, lines, curves, filled areas, pictures turned into shapes
+- **Your own pictures:** put any picture on the car, move it with a click in 3D. For the game it is built from shapes (new after 0.6.0)
 - **Arrange:** layers, groups, masks, align, distribute, snap, copy between sides
 - **See:** every change at once on a 3D car
 - **Export:** for the game, as SVG, or straight into saves of the Microsoft Store version (FH3, FH4, FH5, FM7) and of Azimuth (FH2, FH3, FM5, FM6)
@@ -187,6 +206,8 @@ Sides you do not change stay the same byte for byte. Before writing, the app rea
 ![Wheel Maker](docs/pictures/wheel-maker.png)
 
 Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Horizon 6 rim. It finds the axis, splits the wheel into zones, adds finishes, logos, engravings and baked shadows, and composes the menu picture with your own text.
+
+The list names all 527 rims of Forza Horizon 6. With the game folders set, the rims of Forza Horizon 5 and 6 open in 3D, and one of Forza Horizon 5 can become a new rim for 6 (new after 0.6.0).
 
 ## Assistant
 
