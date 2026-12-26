@@ -2,17 +2,20 @@
 //! The car functions and the merge follow the Forza Mod Tool by JXRDN and Draff, with permission of the author.
 //! Encrypted databases have to be decrypted first; this module does not contain a decryption.
 
+pub mod browse;
 pub mod cars;
 pub mod extras;
 pub mod fh2;
 pub mod garage;
 pub mod handling;
+pub mod kits;
 pub mod merge;
 pub mod names;
 pub mod share;
 
 use fallible_iterator::FallibleIterator;
-use rusqlite::{Connection, ToSql, backup::Backup, types::Value};
+pub use rusqlite::types::Value;
+use rusqlite::{Connection, ToSql, backup::Backup};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
@@ -73,6 +76,8 @@ pub struct Database {
     pub(crate) has_reference: bool,
     /// The opened file is attached as `loaded`
     pub(crate) has_baseline: bool,
+    /// State to go back to
+    pub(crate) kept: Option<Vec<u8>>,
 }
 
 impl Drop for Database {
@@ -146,6 +151,16 @@ pub fn parse_value(text: &str, kind: &str) -> Result<Value> {
     }
 }
 
+/// The type a new text for a cell is read as. Binary data stays binary, and columns without a type keep that of the value.
+pub fn kind_of<'a>(value: &Value, column: &'a str) -> &'a str {
+    match value {
+        Value::Blob(_) => "BLOB",
+        Value::Integer(_) if column.is_empty() => "INTEGER",
+        Value::Real(_) if column.is_empty() => "REAL",
+        _ => column,
+    }
+}
+
 impl Database {
     pub fn open(path: &Path) -> Result<Self> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
@@ -160,7 +175,7 @@ impl Database {
         let connection = Connection::open(&copy)?;
         // The game's files are not always consistent in this respect.
         connection.execute_batch("PRAGMA foreign_keys=OFF; PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;")?;
-        let database = Self { connection, source: path.to_owned(), copy, changed: false, has_reference: false, has_baseline: false };
+        let database = Self { connection, source: path.to_owned(), copy, changed: false, has_reference: false, has_baseline: false, kept: None };
         database.tables()?;
         Ok(database)
     }
@@ -318,14 +333,27 @@ impl Database {
 
     /// Runs statements of the user. The last result comes back with at most 1000 rows.
     pub fn run(&mut self, sql: &str) -> Result<(Vec<String>, Vec<Vec<String>>, u64)> {
-        const LONGEST: Duration = Duration::from_secs(15);
+        self.run_limited(sql, Duration::from_secs(15))
+    }
+    /// Runs a long script, for example a dump of a database.
+    pub(crate) fn run_script(&mut self, sql: &str) -> Result<u64> {
+        let head = sql.to_lowercase();
+        if head.lines().any(|l| ["attach", "detach", "vacuum", "savepoint", "rollback"].iter().any(|w| l.trim_start().starts_with(w))) {
+            return err("The script opens other files or has its own transactions");
+        }
+        self.run_checked(sql, Duration::from_secs(120)).map(|r| r.2)
+    }
+    fn run_limited(&mut self, sql: &str, longest: Duration) -> Result<(Vec<String>, Vec<Vec<String>>, u64)> {
         let lower = sql.to_lowercase();
         let words = || lower.split(|c: char| !c.is_alphanumeric() && c != '_');
         if let Some(word) = words().find(|w| ["attach", "detach", "begin", "commit", "rollback", "savepoint", "release", "vacuum", "load_extension"].contains(w)) {
             return err(format!("{} is not allowed here: every run is one step that can fail as a whole.", word.to_uppercase()));
         }
+        self.run_checked(sql, longest)
+    }
+    fn run_checked(&mut self, sql: &str, longest: Duration) -> Result<(Vec<String>, Vec<Vec<String>>, u64)> {
         let start = Instant::now();
-        self.connection.progress_handler(1000, Some(move || start.elapsed() > LONGEST))?;
+        self.connection.progress_handler(1000, Some(move || start.elapsed() > longest))?;
         let before = self.connection.total_changes();
         let was = self.changed;
         let result = self.atomic(|db| {

@@ -2,7 +2,7 @@
 
 use crate::{
     app::Shared,
-    kit::{self, Job, ToolPage},
+    kit::{self, ToolPage},
     theme::{self, Kind, caption, palette, strong},
 };
 use eframe::egui::{self, RichText, ScrollArea, Sense, Ui, vec2};
@@ -13,16 +13,16 @@ use forzacreator_gamedb::{
     cars::{Car, Engine, Fitment, Power},
     extras::{BODY_PARTS, Bucket, Drive, Geometry},
     handling::Suspension,
-    merge::{Report, merge},
     names,
-    parse_value, show,
+    browse::Object,
+    Value, kind_of, parse_value, show,
 };
 use std::{
     collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
 };
 
-const FILES: &[&str] = &["slt", "sqlite", "db"];
+pub(crate) const FILES: &[&str] = &["slt", "sqlite", "db"];
 
 /// The open database; the car editor and the browser work on the same copy.
 #[derive(Default)]
@@ -33,8 +33,12 @@ pub struct Shop {
 }
 
 impl Shop {
+    fn replace(&mut self, database: Database) {
+        self.database = Some(database);
+        self.version += 1;
+    }
     /// Runs a change; a mistake is shown and changes nothing.
-    fn change<T>(shared: &mut Shared, done: &str, work: impl FnOnce(&mut Database) -> forzacreator_gamedb::Result<T>) -> Option<T> {
+    pub(crate) fn change<T>(shared: &mut Shared, done: &str, work: impl FnOnce(&mut Database) -> forzacreator_gamedb::Result<T>) -> Option<T> {
         let database = shared.shop.database.as_mut()?;
         match work(database) {
             Ok(value) => {
@@ -75,8 +79,7 @@ fn each<T>(shared: &mut Shared, cars: &[i64], done: &str, work: impl Fn(&mut Dat
 pub(crate) fn open(shared: &mut Shared, path: &Path) {
     match Database::open(path) {
         Ok(database) => {
-            shared.shop.database = Some(database);
-            shared.shop.version += 1;
+            shared.shop.replace(database);
             shared.status = format!("Opened a working copy of {}. The original is not changed.", kit::file_name(path));
         }
         Err(e) => shared.error(e.0),
@@ -117,7 +120,7 @@ fn commands(ui: &mut Ui, shared: &mut Shared) {
     }
 }
 
-fn nothing_open(ui: &mut Ui) {
+pub(crate) fn nothing_open(ui: &mut Ui) {
     let area = ui.available_rect_before_wrap();
     theme::empty_state(
         ui,
@@ -799,6 +802,23 @@ impl ToolPage for CarsPage {
 
 type Answer = (Vec<String>, Vec<Vec<String>>);
 
+/// The panel on the right
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Side {
+    #[default]
+    Closed,
+    Sql,
+    Cell,
+    Structure,
+    Notes,
+}
+const SIDES: [(Side, &str, &str, &str); 4] = [
+    (Side::Sql, icon::TERMINAL, "SQL", "Run statements"),
+    (Side::Cell, icon::TEXTBOX, "Cell", "Long texts and binary data of the selected cell"),
+    (Side::Structure, icon::TREE_STRUCTURE, "Structure", "Tables, views, indexes and triggers with their statements"),
+    (Side::Notes, icon::NOTE_PENCIL, "Notes", "A place for numbers and notes. They are never run"),
+];
+
 #[derive(Default)]
 pub struct BrowserPage {
     version: u64,
@@ -809,8 +829,15 @@ pub struct BrowserPage {
     selected: Option<i64>,
     /// Cell being edited: row, column and text
     edit: Option<(i64, usize, String)>,
-    sql_open: bool,
+    side: Side,
     sql: String,
+    /// What ran, the latest last
+    log: Vec<String>,
+    objects: Vec<Object>,
+    object: usize,
+    /// Text of the selected cell while it is edited in the panel
+    cell: Option<(i64, usize, String, &'static str)>,
+    notes: String,
     answer: Option<Answer>,
 }
 
@@ -915,7 +942,7 @@ impl BrowserPage {
                                 let response = ui.add_sized([*w, 22.0], egui::TextEdit::singleline(text));
                                 if response.lost_focus() {
                                     if !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                                        write = Some((*row, c.clone(), text.clone(), show(value)));
+                                        write = Some((*row, Column { kind: kind_of(value, &c.kind).into(), ..c.clone() }, text.clone(), show(value)));
                                     }
                                     self.edit = None;
                                 } else {
@@ -933,10 +960,12 @@ impl BrowserPage {
                             let color = if text == "NULL" { p.tertiary } else { p.text };
                             let clip = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
                             clip.text(rect.left_center() + vec2(4.0, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(12.0), color);
-                            if response.double_clicked() && page.editable {
+                            if response.double_clicked() && page.editable && !matches!(value, Value::Blob(_)) {
                                 self.edit = Some((*row, i, text));
                             } else if response.clicked() && page.editable {
                                 self.selected = Some(*row);
+                                let kind = kind_of(value, "");
+                                self.cell = Some((*row, i, if kind == "BLOB" { hex(value) } else { text }, kind));
                             }
                         }
                     });
@@ -955,12 +984,43 @@ impl BrowserPage {
         ui.add(edit.hint_text("SELECT Id, MediaName, BaseCost FROM Data_Car WHERE Year > 2020"));
         let run = theme::button(ui, icon::PLAY, "Run", Kind::Accent).on_hover_text("A mistake undoes the whole run").clicked();
         let key = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter));
-        if (run || key)
-            && !self.sql.trim().is_empty()
-            && let Some((names, rows, changes)) = Shop::change(shared, "", |db| db.run(&self.sql))
-        {
-            shared.status = format!("{changes} rows changed, {} rows in the result.", rows.len());
-            self.answer = Some((names, rows));
+        if (run || key) && !self.sql.trim().is_empty() {
+            let first = self.sql.trim().lines().next().unwrap_or_default().to_owned();
+            match Shop::change(shared, "", |db| db.run(&self.sql)) {
+                Some((names, rows, changes)) => {
+                    shared.status = format!("{changes} rows changed, {} rows in the result.", rows.len());
+                    self.log.push(format!("{first}: {}", shared.status));
+                    self.answer = Some((names, rows));
+                }
+                None => self.log.push(format!("{first}: failed, nothing was changed")),
+            }
+        }
+        ui.horizontal(|ui| {
+            if theme::button(ui, icon::FOLDER_OPEN, "Open .sql", Kind::Ghost).clicked()
+                && let Some(path) = kit::pick("SQL", &["sql", "txt"])
+            {
+                match std::fs::read_to_string(&path) {
+                    Ok(text) => self.sql = text,
+                    Err(e) => shared.error(e.to_string()),
+                }
+            }
+            if kit::command(ui, icon::FLOPPY_DISK, "Save .sql", "Write the statements to a file", !self.sql.is_empty())
+                && let Some(path) = kit::pick_save("script.sql", "SQL", "sql")
+            {
+                match kit::write_file(&path, self.sql.as_bytes()) {
+                    Ok(()) => shared.saved(&path),
+                    Err(e) => shared.error(e),
+                }
+            }
+        });
+        if !self.log.is_empty() {
+            egui::CollapsingHeader::new(format!("Log ({})", self.log.len())).show(ui, |ui| {
+                ScrollArea::vertical().id_salt("log").max_height(120.0).show(ui, |ui| {
+                    for line in self.log.iter().rev().take(200) {
+                        ui.add(egui::Label::new(RichText::new(line).size(11.0)).truncate());
+                    }
+                });
+            });
         }
         let Some((names, rows)) = self.answer.as_ref().filter(|a| !a.0.is_empty()) else { return };
         ScrollArea::both().auto_shrink(false).show_rows(ui, 20.0, rows.len() + 1, |ui, shown| {
@@ -977,14 +1037,166 @@ impl BrowserPage {
     }
 }
 
+fn hex(value: &Value) -> String {
+    if let Value::Blob(bytes) = value { bytes.iter().map(|b| format!("{b:02X}")).collect() } else { show(value) }
+}
+
+impl BrowserPage {
+    fn files(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        let ready = shared.shop.database.is_some();
+        theme::menu(ui, icon::FILES, "Files", 32.0, |ui| {
+            if theme::menu_item(ui, icon::PLUS, "New empty database").clicked() {
+                match Database::empty() {
+                    Ok(db) => {
+                        shared.shop.replace(db);
+                        shared.status = "An empty database is open. Add tables with SQL or an SQL file.".into();
+                    }
+                    Err(e) => shared.error(e.0),
+                }
+                ui.close();
+            }
+            ui.add_enabled_ui(ready, |ui| {
+                if theme::menu_item(ui, icon::TABLE, "Add rows of a CSV file to this table").clicked() {
+                    if let Some(path) = kit::pick("CSV", &["csv"]) {
+                        let table = self.request.table.clone();
+                        if let Some(count) = Shop::change(shared, "", |db| db.import_csv(&table, &path)) {
+                            shared.status = format!("{count} rows were added to {table}.");
+                        }
+                    }
+                    ui.close();
+                }
+                if theme::menu_item(ui, icon::FILE_SQL, "Run an SQL file").clicked() {
+                    if let Some(path) = kit::pick("SQL", &["sql", "txt"])
+                        && let Some(count) = Shop::change(shared, "", |db| db.import_sql(&path))
+                    {
+                        shared.status = format!("{count} rows were changed by {}.", kit::file_name(&path));
+                    }
+                    ui.close();
+                }
+                if theme::menu_item(ui, icon::EXPORT, "Write everything as SQL").clicked() {
+                    if let (Some(path), Some(db)) = (kit::pick_save("database.sql", "SQL", "sql"), &shared.shop.database) {
+                        match db.export_sql(&path) {
+                            Ok(_) => shared.saved(&path),
+                            Err(e) => shared.error(e.0),
+                        }
+                    }
+                    ui.close();
+                }
+            });
+        });
+        if kit::command(ui, icon::FLAG, "Keep State", "Remembers the database as it is now, so that you can go back to it", ready) {
+            Shop::change(shared, "This state is kept until you keep another one or close the app.", Database::keep);
+        }
+        let kept = shared.shop.database.as_ref().is_some_and(Database::has_kept);
+        if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Go Back", "Returns to the kept state and drops all changes since then", kept) {
+            Shop::change(shared, "The kept state is back.", Database::go_back);
+            self.page = None;
+        }
+    }
+
+    fn cell(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        ui.label(strong("Cell", 15.0));
+        let Some((_, _, page)) = &self.page else { return };
+        let Some((row, column, text, kind)) = &mut self.cell else {
+            caption(ui, "Click a cell to see and change its whole content here.", 12.0);
+            return;
+        };
+        let Some(info) = page.columns.get(*column) else { return };
+        caption(ui, format!("{}, row {row}, {}", info.name, if info.kind.is_empty() { "any type" } else { &info.kind }), 12.0);
+        let kind = if *kind == "BLOB" || info.kind.is_empty() { *kind } else { &info.kind };
+        ScrollArea::vertical().max_height(ui.available_height() - 80.0).show(ui, |ui| {
+            ui.add(egui::TextEdit::multiline(text).code_editor().desired_rows(12).desired_width(f32::INFINITY));
+        });
+        let mut new = None;
+        ui.horizontal(|ui| {
+            if kit::command(ui, icon::CHECK, "Apply", "Writes the text into the cell", page.editable) {
+                new = Some(parse_value(text, kind));
+            }
+            if kit::command(ui, icon::PROHIBIT, "Set NULL", "Empties the cell", page.editable) {
+                *text = "NULL".into();
+                new = Some(Ok(Value::Null));
+            }
+        });
+        caption(ui, "Binary data is shown and entered as hexadecimal digits.", 11.0);
+        let (table, row, name) = (self.request.table.clone(), *row, info.name.clone());
+        match new {
+            Some(Ok(value)) => drop(Shop::change(shared, "The cell was changed.", |db| db.set_cell(&table, row, &name, &value))),
+            Some(Err(e)) => shared.error(e.0),
+            None => {}
+        }
+    }
+
+    fn structure(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        ui.label(strong(format!("Structure ({} objects)", self.objects.len()), 15.0));
+        if let Some(Ok([version, application])) = shared.shop.database.as_ref().map(Database::numbers) {
+            caption(ui, format!("user_version {version}, application_id {application}"), 11.0);
+        }
+        let filter = self.table_filter.to_lowercase();
+        let shown: Vec<usize> = (0..self.objects.len()).filter(|i| self.objects[*i].name.to_lowercase().contains(&filter)).collect();
+        ScrollArea::vertical().id_salt("objects").max_height(ui.available_height() * 0.5).auto_shrink(false).show_rows(ui, 42.0, shown.len(), |ui, rows| {
+            for i in &shown[rows] {
+                let o = &self.objects[*i];
+                let detail = if o.kind == "table" { o.kind.clone() } else { format!("{} of {}", o.kind, o.table) };
+                if kit::list_row(ui, self.object == *i, &o.name, &detail).clicked() {
+                    self.object = *i;
+                }
+            }
+        });
+        let Some(object) = self.objects.get(self.object) else { return };
+        ui.horizontal(|ui| {
+            if theme::button(ui, icon::TERMINAL, "Use in SQL", Kind::Ghost).on_hover_text("Puts the statement into the SQL panel").clicked() {
+                self.sql = format!("{};", object.sql);
+                self.side = Side::Sql;
+            }
+            if theme::button(ui, icon::TRASH, "Prepare delete", Kind::Ghost).on_hover_text("Writes the statement that deletes it. Nothing is deleted until you run it").clicked() {
+                self.sql = format!("DROP {} \"{}\";", object.kind.to_uppercase(), object.name.replace('"', "\"\""));
+                self.side = Side::Sql;
+            }
+        });
+        ScrollArea::vertical().id_salt("statement").auto_shrink(false).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(&object.sql).monospace().size(12.0)).wrap().selectable(true));
+        });
+    }
+
+    fn notes(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        ui.label(strong("Notes", 15.0));
+        ui.horizontal(|ui| {
+            if theme::button(ui, icon::FOLDER_OPEN, "Open", Kind::Ghost).clicked()
+                && let Some(path) = kit::pick("Text", &["txt", "md"])
+            {
+                match std::fs::read_to_string(&path) {
+                    Ok(text) => self.notes = text,
+                    Err(e) => shared.error(e.to_string()),
+                }
+            }
+            if kit::command(ui, icon::FLOPPY_DISK, "Save", "Write the notes to a text file", !self.notes.is_empty())
+                && let Some(path) = kit::pick_save("notes.txt", "Text", "txt")
+            {
+                match kit::write_file(&path, self.notes.as_bytes()) {
+                    Ok(()) => shared.saved(&path),
+                    Err(e) => shared.error(e),
+                }
+            }
+        });
+        let height = ui.available_height() - 24.0;
+        ScrollArea::vertical().show(ui, |ui| {
+            let edit = egui::TextEdit::multiline(&mut self.notes).hint_text("Numbers, names, ideas. Gone when the app closes, unless you save them.");
+            ui.add_sized([ui.available_width(), height], edit);
+        });
+    }
+}
+
 impl ToolPage for BrowserPage {
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             theme::page_header(ui, "DB Browser", "Look at every table of a car database, change cells and run SQL on a working copy.", |ui| {
-                let kind = if self.sql_open { Kind::Standard } else { Kind::Ghost };
-                if theme::button(ui, icon::TERMINAL, "SQL", kind).clicked() {
-                    self.sql_open = !self.sql_open;
+                for (side, symbol, name, hint) in SIDES {
+                    let kind = if self.side == side { Kind::Standard } else { Kind::Ghost };
+                    if theme::button(ui, symbol, name, kind).on_hover_text(hint).clicked() {
+                        self.side = if self.side == side { Side::Closed } else { side };
+                    }
                 }
+                self.files(ui, shared);
                 // Ends with the name of the file, which takes the rest of the line.
                 commands(ui, shared);
             });
@@ -992,12 +1204,13 @@ impl ToolPage for BrowserPage {
             if self.version != shared.shop.version || self.tables.is_empty() {
                 self.version = shared.shop.version;
                 self.tables = db.tables().unwrap_or_default();
+                self.objects = db.objects().unwrap_or_default();
                 if !self.tables.iter().any(|t| t.0 == self.request.table) {
                     let first = self.tables.iter().find(|t| t.0 == "Data_Car").or(self.tables.first());
                     self.request = Request { table: first.map(|t| t.0.clone()).unwrap_or_default(), ..Request::default() };
                 }
             }
-            let shares: &[f32] = if self.sql_open { &[1.0, 2.6, 1.8] } else { &[1.0, 4.2] };
+            let shares: &[f32] = if self.side != Side::Closed { &[1.0, 2.6, 1.8] } else { &[1.0, 4.2] };
             kit::columns(ui, shares, |ui, i| match i {
                 0 => {
                     kit::search_field(ui, &mut self.table_filter, "Search a table");
@@ -1013,108 +1226,24 @@ impl ToolPage for BrowserPage {
                     });
                     if let Some(table) = chosen {
                         self.request = Request { table, ..Request::default() };
-                        (self.selected, self.edit) = (None, None);
+                        (self.selected, self.edit, self.cell) = (None, None, None);
                     }
                 }
                 1 => self.table(ui, shared),
-                _ => self.statements(ui, shared),
+                _ => match self.side {
+                    Side::Cell => self.cell(ui, shared),
+                    Side::Structure => self.structure(ui, shared),
+                    Side::Notes => self.notes(ui, shared),
+                    _ => self.statements(ui, shared),
+                },
             });
         });
+    }
+    #[cfg(test)]
+    fn demo(&mut self, _what: &str) {
+        self.side = Side::Structure;
     }
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         open(shared, &path);
-    }
-}
-
-// ---------------------------------------------------------------- merge
-
-#[derive(Default)]
-pub struct MergePage {
-    /// New version, modded database and the version the mod was made for
-    files: [Option<PathBuf>; 3],
-    job: Option<(PathBuf, Job<Result<Report, String>>)>,
-    report: Option<Report>,
-}
-
-impl ToolPage for MergePage {
-    fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        if let Some(done) = self.job.as_ref().and_then(|j| j.1.poll()) {
-            let path = self.job.take().map(|j| j.0).unwrap_or_default();
-            match done.and_then(|r| r) {
-                Ok(report) => {
-                    shared.saved(&path);
-                    self.report = Some(report);
-                }
-                Err(e) => shared.error(e),
-            }
-        }
-        egui::Frame::new().inner_margin(12).show(ui, |ui| {
-            theme::page_header(ui, "Merge Database", "Keep your mods after a game update: carries your changes over to the new database.", |_| {});
-            kit::columns(ui, &[1.0, 1.2], |ui, i| {
-                if i == 0 {
-                    for ((title, text), file) in [
-                        ("1. New database of the game", "The untouched, decrypted database after the update"),
-                        ("2. Your modded database", "The one with your changes"),
-                        ("3. Old untouched database", "The version your mod was made for. Without it only new rows are added"),
-                    ]
-                    .iter()
-                    .zip(&mut self.files)
-                    {
-                        ui.label(strong(*title, 14.0));
-                        caption(ui, *text, 12.0);
-                        ui.horizontal(|ui| {
-                            if theme::button(ui, icon::FOLDER_OPEN, "Choose", Kind::Standard).clicked()
-                                && let Some(path) = kit::pick("Database", FILES)
-                            {
-                                *file = Some(path);
-                            }
-                            let name = file.as_deref().map_or("Not chosen".into(), kit::file_name);
-                            ui.add(egui::Label::new(name).truncate());
-                        });
-                        ui.add_space(8.0);
-                    }
-                    let ready = self.files[0].is_some() && self.files[1].is_some() && self.job.is_none();
-                    ui.add_enabled_ui(ready, |ui| {
-                        if theme::button(ui, icon::GIT_MERGE, "Merge", Kind::Accent).clicked()
-                            && let ([Some(new), Some(modded), old], Some(output)) =
-                                (self.files.clone(), kit::pick_save("gamedbRC_merged.sqlite", "Database", "sqlite"))
-                        {
-                            let target = output.clone();
-                            let work = move || merge(&new, &modded, old.as_deref(), &target).map_err(|e| e.0);
-                            (self.job, self.report) = (Some((output, Job::start(ui.ctx(), work))), None);
-                        }
-                    });
-                    if self.job.is_some() {
-                        ui.spinner();
-                    }
-                    return;
-                }
-                let Some(report) = &self.report else {
-                    ui.label("The result appears here.");
-                    return;
-                };
-                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    ui.label(strong(format!("{} tables changed", report.tables.len()), 15.0));
-                    for (table, [added, changed, removed]) in &report.tables {
-                        ui.label(format!("{table}: {added} added, {changed} changed, {removed} removed"));
-                    }
-                    if !report.conflicts.is_empty() {
-                        ui.add_space(8.0);
-                        ui.label(strong(format!("{} values were changed by both; yours were kept", report.conflicts.len()), 15.0));
-                        for text in report.conflicts.iter().take(500) {
-                            ui.add(egui::Label::new(RichText::new(text).size(12.0)).wrap());
-                        }
-                    }
-                    for text in &report.skipped {
-                        ui.add(egui::Label::new(RichText::new(text).size(12.0).color(palette(ui).critical)).wrap());
-                    }
-                });
-            });
-        });
-    }
-    fn open(&mut self, _ctx: &egui::Context, _shared: &mut Shared, path: PathBuf) {
-        if let Some(free) = self.files.iter_mut().find(|f| f.is_none()) {
-            *free = Some(path);
-        }
     }
 }

@@ -4,6 +4,7 @@
 pub mod assets;
 pub mod builder;
 pub mod animation;
+pub mod base64;
 pub mod bundle;
 pub mod bxml;
 pub mod carbin;
@@ -22,6 +23,7 @@ pub mod lamps;
 pub mod lights;
 pub mod lzx;
 pub mod material;
+pub mod merge;
 pub mod mesh;
 pub mod model;
 mod name_table;

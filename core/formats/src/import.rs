@@ -183,7 +183,7 @@ fn gltf(data: &[u8], folder: &Path) -> Result<Vec<Geometry>> {
         buffers.push(match buffer["uri"].as_str() {
             None => binary.ok_or_else(|| bad("the binary part is missing"))?.to_vec(),
             Some(uri) if uri.starts_with("data:") => {
-                base64(uri.split_once(',').map_or("", |u| u.1)).ok_or_else(|| bad("damaged data"))?
+                crate::base64::decode(uri.split_once(',').map_or("", |u| u.1)).ok_or_else(|| bad("damaged data"))?
             }
             Some(uri) => {
                 let name = uri.replace("%20", " ");
@@ -289,27 +289,6 @@ fn gltf(data: &[u8], folder: &Path) -> Result<Vec<Geometry>> {
     Ok(out)
 }
 
-fn base64(text: &str) -> Option<Vec<u8>> {
-    let (mut out, mut bits, mut count) = (Vec::with_capacity(text.len() * 3 / 4), 0u32, 0);
-    for b in text.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=') {
-        let value = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        };
-        bits = bits << 6 | u32::from(value);
-        count += 6;
-        if count >= 8 {
-            count -= 8;
-            out.push((bits >> count) as u8);
-        }
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,12 +303,6 @@ mod tests {
         assert_eq!(parts[0].normals[0], Vec3::Z);
         assert_eq!(parts[1].material, "n");
         assert!(obj("v 0 0 0\nf 1 2 3").is_err());
-    }
-
-    #[test]
-    fn base64_text() {
-        assert_eq!(base64("SGFsbG8=").unwrap(), b"Hallo");
-        assert!(base64("*").is_none());
     }
 }
 

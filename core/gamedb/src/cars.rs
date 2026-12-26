@@ -318,9 +318,19 @@ impl Database {
 
     /// Offers rear- or front-wheel drive as an upgrade. The gearbox comes from a car that has it.
     pub fn add_drive(&mut self, car: i64, front: bool) -> Result<()> {
+        // FH2 and FH5 have conversions for front, middle and rear engines.
+        let native = "SELECT u.DrivetrainID, u.PowertrainId, u.ManufacturerId, u.MassDiff, u.WeightDistDiff FROM main.List_UpgradeDrivetrain u
+                      JOIN main.Data_Drivetrain d ON d.DrivetrainID=u.DrivetrainID JOIN main.Powertrains p ON p.Id=u.PowertrainId
+                      JOIN main.Data_Car c ON c.Id=? AND c.EnginePlacementID=p.EnginePlacementId
+                      WHERE d.DrivetypeID=2 AND u.IsStock=0 ORDER BY (u.DrivetrainID=2170) DESC, u.Id LIMIT 1";
+        let known = !front && !self.can_improve_handling() && self.has("Powertrains", "EnginePlacementId") && self.has("Data_Car", "EnginePlacementID");
+        let fitting = if known { self.row(native, &[&car])? } else { None };
         // 2170 is the conversion the game itself uses in FH5 and FH6.
         let own = !front && self.one::<i64>("SELECT COUNT(*) FROM main.Data_Drivetrain WHERE DrivetrainID=2170", &[])?.unwrap_or(0) > 0;
-        let (drivetrain, powertrain, maker, mass, balance) = if own {
+        let (drivetrain, powertrain, maker, mass, balance) = if let Some(row) = &fitting {
+            let real = |i: usize| crate::handling::number(row, &row[i].0).unwrap_or(0.0);
+            (real(0) as i64, real(1) as i64, real(2) as i64, real(3), real(4))
+        } else if own {
             (2170, 2, 492, -61.962_985, -0.02)
         } else {
             let sql = "SELECT u.DrivetrainID, u.PowertrainId, u.ManufacturerId FROM main.List_UpgradeDrivetrain u

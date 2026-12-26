@@ -60,6 +60,19 @@ impl ToolPage for StringsPage {
     }
 
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
+        if kit::has_extension(&path, "json") {
+            let read = std::fs::read_to_string(&path).map_err(|e| e.to_string());
+            return match read.and_then(|t| StringTable::from_json(&t).map_err(|e| e.0)) {
+                Ok(table) => {
+                    let mut history = History::new(&table);
+                    history.dirty = true;
+                    self.message = format!("{} entries. Save writes a new .str file.", table.entries.len());
+                    self.files.push(Open { source: Source::New(format!("{}.str", table.name)), history, table });
+                    self.activate(self.files.len() - 1);
+                }
+                Err(e) => shared.error(e),
+            };
+        }
         let sources = match kit::sources(&path, |name| name.ends_with(".str")) {
             Ok(sources) => sources,
             Err(e) => return shared.error(e),
@@ -110,6 +123,15 @@ impl ToolPage for StringsPage {
 }
 
 impl StringsPage {
+    fn export_json(&mut self, shared: &mut Shared) {
+        let Some(open) = self.files.get(self.active) else { return };
+        if let Some(path) = kit::pick_save(&format!("{}.str.json", open.table.name), "JSON", "json") {
+            match kit::write_file(&path, open.table.to_json().as_bytes()) {
+                Ok(()) => shared.saved(&path),
+                Err(e) => shared.error(e),
+            }
+        }
+    }
     fn activate(&mut self, index: usize) {
         self.active = index;
         self.selected.clear();
@@ -172,7 +194,7 @@ impl StringsPage {
                 self.question = Some(Question::New(String::new()));
             }
             if (command(ui, icon::FILE_ARROW_UP, "Open", "Open a string table (.str) file", true) || open_key)
-                && let Some(path) = kit::pick("String tables", &["str", "zip"])
+                && let Some(path) = kit::pick("String tables", &["str", "zip", "json"])
             {
                 shared.remember(&path, Page::StringTables);
                 self.open(&ui.ctx().clone(), shared, path);
@@ -197,6 +219,9 @@ impl StringsPage {
             }
             if command(ui, icon::EXPORT, "Export CSV", "Export the table as a CSV file", loaded) {
                 self.export(shared);
+            }
+            if command(ui, icon::BRACKETS_CURLY, "Export JSON", "Save the table as a text file that any editor can change. Open it here again to continue", loaded) {
+                self.export_json(shared);
             }
             if command(ui, icon::X, "Close", "Close the current file", loaded) || (close_key && loaded) {
                 self.files.remove(self.active);

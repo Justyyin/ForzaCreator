@@ -76,7 +76,7 @@ const PAIRS: [([&str; 2], [f64; 2]); 6] = [
 const RATE_LIMITS: [[f64; 2]; 3] = [[40.0, 200.0], [1.0, 20.0], [1.0, 20.0]];
 
 /// Tables whose rows belong to a body, with the name of the column
-const BODY_TABLES: [(&str, &str); 12] = [
+pub(crate) const BODY_TABLES: [(&str, &str); 12] = [
     (CHASSIS, "CarbodyId"), ("List_UpgradeCarBodyFrontBumper", "CarBodyID"), ("List_UpgradeCarBodyHood", "CarBodyID"),
     ("List_UpgradeCarBodyRearBumper", "CarBodyID"), ("List_UpgradeCarBodySideSkirt", "CarBodyID"),
     ("List_UpgradeCarBodyTireAspectRatioFront", "CarBodyId"), ("List_UpgradeCarBodyTireAspectRatioRear", "CarBodyId"),
@@ -362,8 +362,92 @@ impl Database {
         Ok(own)
     }
 
+    /// Ranges for tuning that FH2 itself has for a race suspension: those of the car, or what most cars have
+    fn native_ranges(&self, car: i64, rear: bool) -> Result<Row> {
+        let schema = if self.has_reference { "stockref" } else { "main" };
+        let link = if rear { "RearSpringDamperPhysicsID" } else { "FrontSpringDamperPhysicsID" };
+        let names: Vec<String> = RATES.iter().flat_map(|r| [r[1], r[2]]).map(|n| format!("p.{n}")).collect();
+        let valid: Vec<String> = RATES.iter().map(|r| format!("p.{0}>=0 AND p.{1}>p.{0}", r[1], r[2])).collect();
+        let list = names.join(",");
+        let from = format!("SELECT {list} FROM {schema}.{SUSPENSION} u JOIN {schema}.{SPRINGS} p ON p.{SPRING}=u.{link} WHERE u.Level=3 AND {}", valid.join(" AND "));
+        let own = self.row(&format!("{from} AND u.Ordinal=? ORDER BY u.Id LIMIT 1"), &[&car])?;
+        match own {
+            Some(row) => Ok(row),
+            None => self.row(&format!("{from} GROUP BY {list} ORDER BY COUNT(*) DESC, MIN(u.Id) LIMIT 1"), &[])?.ok_or_else(|| Error("No car has a usable race suspension".into())),
+        }
+    }
+
+    /// FH2 has no drift suspension: the car gets a further race suspension with its own geometry that goes down to the ground.
+    /// The steering belongs to the car there. Without an angle it is the one of the factory again.
+    fn early_drift(&mut self, car: i64, angle: Option<f64>) -> Result<()> {
+        let part = car * 1000 + 905;
+        let links = ["FrontSpringDamperPhysicsID", "RearSpringDamperPhysicsID"];
+        let fit = |db: &Self, springs: &mut Row, rear: bool, all: bool| -> Result<()> {
+            let native = db.native_ranges(car, rear)?;
+            for [default, low, high] in RATES {
+                let Some(value) = number(springs, default) else { return err(format!("The suspension has no usable {default}")) };
+                let fits = healthy(springs, [low, high]) && number(springs, low).is_some_and(|l| l <= value) && number(springs, high).is_some_and(|h| h >= value);
+                if all || !fits {
+                    set(springs, low, number(&native, low).unwrap_or(0.0).min(value));
+                    set(springs, high, number(&native, high).unwrap_or(0.0).max(value));
+                }
+            }
+            set(springs, "MinRideHeight", 0.01);
+            set(springs, "MaxCompressHeight", 0.005);
+            Ok(())
+        };
+        match self.first(SUSPENSION, "Id=?", &[&part])? {
+            None => {
+                let mut row = self.stock_suspension(car)?;
+                if self.count(SPRINGS, &format!("{SPRING} IN (?,?)"), &[&part, &(part + 1)])? > 0 {
+                    return err("The numbers for the drift suspension are in use for this car");
+                }
+                for (rear, link) in links.iter().enumerate() {
+                    let Some(mut springs) = self.first(SPRINGS, &format!("{SPRING}=?"), &[&whole(&row, link)])? else { return err("The springs of the suspension are missing in the database") };
+                    let id = part + rear as i64;
+                    set(&mut springs, SPRING, id);
+                    set(&mut springs, "Ordinal", car);
+                    fit(self, &mut springs, rear == 1, true)?;
+                    self.insert_row(SPRINGS, &springs)?;
+                    set(&mut row, link, id);
+                }
+                for (name, value) in [("Id", part), ("Ordinal", car), ("Level", 3), ("IsStock", 0), ("Price", 2050)] {
+                    set(&mut row, name, value);
+                }
+                self.insert_row(SUSPENSION, &row)?;
+            }
+            Some(row) => {
+                let own = [("Ordinal", car), ("Level", 3), ("IsStock", 0), (links[0], part), (links[1], part + 1)].iter().all(|(n, v)| whole(&row, n) == *v);
+                if !own {
+                    return err("The number for the drift suspension belongs to another part of this car");
+                }
+                for rear in 0..2 {
+                    let id = part + rear;
+                    let Some(mut springs) = self.first(SPRINGS, &format!("{SPRING}=?"), &[&id])? else { return err("The springs of the suspension are missing in the database") };
+                    fit(self, &mut springs, rear == 1, false)?;
+                    let names: Vec<&str> = RATES.iter().flat_map(|r| [r[1], r[2]]).chain(["MinRideHeight", "MaxCompressHeight"]).collect();
+                    self.update_row(SPRINGS, SPRING, id, &springs, &names)?;
+                }
+            }
+        }
+        let steer = "UPDATE main.Data_Car SET SteerMaxAngle=?, SteerMaxAngleFiltered=? WHERE Id=?";
+        let stock = if self.has_reference { self.row("SELECT SteerMaxAngle, SteerMaxAngleFiltered FROM stockref.Data_Car WHERE Id=?", &[&car])? } else { None };
+        match (angle, stock) {
+            (Some(angle), _) => drop(self.exec(steer, &[&angle, &angle, &car])?),
+            (None, Some(row)) => drop(self.exec(steer, &[&row[0].1, &row[1].1, &car])?),
+            (None, None) => {}
+        }
+        Ok(())
+    }
+
     /// Lets the race or drift suspension go down to the ground. The steering angle in degrees is for drifting.
     pub fn remove_height_limit(&mut self, car: i64, kind: Suspension, angle: Option<f64>) -> Result<()> {
+        if angle.is_some_and(|a| !(1.0..=90.0).contains(&a)) {
+            return err("The steering angle must be between 1 and 90 degrees");
+        }
+        if kind == Suspension::Drift && !self.has(SUSPENSION, "SteerMaxAngle") && self.has("Data_Car", "SteerMaxAngle") {
+            return self.atomic(|db| db.early_drift(car, angle));
+        }
         self.atomic(|db| {
             let upgrade = db.suspension(car, kind)?;
             for column in ["FrontSpringDamperPhysicsID", "RearSpringDamperPhysicsID"] {
@@ -378,9 +462,6 @@ impl Database {
                 }
             }
             if let Some(angle) = angle.filter(|_| kind == Suspension::Drift) {
-                if !(1.0..=90.0).contains(&angle) {
-                    return err("The steering angle must be between 1 and 90 degrees");
-                }
                 let sql = format!("UPDATE main.{SUSPENSION} SET SteerMaxAngle=?1, SteerMaxAngleFiltered=?1 WHERE Id=?2");
                 db.exec(&sql, &[&angle, &whole(&upgrade, "Id")])?;
             }

@@ -2,7 +2,7 @@
 
 use crate::{Database, Error, Result, err, q, same_file};
 use rusqlite::{ToSql, types::Value};
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Report {
@@ -11,6 +11,8 @@ pub struct Report {
     /// Values that both the update and the mod changed; the mod wins
     pub conflicts: Vec<String>,
     pub skipped: Vec<String>,
+    /// What else happened, for example new columns
+    pub notes: Vec<String>,
 }
 
 /// The game checks this one; it always stays as it is in the new version.
@@ -18,7 +20,8 @@ const KEEP: [&str; 1] = ["VersionInfo"];
 
 /// `old` is the untouched version the mod was made for. Without it only rows are added that the new version
 /// does not have, because changes of the mod cannot be told from changes of the update.
-pub fn merge(new: &Path, modded: &Path, old: Option<&Path>, output: &Path) -> Result<Report> {
+/// Tables in `leave` stay as they are in the new version.
+pub fn merge(new: &Path, modded: &Path, old: Option<&Path>, leave: &BTreeSet<String>, output: &Path) -> Result<Report> {
     if [Some(new), Some(modded), old].into_iter().flatten().any(|p| same_file(p, output)) {
         return err("Choose a new name for the result. The sources are never overwritten.");
     }
@@ -32,7 +35,7 @@ pub fn merge(new: &Path, modded: &Path, old: Option<&Path>, output: &Path) -> Re
     let mut report = Report::default();
     db.atomic(|db| {
         let tables: Vec<String> = db.list("SELECT name FROM changed.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name", &[])?;
-        for table in tables.iter().filter(|t| !KEEP.contains(&t.as_str())) {
+        for table in tables.iter().filter(|t| !KEEP.contains(&t.as_str()) && !leave.contains(*t)) {
             match one_table(db, table, old.is_some(), &mut report) {
                 Ok(counts) if counts != [0; 3] => drop(report.tables.insert(table.clone(), counts)),
                 Ok(_) => {}
@@ -45,10 +48,45 @@ pub fn merge(new: &Path, modded: &Path, old: Option<&Path>, output: &Path) -> Re
     Ok(report)
 }
 
+/// Columns that mods add for quad turbos and water-methanol injection. The new version gets them as well.
+const ADDED: [&str; 5] = ["MassDiff", "WeightDistDiff", "OffThrottleMomentInertia", "releaseOrder", "WaterMethanolInjection"];
+
+fn added_columns(db: &Database, table: &str, report: &mut Report) -> Result<()> {
+    const QUAD: [(&str, &str); 4] = [("MassDiff", "REAL"), ("WeightDistDiff", "REAL"), ("OffThrottleMomentInertia", "REAL"), ("releaseOrder", "INTEGER")];
+    const WATER: [(&str, &str); 1] = [("WaterMethanolInjection", "INTEGER DEFAULT 0")];
+    let list: &[(&str, &str)] = match table {
+        "List_UpgradeEngineTurboQuad" => &QUAD,
+        "NewProfile_Career_Garage" | "UpgradePresetPackages" if !db.columns_in("changed", "List_UpgradeEngineWaterMethanolInjection")?.is_empty() => &WATER,
+        _ => return Ok(()),
+    };
+    let has = |schema: &str, name: &str| Ok::<_, Error>(db.columns_in(schema, table)?.iter().any(|c| c.name.eq_ignore_ascii_case(name)));
+    for (name, kind) in list {
+        if has("changed", name)? && !has("main", name)? {
+            if has("original", name).unwrap_or(false) {
+                report.skipped.push(format!("{table}: the update removed the column {name} that the mod uses"));
+                continue;
+            }
+            db.connection.execute_batch(&format!("ALTER TABLE main.{} ADD COLUMN {} {kind}", q(table), q(name)))?;
+            report.notes.push(format!("{table}: the column {name} of the mod was added"));
+        }
+    }
+    Ok(())
+}
+
 fn one_table(db: &Database, table: &str, three_way: bool, report: &mut Report) -> Result<[usize; 3]> {
     let name = q(table);
-    let theirs = db.columns_in("changed", table)?;
+    let mut theirs = db.columns_in("changed", table)?;
+    if !db.columns_in("main", table)?.is_empty() {
+        added_columns(db, table, report)?;
+    }
     let ours = db.columns_in("main", table)?;
+    // Some mods made this table without a key. Their numbers must still be unique.
+    if table == "List_UpgradeEngineTurboQuad" && !theirs.iter().any(|c| c.key) {
+        let twice: Option<i64> = db.one(&format!("SELECT 1 FROM changed.{name} GROUP BY Id HAVING COUNT(*)>1 OR typeof(Id)<>'integer' LIMIT 1"), &[])?;
+        if twice.is_none() {
+            theirs.iter_mut().filter(|c| c.name.eq_ignore_ascii_case("Id")).for_each(|c| c.key = true);
+        }
+    }
     if ours.is_empty() {
         let sql: Option<String> = db.one("SELECT sql FROM changed.sqlite_master WHERE type='table' AND name=?", &[&table])?;
         let known = three_way && !db.columns_in("original", table)?.is_empty();
@@ -76,7 +114,9 @@ fn one_table(db: &Database, table: &str, three_way: bool, report: &mut Report) -
     let on = |a: &str, b: &str| key.iter().map(|k| format!("{a}.{k} IS {b}.{k}")).collect::<Vec<_>>().join(" AND ");
     let missing = |schema: &str, row: &str| format!("NOT EXISTS (SELECT 1 FROM {schema}.{name} x WHERE {})", on("x", row));
     let there = |schema: &str, row: &str| format!("EXISTS (SELECT 1 FROM {schema}.{name} x WHERE {})", on("x", row));
-    let known = three_way && db.columns_in("original", table)?.len() >= shared.len();
+    let before = db.columns_in("original", table).unwrap_or_default();
+    let in_original = |column: &str| before.iter().any(|c| q(&c.name) == column);
+    let known = three_way && !before.is_empty() && key.iter().all(|k| in_original(k));
 
     let only_new = if known { format!(" AND {}", missing("original", "m")) } else { String::new() };
     let from = shared.iter().map(|c| format!("m.{c}")).collect::<Vec<_>>().join(",");
@@ -85,11 +125,15 @@ fn one_table(db: &Database, table: &str, three_way: bool, report: &mut Report) -
         return Ok([added, 0, 0]);
     }
     let mut changed = std::collections::BTreeSet::new();
-    for column in shared.iter().filter(|c| !key.contains(c)) {
+    // Where the old version does not have a column, a difference can come from the update as well.
+    let own = |c: &String| in_original(c) || ADDED.iter().any(|a| q(a) == *c);
+    for column in shared.iter().filter(|c| !key.contains(c) && own(c)) {
         let keys = key.iter().map(|k| format!("m.{k}")).collect::<Vec<_>>().join(",");
+        // A column that only the mod has starts with the value new rows get here.
+        let old = if in_original(column) { format!("o.{column}") } else { format!("n.{column}") };
         let sql = format!(
-            "SELECT m.{column}, n.{column}, o.{column}, {keys} FROM changed.{name} m JOIN original.{name} o ON {} JOIN main.{name} n ON {}
-             WHERE m.{column} IS NOT o.{column} AND m.{column} IS NOT n.{column}",
+            "SELECT m.{column}, n.{column}, {old}, {keys} FROM changed.{name} m JOIN original.{name} o ON {} JOIN main.{name} n ON {}
+             WHERE m.{column} IS NOT {old} AND m.{column} IS NOT n.{column}",
             on("o", "m"),
             on("n", "m")
         );

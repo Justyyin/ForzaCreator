@@ -3,6 +3,8 @@
 use crate::{Error, Result, err, reader::Reader};
 use std::collections::HashMap;
 
+const JSON: &str = "FMT.StringTable.1";
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Entry {
     pub hash: u32,
@@ -125,6 +127,48 @@ impl StringTable {
         }
     }
 
+    fn name_of(entry: &Entry) -> String {
+        if entry.key.is_empty() { format!("#{:08X}", entry.hash) } else { entry.key.clone() }
+    }
+
+    /// Text form that can be edited in any editor and read back. The Forza Mod Tool by JXRDN and Draff reads it as well.
+    pub fn to_json(&self) -> String {
+        let entries: serde_json::Map<_, _> = self.entries.iter().map(|e| (Self::name_of(e), e.text.clone().into())).collect();
+        let document = serde_json::json!({
+            "Format": JSON, "Table": self.name, "Version": self.version, "Entries": entries, "NativeTemplate": crate::base64::encode(&self.write()),
+        });
+        serde_json::to_string_pretty(&document).unwrap_or_default()
+    }
+    pub fn from_json(text: &str) -> Result<Self> {
+        let document: serde_json::Value = serde_json::from_str(text).map_err(|e| Error(e.to_string()))?;
+        let template = document["NativeTemplate"].as_str().filter(|_| document["Format"] == JSON).and_then(crate::base64::decode);
+        let (Some(template), Some(entries)) = (template, document["Entries"].as_object()) else {
+            return err("This is not a string table saved as JSON");
+        };
+        let mut table = Self::parse(&template)?;
+        if document["Table"] != table.name.as_str() || document["Version"] != table.version {
+            return err("The name or version of the table was changed. Only change the entries");
+        }
+        let mut texts = HashMap::new();
+        for (key, text) in entries {
+            let number = key.strip_prefix('#').and_then(|k| u32::from_str_radix(k, 16).ok()).filter(|_| key.len() == 9);
+            let text = text.as_str().ok_or_else(|| Error(format!("The entry \"{key}\" is not a text")))?;
+            if texts.insert(number.unwrap_or_else(|| hash(key)), (key, text)).is_some() {
+                return err(format!("The entry \"{key}\" is there twice for the game"));
+            }
+        }
+        table.entries.retain(|e| texts.contains_key(&e.hash));
+        for entry in &mut table.entries {
+            if let Some((_, text)) = texts.remove(&entry.hash) {
+                entry.text = text.into();
+            }
+        }
+        let mut new: Vec<_> = texts.into_iter().collect();
+        new.sort_by_key(|n| n.1.0);
+        table.entries.extend(new.into_iter().map(|(hash, (key, text))| Entry { hash, key: if key.starts_with('#') { String::new() } else { key.clone() }, text: text.into() }));
+        Ok(table)
+    }
+
     pub fn to_csv(&self) -> String {
         let quote = |s: &str| s.replace('"', "\"\"");
         let mut out = String::from("HashId,HashIdHex,KeyName,Content\r\n");
@@ -212,6 +256,19 @@ fn merge(texts: Vec<(u32, String)>, keys: Vec<(u32, String)>) -> Vec<Entry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_goes_there_and_back() {
+        let mut table = StringTable::new("Cars");
+        table.put([(&"A".to_owned(), &"one".to_owned()), (&"B".to_owned(), &"two".to_owned())]);
+        table.entries.push(Entry { hash: 5, key: String::new(), text: "three".into() });
+        let text = table.to_json();
+        assert_eq!(StringTable::from_json(&text).unwrap(), table);
+        let changed = text.replace("\"A\": \"one\"", "\"C\": \"new\"");
+        let back = StringTable::from_json(&changed).unwrap();
+        assert_eq!(back.entries.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(), ["two", "three", "new"]);
+        assert!(StringTable::from_json(&text.replace("Cars", "Bars")).is_err() && StringTable::from_json("{}").is_err());
+    }
 
     #[test]
     fn sizes_and_new_texts_are_kept() {

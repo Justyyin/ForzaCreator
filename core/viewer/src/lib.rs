@@ -15,6 +15,7 @@ mod convert_page;
 mod creator_page;
 mod data;
 mod database_pages;
+mod merge_page;
 mod save_page;
 mod edit;
 mod neon_page;

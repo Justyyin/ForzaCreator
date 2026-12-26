@@ -95,7 +95,7 @@ impl Database {
         }
     }
 
-    fn same_columns(&self, schema: &str, table: &str) -> Result<Option<String>> {
+    pub(crate) fn same_columns(&self, schema: &str, table: &str) -> Result<Option<String>> {
         let (ours, theirs) = (self.columns(table)?, self.columns_in(schema, table)?);
         let same = ours.len() == theirs.len() && ours.iter().all(|c| theirs.iter().any(|t| t.name.eq_ignore_ascii_case(&c.name)));
         Ok((same && !ours.is_empty()).then(|| ours.iter().map(|c| q(&c.name)).collect::<Vec<_>>().join(",")))

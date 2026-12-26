@@ -2,7 +2,10 @@
 
 use forzacreator_gamedb::{Database, Request, cars::Fitment, handling::Suspension, merge::merge, parse_value};
 use rusqlite::{Connection, types::Value};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 fn folder(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("forzacreator-gamedb-{name}-{}", std::process::id()));
@@ -184,7 +187,7 @@ fn mods_move_to_a_new_version() {
     run(&new, "UPDATE VersionInfo SET database_version=2; INSERT INTO Data_Car (Id,MediaName) VALUES (20,'DDD_New_26'); UPDATE Data_Car SET Year=2021, BaseCost=60000 WHERE Id=10;");
     run(&modded, "UPDATE Data_Car SET BaseCost=1 WHERE Id=10; UPDATE Data_Car SET NotAvailableInAutoshow=0 WHERE Id=11; DELETE FROM Data_Car WHERE Id=12;
                   INSERT INTO List_UpgradeEngine (Id,Ordinal,EngineID,IsStock) VALUES (10001,10,102,0); INSERT INTO Notes VALUES ('hello'); CREATE TABLE Extra (Id INTEGER PRIMARY KEY); INSERT INTO Extra VALUES (5);");
-    let report = merge(&new, &modded, Some(&old), &output).unwrap();
+    let report = merge(&new, &modded, Some(&old), &BTreeSet::new(), &output).unwrap();
     assert_eq!(report.tables["Data_Car"], [0, 2, 1]);
     assert_eq!((report.tables["List_UpgradeEngine"], report.tables["Notes"], report.tables["Extra"]), ([1, 0, 0], [1, 0, 0], [1, 0, 0]));
     assert_eq!(report.conflicts.len(), 1, "{:?}", report.conflicts);
@@ -194,9 +197,20 @@ fn mods_move_to_a_new_version() {
     assert_eq!(db.run("SELECT * FROM VersionInfo").unwrap().1, [["2"]]);
     // Without the old version nothing of the update is overwritten.
     std::fs::remove_file(&output).unwrap();
-    let report = merge(&new, &modded, None, &output).unwrap();
+    let report = merge(&new, &modded, None, &BTreeSet::new(), &output).unwrap();
     assert!(report.conflicts.is_empty() && !report.tables.contains_key("Data_Car"));
-    assert!(merge(&new, &modded, None, &new).is_err());
+    assert!(merge(&new, &modded, None, &BTreeSet::new(), &new).is_err());
+    // Tables can be left out, and the mod's quad turbos bring their column along.
+    std::fs::remove_file(&output).unwrap();
+    for (path, more) in [(&old, ""), (&new, ""), (&modded, ", MassDiff REAL")] {
+        run(path, &format!("CREATE TABLE List_UpgradeEngineTurboQuad (Id INTEGER{}, Level INT{more})", if more.is_empty() { " PRIMARY KEY" } else { "" }));
+        run(path, "INSERT INTO List_UpgradeEngineTurboQuad (Id,Level) VALUES (1,1)");
+    }
+    run(&modded, "UPDATE List_UpgradeEngineTurboQuad SET MassDiff=2.5; INSERT INTO List_UpgradeEngineTurboQuad VALUES (2,2,3.5)");
+    let report = merge(&new, &modded, Some(&old), &["Data_Car".to_owned()].into(), &output).unwrap();
+    assert!(!report.tables.contains_key("Data_Car") && report.notes.len() == 1, "{report:?}");
+    let rows = Database::open(&output).unwrap().run("SELECT Id,Level,MassDiff FROM List_UpgradeEngineTurboQuad ORDER BY Id").unwrap().1;
+    assert_eq!(rows, [["1", "1", "2.5"], ["2", "2", "3.5"]]);
     std::fs::remove_dir_all(folder).unwrap();
 }
 
@@ -368,5 +382,76 @@ fn sharing_with_a_real_database() {
     assert!(done.conflicts.is_empty());
     assert_eq!(clean.fitment(car, body).unwrap(), wide);
     assert_eq!(clean.changed_cars().unwrap(), [car, electric].into_iter().collect());
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn files_scripts_and_steps_back() {
+    let folder = folder("files");
+    let [file, csv, sql] = ["a.sqlite", "a.csv", "a.sql"].map(|n| folder.join(n));
+    sample(&file);
+    let mut db = Database::open(&file).unwrap();
+    db.keep().unwrap();
+    db.export_csv("Data_Car", &csv).unwrap();
+    db.run("DELETE FROM Data_Car").unwrap();
+    assert_eq!(db.import_csv("Data_Car", &csv).unwrap(), 3);
+    assert!(db.import_csv("Data_Car", &csv).is_err() && db.import_csv("Notes", &csv).is_err());
+    assert_eq!(db.cars().unwrap().len(), 3);
+    db.run("INSERT INTO Notes VALUES ('it''s\na; line'),(NULL); CREATE INDEX Years ON Data_Car (Year); PRAGMA user_version=7").unwrap();
+    let rows = db.export_sql(&sql).unwrap();
+    let mut new = Database::empty().unwrap();
+    assert_eq!(new.import_sql(&sql).unwrap(), rows as u64);
+    assert_eq!((new.tables().unwrap(), new.objects().unwrap(), new.numbers().unwrap()), (db.tables().unwrap(), db.objects().unwrap(), [7, 0]));
+    assert_eq!(new.run("SELECT * FROM Notes").unwrap().1, [["it's\na; line"], ["NULL"]]);
+    db.go_back().unwrap();
+    assert!(db.objects().unwrap().iter().all(|o| o.name != "Years"));
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// A kit that is taken out of a copy comes back from the original, and FH2 gets its drift suspension.
+#[test]
+fn kits_and_drift_with_real_databases() {
+    let folder = folder("kits");
+    if let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) {
+        let mut donor = Database::open(&file).unwrap();
+        donor.set_reference(&file).unwrap();
+        let car = donor.cars().unwrap()[20].id;
+        let body = donor.add_widebody(car).unwrap();
+        donor.add_body_part(car, donor.bodies(car).unwrap()[0], 1).unwrap();
+        let made = folder.join("donor.sqlite");
+        donor.export(&made).unwrap();
+        let mut db = Database::open(&file).unwrap();
+        assert!(db.kit_offers(&file).unwrap().iter().all(|o| o.new_kits + o.new_parts == 0));
+        let offers = db.kit_offers(&made).unwrap();
+        println!("{} cars with kits, {:?}", offers.len(), offers.iter().find(|o| o.car == car));
+        assert_eq!(offers.iter().filter(|o| o.new_kits + o.new_parts > 0).map(|o| (o.car, o.new_kits, o.new_parts)).collect::<Vec<_>>(), [(car, 1, 1)]);
+        println!("{} rows", db.import_kits(&made, car, false).unwrap());
+        assert!(db.bodies(car).unwrap().contains(&body));
+        assert_eq!((db.import_kits(&made, car, false).unwrap(), db.import_kits(&made, car, true).unwrap()), (0, 0));
+        db.set_reference(&made).unwrap();
+        println!("left: {:?}", db.changed_cars().unwrap());
+        assert!(db.changed_cars().unwrap().is_empty());
+        // Other values are only taken when asked for.
+        db.run(&format!("UPDATE Data_CarBody SET ModelWheelbase=1 WHERE Id={body}")).unwrap();
+        assert!(db.import_kits(&made, car, true).unwrap() == 1 && db.changed_cars().unwrap().is_empty());
+    }
+    if let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB_FH2").map(PathBuf::from) {
+        let mut db = Database::open(&file).unwrap();
+        db.set_reference(&file).unwrap();
+        let cars = db.cars().unwrap();
+        let mut worked = 0;
+        for car in cars.iter().step_by(9) {
+            worked += usize::from(db.remove_height_limit(car.id, Suspension::Drift, Some(50.0)).is_ok());
+            db.remove_height_limit(car.id, Suspension::Drift, None).unwrap();
+            let id = car.id * 1000 + 905;
+            let rows = db.run(&format!("SELECT u.Level, p.MinRideHeight, p.MaxSpringRate>p.MinSpringRate, c.SteerMaxAngle=s.SteerMaxAngle FROM List_UpgradeSpringDamper u JOIN List_SpringDamperPhysics p ON p.SpringDamperPhysicsID=u.RearSpringDamperPhysicsID JOIN Data_Car c ON c.Id=u.Ordinal JOIN stockref.Data_Car s ON s.Id=c.Id WHERE u.Id={id}")).unwrap().1;
+            assert_eq!(rows, [["3", "0.01", "1", "1"]], "{}", car.media);
+        }
+        assert_eq!(worked, cars.iter().step_by(9).count());
+        let added: Vec<i64> = cars.iter().map(|c| c.id).filter(|id| db.add_drive(*id, false).is_ok()).collect();
+        assert!(!added.is_empty());
+        let wrong = "SELECT COUNT(*) FROM List_UpgradeDrivetrain u JOIN Data_Car c ON c.Id=u.Ordinal JOIN Powertrains p ON p.Id=u.PowertrainId WHERE u.DrivetrainID=2170 AND p.EnginePlacementId<>c.EnginePlacementID";
+        assert_eq!(db.run(wrong).unwrap().1, [["0"]]);
+    }
     std::fs::remove_dir_all(folder).unwrap();
 }
