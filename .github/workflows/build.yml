@@ -1,0 +1,55 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            build: ./mac/build.sh
+            result: dist/*.zip
+            app: forzacreator-mac
+          - os: ubuntu-latest
+            build: ./linux/build.sh
+            result: dist/*.tar.gz
+            app: forzacreator-linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Graphics driver for the tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Check
+        run: cargo clippy --locked --all-targets -p ${{ matrix.app }} -p forzacreator-viewer -p forzacreator-formats -p forzacreator-livery -p forzacreator-gamedb -p forzacreator-acl -- -D warnings
+      - name: Test
+        run: cargo test --locked -p forzacreator-viewer -p forzacreator-formats -p forzacreator-livery -p forzacreator-gamedb -p forzacreator-acl
+      - name: Build the app
+        run: ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForzaCreator-${{ runner.os }}
+          path: ${{ matrix.result }}
+          if-no-files-found: error
