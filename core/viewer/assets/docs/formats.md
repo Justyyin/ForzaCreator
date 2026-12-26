@@ -12,7 +12,7 @@ What ForzaCreator can read and write, and how far that has been tested.
 | Lights, colors, physics | yes | yes | |
 | `.bxml`, `.xml`, `.str` | yes | yes | |
 | `.gr2` | yes | no | Animations for the preview |
-| `.clipd`, `.skeld` | yes | yes | Tested with files made for the test only |
+| `.clipd`, `.skeld` | yes | yes | Reading tested with a real FH6 car, writing with files made for the test only |
 | `gamedb.slt` | yes | yes | FH2, FH5 and FH6, decrypted |
 | `C_group`, `C_livery`, `.3so` | yes | yes | |
 

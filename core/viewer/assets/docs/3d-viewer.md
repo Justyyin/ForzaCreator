@@ -19,7 +19,7 @@ Drop a car ZIP, folder, carbin, modelbin, FBX, OBJ or glTF on the window, or use
 
 ## Scene
 
-Eight scenes from Dark to Winter. Sky, ground, sun, shadows, reflection, fog, rain and snow can be changed one by one. The split view shows two states side by side. Animations play from the car or from a gr2 file, and the damage slider shows a crashed car if the model has that data.
+Eight scenes from Dark to Winter. Sky, ground, sun, shadows, reflection, fog, rain and snow can be changed one by one. The split view shows two states side by side. Click a part, and **Model Properties** names its surface, for example forged carbon or woven carbon, and its textures. *Only in the game* marks textures that lie in the library of the game: choose the game folder in the settings to see the real ones. Animations play from the car or from a gr2 file; the skeleton of the car is linked by itself. If a clip moves nothing, the page names the bones on which parts would have to hang, and the damage slider shows a crashed car if the model has that data.
 
 ## Changing
 

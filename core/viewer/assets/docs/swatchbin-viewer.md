@@ -92,7 +92,7 @@ The zoom level is shown in the status bar. The viewer preserves the aspect ratio
 
 ## Platform Detection: PC vs. Xbox (Durango)
 
-The version of the texture blob tells the platform: 1.x is PC, 2.x is Xbox One. Xbox textures are stored in tiles; the app puts them in order by itself, with all mip levels. It knows the layouts "linear", "1D thin" and "2D thin". Cube maps, volumes and textures with several layers cannot be read.
+The version of the texture blob tells the platform: 1.x is PC, 2.x is Xbox One. Xbox textures are stored in tiles; the app puts them in order by itself, with all mip levels. Cube maps, volumes and lists of pictures work too: choose the side, picture or slice under **Shown Picture**. The layouts made for the screen of the console are not supported.
 
 **Replace** puts a new picture into an Xbox texture. It gets the size, format and memory layout of the old one.
 
