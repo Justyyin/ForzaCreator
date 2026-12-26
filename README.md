@@ -15,7 +15,7 @@
 ForzaCreator opens cars, models, textures, lights, liveries and car databases of the Forza games, shows them in 3D, changes them and writes them back. One app, more than 30 tools, no installation of anything else. It is the Rust rebuild of ForzaTech Studio EXT.
 
 > [!IMPORTANT]
-> This is an unofficial fan project. It is not affiliated with Playground Games, Turn 10 Studios, Xbox Game Studios or Microsoft. It contains no game files, no keys and does not decrypt anything. You need your own copy of the game. Mods can violate its terms of service; you use them at your own risk.
+> This is an unofficial fan project. It is not affiliated with Playground Games, Turn 10 Studios, Xbox Game Studios or Microsoft. It contains no game files, no keys and does not decrypt anything. You need your own copy of the game. Mods can violate its terms of service, you use them at your own risk, I used Claude Code for it!
 
 ## Contents
 
