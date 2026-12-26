@@ -4,7 +4,7 @@ use crate::{
     app::Shared,
     data::Page,
     edit::{Grab, Tool},
-    kit,
+    kit::{self, Watch},
     motion_panel::{self, MotionPanel},
     neon_panel::{NeonPanel, Outcome},
     loader::{self, Loaded},
@@ -51,6 +51,7 @@ struct Tab {
     tree: Node,
     open_nodes: HashSet<String>,
     motion: MotionPanel,
+    watch: Watch,
 }
 
 pub struct ViewerPage {
@@ -200,7 +201,25 @@ impl ViewerPage {
         });
     }
 
-    pub fn receive(&mut self, shared: &mut Shared) {
+    /// Reads the shown file again when another program has saved it.
+    fn follow(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        if !shared.settings.live || self.loading.is_some() {
+            return;
+        }
+        let Some(tab) = self.tabs.get_mut(self.active) else { return };
+        if !tab.watch.changed(ctx) {
+            return;
+        }
+        if tab.view.edits.is_empty() {
+            let path = tab.path.clone();
+            self.open(ctx, path);
+        } else {
+            shared.status = "The file was changed by another program. Save or discard your changes, then reload it.".into();
+        }
+    }
+
+    pub fn receive(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        self.follow(ctx, shared);
         let game = shared.settings.game_paths.get("FH6").filter(|p| !p.is_empty()).map(PathBuf::from);
         if self.game != game {
             self.game = game;
@@ -262,7 +281,7 @@ impl ViewerPage {
             view.factory = old.view.factory.filter(|f| *f < view.loaded.scene.extras.paints.len());
             open_nodes = old.open_nodes;
         }
-        self.tabs.push(Tab { path, view, tree, open_nodes, motion: MotionPanel::default() });
+        self.tabs.push(Tab { watch: Watch::new(&path), path, view, tree, open_nodes, motion: MotionPanel::default() });
         self.activate(self.tabs.len() - 1);
     }
 

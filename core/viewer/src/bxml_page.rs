@@ -207,6 +207,11 @@ fn manifest_types(root: &Node) -> BTreeSet<String> {
 }
 
 impl ToolPage for BxmlPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let list = self.documents.iter().map(|d| (d, || Self::bytes(d, d.binary)));
+        list.flat_map(|(d, write)| kit::unsaved([(&d.source, &d.history, &write as _)])).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let sources = match kit::sources(&path, |name| name.ends_with(".bxml") || name.ends_with(".xml")) {
             Ok(sources) => sources,

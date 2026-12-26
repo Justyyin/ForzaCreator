@@ -889,6 +889,12 @@ fn inside(p: DVec2, [a, b, c]: [DVec2; 3]) -> bool {
 }
 
 impl ToolPage for LiveryPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let name = kit::Source::New(format!("{}.3so", self.project.name));
+        let source = self.file.clone().map_or(name, kit::Source::File);
+        kit::unsaved([(&source, &self.history, &(|| project::write(&self.project).map_err(|e| e.0)) as _)])
+    }
+
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
         if !std::mem::replace(&mut self.searched, true) && !shared.settings.livery_shapes.is_empty() {
             match Library::load(Path::new(&shared.settings.livery_shapes)) {

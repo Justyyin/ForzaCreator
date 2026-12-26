@@ -50,6 +50,12 @@ fn preset_name(preset: &Preset, index: usize) -> String {
 }
 
 impl ToolPage for LightsPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let lights = self.lights.iter().flat_map(|f| kit::unsaved([(&f.source, &f.history, &(|| f.data.write().map_err(|e| e.to_string())) as _)]));
+        let presets = self.presets.iter().flat_map(|f| kit::unsaved([(&f.source, &f.history, &(|| f.data.write().map_err(|e| e.to_string())) as _)]));
+        lights.chain(presets).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let sources = match kit::sources(&path, |n| n.ends_with("lights.bin") || n.ends_with("lightpresets.bin")) {
             Ok(sources) => sources,

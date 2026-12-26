@@ -54,6 +54,11 @@ fn cell(entry: &Entry, table: u32, column: usize) -> String {
 }
 
 impl ToolPage for StringsPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let list = self.files.iter().map(|f| (f, || Ok(f.table.write())));
+        list.flat_map(|(f, write)| kit::unsaved([(&f.source, &f.history, &write as _)])).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let sources = match kit::sources(&path, |name| name.ends_with(".str")) {
             Ok(sources) => sources,

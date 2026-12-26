@@ -1152,6 +1152,14 @@ impl NeonPage {
 }
 
 impl ToolPage for NeonPage {
+    /// Only the lights themselves, as a layout that fits every car
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let lights = self.stage.view.as_ref().map(|v| &v.neon).filter(|n| !n.is_empty());
+        let stem = self.path.as_ref().and_then(|p| p.file_stem()).map_or("lights".into(), |s| s.to_string_lossy());
+        let source = kit::Source::New(format!("{stem}_lights.json"));
+        lights.map_or(Vec::new(), |l| kit::unsaved([(&source, &self.history, &(|| Ok(neon::to_json(l).into_bytes())) as _)]))
+    }
+
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
         self.receive(shared);
         self.update_stars();

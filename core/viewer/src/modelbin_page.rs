@@ -65,6 +65,11 @@ fn materials(bundle: &OwnedBundle) -> Vec<(i16, String)> {
 }
 
 impl ToolPage for ModelbinPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let list = self.files.iter().map(|f| (f, || f.bundle.write().map_err(|e| e.to_string())));
+        list.flat_map(|(f, write)| kit::unsaved([(&f.source, &f.history, &write as _)])).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let source = Source::File(path);
         if let Some(i) = self.files.iter().position(|f| f.source == source) {

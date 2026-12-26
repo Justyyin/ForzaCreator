@@ -201,6 +201,11 @@ fn material_names(path: &std::path::Path) -> Result<Vec<String>, String> {
 }
 
 impl ToolPage for CarbinPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let list = self.files.iter().map(|f| (f, || f.scene.write().map_err(|e| e.to_string())));
+        list.flat_map(|(f, write)| kit::unsaved([(&f.source, &f.history, &write as _)])).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let mut sources = match kit::sources(&path, |n| n.ends_with(".carbin")) {
             Ok(sources) => sources,

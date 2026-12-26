@@ -376,6 +376,20 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
         setting(ui, icon::FOLDER, "Game folders", "Where your Forza games are installed.", |ui| {
             setup = button(ui, icon::FOLDER_OPEN, "Set up game folders", Kind::Standard).clicked();
         });
+        setting(ui, icon::BROADCAST, "Live preview", "Reads models and textures again as soon as Blender, Photoshop or another program has saved them.", |ui| {
+            theme::switch(ui, &mut s.live);
+        });
+        setting(ui, icon::LIFEBUOY, "Automatic copies", "Keeps copies of unsaved changes, so they can be recovered after a crash.", |ui| {
+            let mut value = s.autosave.to_string();
+            let options = [("0", "Off"), ("30", "Every 30 seconds"), ("60", "Every minute"), ("300", "Every 5 minutes")];
+            if theme::combo(ui, "autosave", 200.0, &mut value, &options) {
+                s.autosave = value.parse().unwrap_or(60);
+            }
+        });
+        let mut addon = false;
+        setting(ui, icon::PLUGS_CONNECTED, "Blender add-on", "Sends models from Blender to this app. Save it, then install it in Blender under Preferences > Add-ons > Install from Disk.", |ui| {
+            addon = button(ui, icon::FLOPPY_DISK, "Save add-on", Kind::Standard).clicked();
+        });
         if advanced {
             setting(ui, icon::PULSE, "Game status in the title bar", "How the game folder status is shown next to the back arrow.", |ui| {
                 let options = [("Compact", "Compact (Connected: FHx)"), ("Full", "Game name and path"), ("Hidden", "Hidden")];
@@ -417,6 +431,12 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
         });
         if setup {
             shared.go(Page::Setup);
+        }
+        if addon && let Some(path) = kit::pick_save("forzacreator.py", "Blender add-on", "py") {
+            match kit::write_file(&path, crate::blender::ADDON.as_bytes()) {
+                Ok(()) => shared.saved(&path),
+                Err(e) => shared.error(e),
+            }
         }
     });
     if shared.settings != before {
@@ -723,10 +743,8 @@ pub fn support(ui: &mut Ui, shared: &mut Shared) {
                 if button(ui, icon::BUG, "Create bug report", Kind::Accent).on_hover_text(hint).clicked() && shared.report.is_none() {
                     shared.report = Some(crate::report::Waiting::start(ui.ctx()));
                 }
-                if button(ui, icon::FOLDER_OPEN, "Open backups", Kind::Standard).clicked() {
-                    let folder = store::folder().join("Backups");
-                    let _ = std::fs::create_dir_all(&folder);
-                    (shared.platform.open)(folder.as_os_str());
+                if button(ui, icon::CLOCK_COUNTER_CLOCKWISE, "Open backups", Kind::Standard).clicked() {
+                    shared.go(Page::Backups);
                 }
             });
         });

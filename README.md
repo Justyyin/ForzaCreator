@@ -1,6 +1,6 @@
 <p align="center"><img src="core/viewer/assets/icon.png" width="128" alt="ForzaCreator logo"></p>
 <h1 align="center">ForzaCreator</h1>
-<p align="center">Tools for Forza Horizon and Forza Motorsport files, for Mac and Linux.<br><a href="README.de.md">Deutsch</a> · <a href="https://github.com/Justyyin/ForzaCreator/releases">Download</a> · <a href="docs/WINDOWS-PLAN.md">Plan for Windows</a></p>
+<p align="center">Tools for Forza Horizon and Forza Motorsport files, for Mac and Linux.<br><a href="README.de.md">Deutsch</a> · <a href="https://github.com/Justyyin/ForzaCreator/releases">Download</a></p>
 
 ![Neon Light](docs/pictures/neon-light.png)
 
@@ -264,6 +264,8 @@ cargo test --workspace
 More than 100 tests run without the game. The sample files in `core/formats/tests/data` contain no game data; the original C# program wrote them, and the tests compare both programs with each other.
 
 ## Questions
+
+**Will there be a Windows version?** No. ForzaCreator is made for Mac and Linux only, and a Windows version is not planned.
 
 **macOS says the developer cannot be checked.** Open *System Settings > Privacy & Security* and click *Open Anyway*. You only do this once.
 

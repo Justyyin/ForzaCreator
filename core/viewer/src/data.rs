@@ -31,6 +31,10 @@ pub enum Page {
     DbSave,
     Livery,
     Neon,
+    Project,
+    Bake,
+    Batch,
+    Backups,
     Tutorials,
     Update,
     Support,
@@ -86,6 +90,10 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::Neon, "Neon Light", icon::LIGHTBULB_FILAMENT, "Underglow, light strips and lamp colors on a car", "neon underglow light strip glow led chroma lamp color", true),
     tool(Page::Livery, "Livery", icon::PAINT_BRUSH_BROAD, "Liveries and vinyl groups: open, draw and export them", "vinyl group livery paint logo design 3so c_group c_livery car sticker", true),
     tool(Page::StringTables, "String Tables", icon::FILE, "Text and names shown in game", "strings text names localization", true),
+    tool(Page::Project, "Projects", icon::BRIEFCASE, "A whole mod in one file, built at the press of a button", "project mod build package fcproject workspace", true),
+    tool(Page::Bake, "Texture Baker", icon::CUBE_FOCUS, "Normal map and shadows from a finer model", "bake normal map ao ambient occlusion high poly low poly", true),
+    tool(Page::Batch, "Batch Tool", icon::STACK_PLUS, "Convert many textures or models at once", "batch many textures models convert png dds swatchbin glb fbx", true),
+    tool(Page::Backups, "Backups", icon::CLOCK_COUNTER_CLOCKWISE, "See and restore the copies of changed files", "backup restore undo original recover", true),
     tool(Page::Setup, "Game Setup", icon::FOLDER, "Tell the app where your Forza games are installed", "game folder path install setup", true),
     tool(Page::Settings, "Settings", icon::GEAR, "Appearance, behaviour and game folders", "settings options theme", true),
     tool(Page::Tutorials, "Tutorials", icon::BOOK_OPEN, "How every tool works, and the Errors FAQ with every error and its fix", "docs documentation help manual errors faq warning failed problem", true),
@@ -132,7 +140,9 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
     match path.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
         Some("zip") => &[Page::Viewer, Page::Neon, Page::Zip, Page::ModValidator, Page::Swatchbin, Page::Carbin, Page::Lights, Page::Bxml, Page::StringTables],
         Some("modelbin") => &[Page::Viewer, Page::ModelbinEditor, Page::Conversion, Page::ModValidator, Page::Physics],
-        Some("fbx" | "obj" | "glb" | "gltf") => &[Page::ModelbinCreator, Page::WheelMaker, Page::Viewer],
+        Some("fcproject") => &[Page::Project],
+        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "webp") => &[Page::Batch, Page::Project],
+        Some("fbx" | "obj" | "glb" | "gltf") => &[Page::ModelbinCreator, Page::WheelMaker, Page::Viewer, Page::Bake, Page::Batch, Page::Project],
         Some("clipd" | "skeld" | "gr2" | "gsf") => &[Page::Viewer],
         Some("materialbin") => &[Page::MaterialsShaders],
         Some("slt" | "sqlite" | "db") => &[Page::DbCars, Page::DbBrowser, Page::DbMerge],
@@ -162,7 +172,7 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
 }
 
 /// Everything that some tool opens, for file dialogs.
-pub const EXTENSIONS: &[&str] = &["zip", "minizip", "modelbin", "swatchbin", "dds", "bxml", "xml", "avpins", "str", "carbin", "bin", "fbx", "obj", "glb", "gltf", "materialbin", "fxb", "slt", "sqlite", "db", "3so"];
+pub const EXTENSIONS: &[&str] = &["zip", "minizip", "modelbin", "swatchbin", "dds", "bxml", "xml", "avpins", "str", "carbin", "bin", "fbx", "obj", "glb", "gltf", "materialbin", "fxb", "slt", "sqlite", "db", "3so", "fcproject", "png", "jpg", "jpeg", "tga", "bmp", "webp"];
 
 pub enum Nav {
     Item(Page),
@@ -172,6 +182,7 @@ pub enum Nav {
 pub const NAVIGATION: &[Nav] = &[
     Nav::Item(Page::Home),
     Nav::Item(Page::FirstModGuide),
+    Nav::Item(Page::Project),
     Nav::Item(Page::Viewer),
     Nav::Item(Page::Neon),
     Nav::Item(Page::Livery),
@@ -191,13 +202,13 @@ pub const NAVIGATION: &[Nav] = &[
         title: "Textures & Materials",
         icon: icon::PALETTE,
         hint: "Textures, materials and shaders",
-        pages: &[Page::Swatchbin, Page::MaterialExtractor, Page::MaterialsShaders, Page::Fxb],
+        pages: &[Page::Swatchbin, Page::Bake, Page::MaterialExtractor, Page::MaterialsShaders, Page::Fxb],
     },
     Nav::Group {
         title: "Check & Package",
         icon: icon::PULSE,
-        hint: "Check a mod for errors and build the ZIP",
-        pages: &[Page::ModValidator, Page::Zip],
+        hint: "Check a mod, build the ZIP, convert many files and restore backups",
+        pages: &[Page::ModValidator, Page::Zip, Page::Batch, Page::Backups],
     },
     Nav::Group {
         title: "Forza Mod Tool",

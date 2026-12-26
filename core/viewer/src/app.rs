@@ -2,6 +2,10 @@
 
 use crate::{
     Platform,
+    backup_page::{self, BackupPage},
+    bake_page::BakePage,
+    batch_page::BatchPage,
+    blender,
     bxml_page::BxmlPage,
     carbin_page::CarbinPage,
     colors_page::ColorsPage,
@@ -19,6 +23,8 @@ use crate::{
     neon_page::NeonPage,
     pages::{self, keys},
     physics_page::PhysicsPage,
+    project_page::ProjectPage,
+    recovery::{self, Recovery},
     scene_xml_page::SceneXmlPage,
     store::Settings,
     strings_page::StringsPage,
@@ -58,6 +64,8 @@ pub enum Dialog {
     Licenses,
     Update,
     Error(String),
+    /// Unsaved work of an earlier run
+    Recover(Vec<recovery::Entry>),
     OpenWith { path: PathBuf, info: String, choice: usize },
 }
 
@@ -103,6 +111,8 @@ pub struct Shared {
     pub gpu: Option<eframe::egui_wgpu::RenderState>,
     /// Page to show next, with a file for it.
     next: Option<(Page, Option<PathBuf>)>,
+    /// More files to open, one after the other
+    queue: Vec<(Page, PathBuf)>,
     open: Option<PathBuf>,
     saved: Option<PathBuf>,
 }
@@ -125,6 +135,7 @@ impl Shared {
             listing: None,
             lists: HashMap::new(),
             next: None,
+            queue: Vec::new(),
             open: None,
             saved: None,
         }
@@ -141,6 +152,10 @@ impl Shared {
         }
         self.remember(&path, page);
         self.next = Some((page, Some(path)));
+    }
+    /// Opens a file as soon as the ones before it are open.
+    pub fn later(&mut self, page: Page, path: PathBuf) {
+        self.queue.push((page, path));
     }
     /// Opens a file in the tool that fits; asks when several do.
     pub fn open_path(&mut self, path: PathBuf) {
@@ -197,6 +212,7 @@ pub struct App {
     connected_checked: f64,
     /// A new version was found and is announced as soon as no other window is open.
     update_waiting: bool,
+    recovery: Recovery,
 }
 
 impl App {
@@ -206,6 +222,11 @@ impl App {
         crate::vibrancy::install(cc);
         crate::report::remember_crashes();
         let mut app = Self::with(&cc.egui_ctx, platform, Settings::load(), gpu, file);
+        let left = recovery::left_behind();
+        if !left.is_empty() {
+            app.shared.dialog = Some(Dialog::Recover(left));
+        }
+        blender::listen(&cc.egui_ctx);
         app.shared.updater.check_on_start(&cc.egui_ctx, &mut app.shared.settings);
         Ok(app)
     }
@@ -243,6 +264,7 @@ impl App {
             connected: None,
             connected_checked: f64::NEG_INFINITY,
             update_waiting: false,
+            recovery: Recovery::default(),
         }
     }
 
@@ -283,6 +305,14 @@ impl App {
     /// Carries out what the pages asked for.
     fn requests(&mut self, ctx: &egui::Context) {
         crate::report::poll(ctx, &mut self.shared);
+        if let Some((page, file)) = blender::request() {
+            self.shared.open_in(page, file);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+        if self.shared.next.is_none() && !self.shared.queue.is_empty() {
+            let (page, file) = self.shared.queue.remove(0);
+            self.shared.next = Some((page, Some(file)));
+        }
         if let Some(path) = self.shared.open.take() {
             match data::tools_for(&path) {
                 [] => {
@@ -716,6 +746,7 @@ impl App {
                     ui.add(egui::Label::new(text.as_str()).wrap().selectable(true));
                 });
             }
+            Dialog::Recover(entries) => keep = !backup_page::recover_dialog(ui, shared, entries),
             Dialog::OpenWith { path, info, choice } => {
                 ui.set_width(440.0);
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -775,6 +806,10 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::DbBrowser => Box::<BrowserPage>::default(),
             Page::DbMerge => Box::<MergePage>::default(),
             Page::DbSave => Box::<SavePage>::default(),
+            Page::Project => Box::<ProjectPage>::default(),
+            Page::Bake => Box::<BakePage>::default(),
+            Page::Batch => Box::<BatchPage>::default(),
+            Page::Backups => Box::<BackupPage>::default(),
             Page::Neon => Box::<NeonPage>::default(),
             Page::Livery => Box::<LiveryPage>::default(),
             Page::WheelMaker => Box::<WheelPage>::default(),
@@ -1026,14 +1061,37 @@ impl eframe::App for App {
     }
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
+        let seconds = self.shared.settings.autosave;
+        if self.recovery.due(ui.input(|i| i.time), seconds) {
+            self.keep_work();
+        }
+        // Someone who only thinks for a while should not lose the last change either.
+        if seconds > 0 && !self.tools.is_empty() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs(seconds.into()));
+        }
+    }
+    fn on_exit(&mut self) {
+        // Closing the window with unsaved changes is not the end of them.
+        if self.shared.settings.autosave > 0 {
+            self.keep_work();
+        }
+        self.recovery.finish();
     }
 }
 
 impl App {
+    /// Copies what is not saved yet.
+    fn keep_work(&mut self) {
+        let work: Vec<_> = self.tools.iter().flat_map(|(page, tool)| tool.unsaved().into_iter().map(|u| (*page, u))).collect();
+        if let Err(e) = self.recovery.keep(&work) {
+            self.shared.status = format!("Unsaved work could not be copied: {e}");
+        }
+    }
+
     pub fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         theme::apply(&ctx, &self.shared.settings.theme, &self.shared.settings.accent);
-        self.viewer.receive(&mut self.shared);
+        self.viewer.receive(&ctx, &mut self.shared);
         if self.shared.updater.poll(&self.shared.settings.skipped_version) {
             self.update_waiting = true;
         }
@@ -1055,7 +1113,7 @@ impl App {
 
         let p = palette(ui);
         let plain = |color| egui::Frame::new().fill(color);
-                theme::backdrop(ui, ui.max_rect(), 1.0 - self.shared.settings.transparency.clamp(0.0, 0.9));
+        theme::backdrop(ui, ui.max_rect(), 1.0 - self.shared.settings.transparency.clamp(0.0, 0.9));
         let compact = self.compact(ctx.content_rect().width());
         // As in Mac apps the sidebar reaches up to the top; a narrow one has no room for the window buttons.
         let tall = cfg!(target_os = "macos") && !compact && self.shared.settings.navigation != "Top";
@@ -1098,7 +1156,7 @@ impl App {
         });
         self.dialogs(&ctx);
         // Page changes take effect in the next frame.
-        if self.shared.next.is_some() || self.shared.open.is_some() {
+        if self.shared.next.is_some() || self.shared.open.is_some() || !self.shared.queue.is_empty() {
             ctx.request_repaint();
         }
     }

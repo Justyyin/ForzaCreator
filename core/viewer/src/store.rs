@@ -35,6 +35,12 @@ pub struct Settings {
     pub livery_shapes: String,
     /// Ask GitHub once a day for a new version
     pub check_updates: bool,
+    /// Read files again when another program has saved them
+    pub live: bool,
+    /// Seconds between two copies of unsaved work; 0 switches that off
+    pub autosave: u32,
+    /// "en" or "de"; empty until chosen, then the system decides
+    pub language: String,
     /// Seconds since 1970
     pub update_checked: u64,
     pub skipped_version: String,
@@ -62,6 +68,9 @@ impl Default for Settings {
             default_game: String::new(),
             livery_shapes: String::new(),
             check_updates: true,
+            live: true,
+            autosave: 60,
+            language: String::new(),
             update_checked: 0,
             skipped_version: String::new(),
             recent: Vec::new(),
@@ -215,14 +224,88 @@ pub fn backup(path: &Path) -> Result<(), String> {
     if done.contains(path) {
         return Ok(());
     }
-    let folder = folder().join("Backups");
-    let seconds = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    std::fs::create_dir_all(&folder)
-        .and_then(|()| std::fs::copy(path, folder.join(format!("{seconds}_{name}"))))
-        .map_err(|e| format!("No backup could be made, so the file was not changed: {e}"))?;
+    copy_to_backups(path).map_err(|e| format!("No backup could be made, so the file was not changed: {e}"))?;
     done.insert(path.to_owned());
     Ok(())
+}
+
+/// Seconds since 1970
+pub fn now() -> u64 {
+    std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs())
+}
+
+pub fn backups_folder() -> PathBuf {
+    folder().join("Backups")
+}
+
+/// One copy in the backup folder
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Backup {
+    /// Name in the backup folder
+    pub file: String,
+    /// Where it came from. Unknown for copies of version 0.4.0 and older
+    pub path: Option<PathBuf>,
+    /// Seconds since 1970
+    pub time: u64,
+    #[serde(default)]
+    pub size: u64,
+}
+
+impl Backup {
+    pub fn location(&self) -> PathBuf {
+        backups_folder().join(&self.file)
+    }
+    /// Name of the original file
+    pub fn name(&self) -> String {
+        let own = || self.file.split_once('_').map_or(self.file.as_str(), |n| n.1).to_owned();
+        self.path.as_ref().and_then(|p| p.file_name()).map_or_else(own, |n| n.to_string_lossy().into_owned())
+    }
+}
+
+fn copy_to_backups(path: &Path) -> std::io::Result<()> {
+    use std::io::Write;
+    let folder = backups_folder();
+    std::fs::create_dir_all(&folder)?;
+    let time = now();
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    // Two files with the same name may be changed in the same second.
+    let free = |n: u32| if n == 0 { format!("{time}_{name}") } else { format!("{time}-{n}_{name}") };
+    let file = (0..).map(free).find(|f| !folder.join(f).exists()).expect("endless");
+    let size = std::fs::copy(path, folder.join(&file))?;
+    let entry = Backup { file, path: std::path::absolute(path).ok(), time, size };
+    let mut list = std::fs::OpenOptions::new().create(true).append(true).open(folder.join("list.jsonl"))?;
+    writeln!(list, "{}", serde_json::to_string(&entry)?)
+}
+
+/// All backups, newest first.
+pub fn backups() -> Vec<Backup> {
+    let folder = backups_folder();
+    let text = std::fs::read_to_string(folder.join("list.jsonl")).unwrap_or_default();
+    let known: BTreeMap<String, Backup> =
+        text.lines().filter_map(|l| serde_json::from_str::<Backup>(l).ok()).map(|b| (b.file.clone(), b)).collect();
+    let mut found: Vec<Backup> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let file = e.file_name().into_string().ok()?;
+            let (number, _) = file.split_once('_')?;
+            let time = number.split('-').next()?.parse().ok()?;
+            let size = e.metadata().ok().filter(|m| m.is_file())?.len();
+            Some(Backup { path: known.get(&file).and_then(|b| b.path.clone()), file, time, size })
+        })
+        .collect();
+    found.sort_by(|a, b| (b.time, &b.file).cmp(&(a.time, &a.file)));
+    found
+}
+
+/// Puts a backup in place of `target`. What is there now becomes a backup itself.
+pub fn restore(backup: &Backup, target: &Path) -> Result<(), String> {
+    let data = std::fs::read(backup.location()).map_err(|e| format!("{}: {e}", backup.file))?;
+    if target.exists() {
+        copy_to_backups(target).map_err(|e| format!("No backup could be made, so the file was not changed: {e}"))?;
+    }
+    crate::kit::write_file(target, &data)
 }
 
 #[cfg(test)]

@@ -15,9 +15,95 @@ pub trait ToolPage {
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared);
     /// Opens a file or folder that was dropped or chosen elsewhere.
     fn open(&mut self, ctx: &egui::Context, shared: &mut Shared, path: PathBuf);
+    /// Documents with changes that are not saved, for the recovery after a crash
+    fn unsaved(&self) -> Vec<Unsaved> {
+        Vec::new()
+    }
     /// For pictures of the page: does what a user would do.
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {}
+}
+
+/// A changed document as it would be saved now
+pub struct Unsaved {
+    pub source: Source,
+    pub data: Vec<u8>,
+}
+
+/// The changed ones among open documents
+pub fn unsaved<'a, T: Clone + 'a>(
+    files: impl IntoIterator<Item = (&'a Source, &'a History<T>, &'a dyn Fn() -> Result<Vec<u8>, String>)>,
+) -> Vec<Unsaved> {
+    let changed = files.into_iter().filter(|f| f.1.dirty);
+    changed.filter_map(|(source, _, data)| Some(Unsaved { source: source.clone(), data: data().ok()? })).collect()
+}
+
+// ---------------------------------------------------------------- live preview
+
+/// Notices when a file, or something in a folder, was saved by another program.
+pub struct Watch {
+    path: PathBuf,
+    known: Option<Stamp>,
+    /// A change that may not be written completely yet
+    waiting: Option<Stamp>,
+    looked: std::time::Instant,
+}
+
+/// Time of the last change and size
+type Stamp = (std::time::SystemTime, u64);
+
+impl Watch {
+    const PAUSE: std::time::Duration = std::time::Duration::from_millis(700);
+
+    pub fn new(path: &Path) -> Self {
+        Self { path: path.to_owned(), known: Self::stamp(path), waiting: None, looked: std::time::Instant::now() }
+    }
+
+    fn stamp(path: &Path) -> Option<Stamp> {
+        let data = std::fs::metadata(path).ok()?;
+        if !data.is_dir() {
+            return Some((data.modified().ok()?, data.len()));
+        }
+        // A folder is as new as its newest file.
+        let (mut folders, mut seen) = (vec![path.to_owned()], 0);
+        let mut newest = (data.modified().ok()?, 0);
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+                let Ok(data) = entry.metadata() else { continue };
+                seen += 1;
+                if data.is_dir() && seen < 4000 {
+                    folders.push(entry.path());
+                }
+                newest = (newest.0.max(data.modified().unwrap_or(newest.0)), newest.1 + data.len());
+            }
+        }
+        Some(newest)
+    }
+
+    /// True once after every change, as soon as the file stays the same for a moment.
+    pub fn changed(&mut self, ctx: &egui::Context) -> bool {
+        ctx.request_repaint_after(Self::PAUSE);
+        if self.looked.elapsed() < Self::PAUSE {
+            return false;
+        }
+        self.looked = std::time::Instant::now();
+        self.look()
+    }
+
+    fn look(&mut self) -> bool {
+        // Some programs delete the file before they write the new one.
+        let Some(now) = Self::stamp(&self.path) else { return false };
+        if self.known == Some(now) {
+            self.waiting = None;
+            return false;
+        }
+        if self.waiting != Some(now) {
+            self.waiting = Some(now);
+            return false;
+        }
+        (self.known, self.waiting) = (Some(now), None);
+        true
+    }
 }
 
 // ---------------------------------------------------------------- undo
@@ -518,6 +604,25 @@ pub fn columns(ui: &mut Ui, shares: &[f32], mut content: impl FnMut(&mut Ui, usi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_watch_waits_until_a_file_is_complete() {
+        let folder = std::env::temp_dir().join(format!("forzacreator-watch-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("inside")).unwrap();
+        let path = folder.join("inside/a.txt");
+        std::fs::write(&path, "1").unwrap();
+        let (mut file, mut all) = (Watch::new(&path), Watch::new(&folder));
+        assert!(!file.look() && !all.look());
+        std::fs::write(&path, "12").unwrap();
+        assert!(!file.look() && !all.look());
+        std::fs::write(&path, "123").unwrap();
+        assert!(!file.look());
+        assert!(file.look() && !file.look());
+        assert!(!all.look() && all.look() && !all.look());
+        std::fs::remove_file(&path).unwrap();
+        assert!(!file.look());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 
     #[test]
     fn typing_is_one_undo_step() {

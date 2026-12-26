@@ -3,7 +3,7 @@
 use crate::{
     app::Shared,
     data::Page,
-    kit::{self, Job, Source, ToolPage},
+    kit::{self, Job, Source, ToolPage, Watch},
     theme::{self, COMPACT, Kind, button, palette, strong},
 };
 use eframe::egui::{self, Color32, Key, Modifiers, Rect, ScrollArea, Ui, pos2, vec2};
@@ -58,11 +58,27 @@ pub struct SwatchPage {
     zoom: f32,
     fit: bool,
     filter: String,
+    /// The last picture that was put into a texture, and what is watched for changes
+    live: Option<Live>,
+    /// The open file, which another program may write
+    watch: Option<(PathBuf, Watch)>,
+}
+
+/// A picture that is put into its texture again whenever it is saved
+struct Live {
+    picture: PathBuf,
+    watch: Watch,
+    target: Source,
+    guid: Guid,
+    format: u32,
+    mips: bool,
+    xbox: bool,
+    job: Option<Job<Result<(), String>>>,
 }
 
 impl Default for SwatchPage {
     fn default() -> Self {
-        Self { import: None, grid: false, thumbnails: HashMap::new(), loading: None, sources: Vec::new(), selected: (0, 0), shown: None, zoom: 1.0, fit: true, filter: String::new() }
+        Self { import: None, grid: false, thumbnails: HashMap::new(), loading: None, sources: Vec::new(), selected: (0, 0), shown: None, zoom: 1.0, fit: true, filter: String::new(), live: None, watch: None }
     }
 }
 
@@ -73,6 +89,29 @@ impl ToolPage for SwatchPage {
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         self.add(shared, path);
     }
+}
+
+/// Extensions of the pictures that become textures
+pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp", "dds"];
+
+/// Format and sRGB that fit the name of a picture
+fn format_by_name(path: &Path) -> (u32, bool) {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    if ["nrml", "normal", "_nrm", "_nor"].iter().any(|n| name.contains(n)) { (83, false) } else { (98, true) }
+}
+
+/// Makes a texture from a picture file. Without a format the name decides. Also returns a short text about it.
+pub fn picture_to_swatchbin(path: &Path, format: Option<u32>, mips: bool, guid: Guid) -> Result<(Vec<u8>, String), String> {
+    let texture = match read_picture(path)? {
+        Picture::Ready(texture) => texture,
+        Picture::Plain(image) => {
+            let (wanted, srgb) = format.map_or_else(|| format_by_name(path), |f| (f, format_by_name(path).1));
+            let format = FORMATS.iter().find(|f| f.0 == wanted).map_or(98, |f| if srgb { f.1 } else { f.0 });
+            texture_write::encode(&image, format, mips).map_err(|e| e.to_string())?
+        }
+    };
+    let text = format!("{} x {}, {}", texture.width, texture.height, texture.format_name());
+    Ok((texture_write::swatchbin(&texture, guid).map_err(|e| e.to_string())?, text))
 }
 
 /// Reads PNG, JPG, TGA, BMP, WebP or DDS.
@@ -108,17 +147,74 @@ fn for_xbox(old: &[u8], picture: Picture) -> Result<Vec<u8>, String> {
     texture_write::replace_xbox(old, &Image { width: size.0, height: size.1, rgba: picture.into_raw() }).map_err(|e| e.to_string())
 }
 
+/// Writes a picture as a texture into its place.
+fn put(place: &Source, texture: Picture, guid: Guid, format: u32, mips: bool, xbox: bool) -> Result<(), String> {
+    if xbox {
+        return place.write(&for_xbox(&place.read()?, texture)?);
+    }
+    let texture = match texture {
+        Picture::Ready(texture) => texture,
+        Picture::Plain(image) => texture_write::encode(&image, format, mips).map_err(|e| e.to_string())?,
+    };
+    place.write(&texture_write::swatchbin(&texture, guid).map_err(|e| e.to_string())?)
+}
+
 impl SwatchPage {
+    /// Follows changes of other programs: the picture behind the texture, and the open file itself.
+    fn follow(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        if !shared.settings.live || self.import.is_some() {
+            return;
+        }
+        if let Some(live) = &mut self.live {
+            if let Some(done) = live.job.as_ref().and_then(Job::poll) {
+                live.job = None;
+                match done.and_then(|r| r) {
+                    Ok(()) => {
+                        shared.status = format!("{} was put into {} again", kit::file_name(&live.picture), live.target.label());
+                        self.reread();
+                    }
+                    Err(e) => shared.status = e,
+                }
+            } else if live.job.is_none() && live.watch.changed(ctx) {
+                let (picture, place) = (live.picture.clone(), live.target.clone());
+                let (guid, format, mips, xbox) = (live.guid, live.format, live.mips, live.xbox);
+                live.job = Some(Job::start(ctx, move || put(&place, read_picture(&picture)?, guid, format, mips, xbox)));
+            }
+        }
+        let open = self.sources.get(self.selected.0).and_then(|s| s.texture_location(s.textures.get(self.selected.1)?));
+        let Some(Location::File(path) | Location::Zip(path, _)) = open else { return };
+        if self.watch.as_ref().is_none_or(|w| w.0 != path) {
+            self.watch = Some((path.clone(), Watch::new(&path)));
+        }
+        if self.watch.as_mut().is_some_and(|w| w.1.changed(ctx)) {
+            self.reread();
+        }
+    }
+
+    /// Reads the shown texture again from where it lies.
+    fn reread(&mut self) {
+        let Some(Location::File(path) | Location::Zip(path, _)) =
+            self.sources.get(self.selected.0).and_then(|s| s.texture_location(s.textures.get(self.selected.1)?))
+        else {
+            return;
+        };
+        if let Ok(scene) = Scene::open_textures(&path)
+            && scene.textures.len() == self.sources[self.selected.0].textures.len()
+        {
+            self.sources[self.selected.0] = scene;
+        }
+        self.thumbnails.remove(&self.selected);
+        self.shown = None;
+    }
+
     fn start_import(&mut self, shared: &mut Shared, replace: bool) {
-        let filter = rfd::FileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "tga", "bmp", "webp", "dds"]);
+        let filter = rfd::FileDialog::new().add_filter("Pictures", PICTURES);
         let Some(path) = filter.pick_file() else { return };
         match read_picture(&path) {
             Ok(texture) => {
                 let old = self.shown.as_ref().and_then(|s| s.as_ref().ok()).filter(|_| replace).map(|s| s.texture.format);
                 let known = old.and_then(|o| FORMATS.iter().find(|f| f.0 == o || f.1 == o).map(|f| (f.0, o != f.0)));
-                let name = path.to_string_lossy().to_lowercase();
-                let normal = name.contains("nrml") || name.contains("normal");
-                let (format, srgb) = known.unwrap_or(if normal { (83, false) } else { (98, true) });
+                let (format, srgb) = known.unwrap_or_else(|| format_by_name(&path));
                 self.import = Some(Import { path, texture, format, srgb, mips: true, replace, job: None });
             }
             Err(e) => shared.error(e),
@@ -225,16 +321,17 @@ impl SwatchPage {
         let mips = import.mips;
         let texture = std::mem::replace(&mut import.texture, Picture::Plain(Image { width: 0, height: 0, rgba: Vec::new() }));
         let place = target.clone();
-        let job = Job::start(ctx, move || {
-            if xbox {
-                return place.write(&for_xbox(&place.read()?, texture)?);
-            }
-            let texture = match texture {
-                Picture::Ready(texture) => texture,
-                Picture::Plain(image) => texture_write::encode(&image, format, mips).map_err(|e| e.to_string())?,
-            };
-            place.write(&texture_write::swatchbin(&texture, guid).map_err(|e| e.to_string())?)
+        self.live = Some(Live {
+            watch: Watch::new(&import.path),
+            picture: import.path.clone(),
+            target: target.clone(),
+            guid,
+            format,
+            mips,
+            xbox,
+            job: None,
         });
+        let job = Job::start(ctx, move || put(&place, texture, guid, format, mips, xbox));
         import.job = Some((target, job));
     }
 
@@ -356,6 +453,7 @@ impl SwatchPage {
     }
 
     fn page(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        self.follow(&ui.ctx().clone(), shared);
         self.load(ui.ctx());
         self.import_dialog(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
@@ -393,7 +491,7 @@ impl SwatchPage {
         theme::page_header(
             ui,
             "Swatchbin Editor",
-            "View, replace and create textures (.swatchbin), for PC. Xbox textures cannot be shown yet.",
+            "View, replace and create textures (.swatchbin), for PC and Xbox One.",
             |ui| {
                 if (button(ui, icon::FILE_ARROW_UP, "Open", Kind::Ghost).on_hover_text("Open a .swatchbin file").clicked() || open)
                     && let Some(file) =
@@ -494,7 +592,7 @@ impl SwatchPage {
                     None => return,
                 };
                 let t = &shown.texture;
-                value(ui, "Platform", "PC");
+                value(ui, "Platform", if is_xbox(t) { "Xbox One" } else { "PC" });
                 gap(ui);
                 pair(ui, ("Width", t.width.to_string()), ("Height", t.height.to_string()));
                 let depth = t.details.as_ref().map_or(1, |d| d.depth);

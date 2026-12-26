@@ -3,7 +3,7 @@
 use crate::{
     app::Shared,
     data::Page,
-    kit::{self, Job, ToolPage, command},
+    kit::{self, Job, ToolPage, Watch, command},
     materials_page::{game_combo, load_library},
     theme::{self, Kind, strong},
 };
@@ -18,11 +18,14 @@ use forzacreator_formats::{
     import,
     library::Materials,
     mesh::bucket,
+    simplify::{SHARES, simplify},
 };
 use std::path::{Path, PathBuf};
 
 struct Item {
     geometry: Geometry,
+    /// Name and material in the file
+    original: (String, String),
     include: bool,
     bucket: u16,
     /// Empty: all chosen levels
@@ -34,6 +37,10 @@ struct Item {
 struct Settings {
     game: Game,
     lods: [bool; 6],
+    /// Makes the lower levels from the model itself
+    auto: bool,
+    /// Share of the triangles in every level
+    shares: [f32; 6],
     single_mesh: bool,
     shadows: bool,
     recalculate: bool,
@@ -64,6 +71,11 @@ pub struct CreatorPage {
     message: String,
     /// Last result, for the viewer
     result: Vec<PathBuf>,
+    watch: Option<Watch>,
+    /// The file changed on the disk and is read again
+    reloading: bool,
+    /// Builds the last modelbin again after that
+    rebuild: bool,
 }
 
 impl Default for CreatorPage {
@@ -75,6 +87,8 @@ impl Default for CreatorPage {
             settings: Settings {
                 game: Game::Fh6,
                 lods: [true; 6],
+                auto: true,
+                shares: SHARES,
                 single_mesh: false,
                 shadows: true,
                 recalculate: false,
@@ -98,6 +112,9 @@ impl Default for CreatorPage {
             building: None,
             message: String::new(),
             result: Vec::new(),
+            watch: None,
+            reloading: false,
+            rebuild: true,
         }
     }
 }
@@ -157,6 +174,84 @@ fn prepare(mut g: Geometry, s: &Settings) -> Geometry {
     g
 }
 
+/// Gives every chosen level its own, simpler copy. Objects that are made for one level stay as they are.
+fn with_levels(objects: Vec<Object>, s: &Settings) -> Vec<Object> {
+    if !s.auto || s.single_mesh {
+        return objects;
+    }
+    // Levels that the file brings itself
+    let own: Vec<u8> = objects.iter().flat_map(|o| o.lods.iter().copied()).collect();
+    let levels: Vec<u8> = (0..6).filter(|l| s.lods[usize::from(*l)] && !own.contains(l)).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let jobs: Vec<(usize, u8)> =
+        (0..objects.len()).filter(|i| objects[*i].lods.is_empty()).flat_map(|i| levels.iter().map(move |l| (i, *l))).collect();
+    let done = std::sync::Mutex::new(Vec::new());
+    let threads = std::thread::available_parallelism().map_or(4, usize::from).min(jobs.len());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                while let Some((i, level)) = jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let share = s.shares[usize::from(*level)].clamp(0.001, 1.0);
+                    let mut object = objects[*i].clone();
+                    object.geometry = simplify(&objects[*i].geometry, share);
+                    object.lods = vec![*level];
+                    done.lock().expect("levels").push(((*i, *level), object));
+                }
+            });
+        }
+    });
+    let mut done = done.into_inner().expect("levels");
+    done.sort_by_key(|d| d.0);
+    let kept = objects.into_iter().filter(|o| !o.lods.is_empty());
+    kept.chain(done.into_iter().map(|d| d.1)).collect()
+}
+
+/// What other pages need to know to build a model without the page itself
+#[derive(Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Recipe {
+    pub auto_lods: bool,
+    pub interior: bool,
+    pub livery: bool,
+    pub shadows: bool,
+    pub scale: f32,
+}
+
+impl Default for Recipe {
+    fn default() -> Self {
+        Self { auto_lods: true, interior: false, livery: true, shadows: true, scale: 1.0 }
+    }
+}
+
+/// Builds a modelbin from a 3D file with the materials of the library.
+pub fn quick(source: &Path, game: Game, recipe: &Recipe, output: &Path) -> Result<(), String> {
+    let list = import::load(source).map_err(|e| e.to_string())?;
+    let mut s = CreatorPage::default().settings;
+    (s.game, s.auto, s.interior, s.livery, s.shadows, s.scale) =
+        (game, recipe.auto_lods, recipe.interior, recipe.livery, recipe.shadows, recipe.scale);
+    s.effects = Effects::for_part(recipe.interior);
+    let library = load_library(game);
+    let objects = list.into_iter().map(Item::new).map(|i| i.object(Some(&library), &s)).collect();
+    build(objects, &s, output)
+}
+
+impl Item {
+    fn new(geometry: Geometry) -> Self {
+        let glass = is_glass(&geometry.material) || is_glass(&geometry.name);
+        let kind = if glass { bucket::TRANSPARENT } else { bucket::OPAQUE };
+        Item { original: (geometry.name.clone(), geometry.material.clone()), lod: lod_of(&geometry.name), include: true, bucket: kind | bucket::NOT_SHADOW, geometry }
+    }
+    fn object(&self, library: Option<&Materials>, s: &Settings) -> Object {
+        let mut object = Object::new(self.geometry.clone());
+        object.material = library.and_then(|l| l.get(&self.geometry.material)).cloned();
+        object.bucket = self.bucket;
+        object.lods = self.lod.into_iter().collect();
+        object.bone = 0;
+        object.morph_damage = s.effects.damage;
+        object
+    }
+}
+
 /// Flags for the Carbin Editor, next to the modelbin, as the Windows version writes them.
 fn write_effects(path: &Path, e: &Effects) -> std::io::Result<()> {
     let text = serde_json::json!({"Snow": e.snow, "Dirt": e.dirt, "Wet": e.wet, "Damage": e.damage, "Scratches": e.scratches});
@@ -173,12 +268,14 @@ pub fn read_effects(path: &Path) -> Option<Effects> {
     Some(Effects { snow: on("Snow")?, dirt: on("Dirt")?, wet: on("Wet")?, damage: on("Damage")?, scratches: on("Scratches")? })
 }
 
-fn build(objects: &[Object], s: &Settings, path: &Path) -> Result<(), String> {
+fn build(mut objects: Vec<Object>, s: &Settings, path: &Path) -> Result<(), String> {
+    objects.iter_mut().for_each(|o| o.geometry = prepare(std::mem::take(&mut o.geometry), s));
+    let objects = with_levels(objects, s);
     let mut options = Options::new(s.game);
     options.lods = (0..6).filter(|i| s.lods[*i as usize]).collect();
     (options.single_mesh, options.shadows) = (s.single_mesh, s.shadows);
     options.shared_radius = shared_radius(objects.iter().flat_map(|o| &o.geometry.positions));
-    let data = builder::build(objects, &options).and_then(|b| b.write()).map_err(|e| e.to_string())?;
+    let data = builder::build(&objects, &options).and_then(|b| b.write()).map_err(|e| e.to_string())?;
     // Read back what was written before anything is replaced.
     forzacreator_formats::model::parse(&data).map_err(|e| format!("The result cannot be read back: {e}"))?;
     kit::write_file(path, &data)?;
@@ -187,13 +284,14 @@ fn build(objects: &[Object], s: &Settings, path: &Path) -> Result<(), String> {
 
 impl ToolPage for CreatorPage {
     fn open(&mut self, ctx: &egui::Context, _shared: &mut Shared, path: PathBuf) {
-        self.message = format!("Loading {}…", kit::file_name(&path));
-        self.source = Some(path.clone());
-        self.loading = Some(Job::start(ctx, move || import::load(&path).map_err(|e| e.to_string())));
+        // Sent again from Blender: what was chosen stays.
+        self.reloading = self.source.as_ref() == Some(&path) && !self.items.is_empty();
+        self.watch = Some(Watch::new(&path));
+        self.load(ctx, path);
     }
 
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        self.receive(shared);
+        self.receive(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             self.commands(ui, shared);
             if self.items.is_empty() {
@@ -216,21 +314,47 @@ impl ToolPage for CreatorPage {
 }
 
 impl CreatorPage {
-    fn receive(&mut self, shared: &mut Shared) {
+    fn load(&mut self, ctx: &egui::Context, path: PathBuf) {
+        self.message = format!("Loading {}…", kit::file_name(&path));
+        self.source = Some(path.clone());
+        self.loading = Some(Job::start(ctx, move || import::load(&path).map_err(|e| e.to_string())));
+    }
+
+    fn receive(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        if self.loading.is_none() && self.building.is_none() && shared.settings.live && self.watch.as_mut().is_some_and(|w| w.changed(ctx))
+            && let Some(path) = self.source.clone()
+        {
+            self.reloading = !self.items.is_empty();
+            self.load(ctx, path);
+        }
         if let Some(result) = self.loading.as_ref().and_then(Job::poll) {
             self.loading = None;
             match result.and_then(|r| r) {
                 Ok(list) => {
                     let triangles: usize = list.iter().map(|g| g.indices.len() / 3).sum();
                     self.message = format!("{} objects, {triangles} triangles", list.len());
-                    let item = |geometry: Geometry| {
-                        let glass = is_glass(&geometry.material) || is_glass(&geometry.name);
-                        let kind = if glass { bucket::TRANSPARENT } else { bucket::OPAQUE };
-                        Item { lod: lod_of(&geometry.name), include: true, bucket: kind | bucket::NOT_SHADOW, geometry }
-                    };
-                    self.items = list.into_iter().map(item).collect();
-                    self.selected = 0;
-                    self.result.clear();
+                    let old = std::mem::take(&mut self.items);
+                    self.items = list.into_iter().map(Item::new).collect();
+                    if self.reloading {
+                        // The file was saved again: what was chosen for each object stays.
+                        for item in &mut self.items {
+                            if let Some(old) = old.iter().find(|o| o.original == item.original) {
+                                (item.include, item.bucket, item.lod) = (old.include, old.bucket, old.lod);
+                                item.geometry.material.clone_from(&old.geometry.material);
+                                item.geometry.name.clone_from(&old.geometry.name);
+                            }
+                        }
+                        self.message = format!("Reloaded: {}", self.message);
+                        self.selected = self.selected.min(self.items.len().saturating_sub(1));
+                        if self.rebuild && let [target] = &self.result[..] {
+                            let target = target.clone();
+                            self.start(ctx, Some(target));
+                        }
+                    } else {
+                        self.selected = 0;
+                        self.result.clear();
+                    }
+                    self.reloading = false;
                 }
                 Err(e) => {
                     self.message.clear();
@@ -266,7 +390,7 @@ impl CreatorPage {
             }
             let ready = !busy && self.items.iter().any(|i| i.include) && self.settings.lods.contains(&true);
             if command(ui, icon::HAMMER, "Build Modelbin", "Build the included objects and save the modelbin", ready) || keys.save && ready {
-                self.start(ui.ctx());
+                self.start(ui.ctx(), None);
             }
             if command(ui, icon::EYE, "Open in 3D Viewer", "Show the last result", !self.result.is_empty()) {
                 shared.open_in(Page::Viewer, self.result[0].clone());
@@ -283,7 +407,8 @@ impl CreatorPage {
         });
     }
 
-    fn start(&mut self, ctx: &egui::Context) {
+    /// Builds into `again`, or asks where to.
+    fn start(&mut self, ctx: &egui::Context, again: Option<PathBuf>) {
         let settings = self.settings.clone();
         let stem = self.source.as_ref().and_then(|p| p.file_stem()).map_or("model".into(), |s| s.to_string_lossy().into_owned());
         let library = self.library.as_ref().map(|l| &l.1);
@@ -291,38 +416,26 @@ impl CreatorPage {
             .items
             .iter()
             .filter(|i| i.include)
-            .map(|i| {
-                let mut object = Object::new(i.geometry.clone());
-                object.material = library.and_then(|l| l.get(&i.geometry.material)).cloned();
-                object.bucket = i.bucket;
-                object.lods = i.lod.into_iter().collect();
-                object.bone = 0;
-                object.morph_damage = settings.effects.damage;
-                object
-            })
+            .map(|i| i.object(library, &settings))
             .collect();
-        if settings.separate {
+        if settings.separate && again.is_none() {
             let Some(folder) = rfd::FileDialog::new().set_title("Folder for the modelbins").pick_folder() else { return };
             self.building = Some(Job::start(ctx, move || {
                 let mut written = Vec::new();
-                for mut object in objects {
-                    object.geometry = prepare(object.geometry, &settings);
+                for object in objects {
                     let name: String =
                         object.geometry.name.chars().map(|c| if c.is_alphanumeric() || "_-. ".contains(c) { c } else { '_' }).collect();
                     let path = folder.join(format!("{}.modelbin", name.trim()));
-                    build(&[object], &settings, &path).map_err(|e| format!("{name}: {e}"))?;
+                    build(vec![object], &settings, &path).map_err(|e| format!("{name}: {e}"))?;
                     written.push(path);
                 }
                 Ok(written)
             }));
             return;
         }
-        let Some(path) = kit::pick_save(&format!("{stem}.modelbin"), "Forza Modelbin", "modelbin") else { return };
-        self.building = Some(Job::start(ctx, move || {
-            let mut objects = objects;
-            objects.iter_mut().for_each(|o| o.geometry = prepare(std::mem::take(&mut o.geometry), &settings));
-            build(&objects, &settings, &path).map(|()| vec![path])
-        }));
+        let choose = || kit::pick_save(&format!("{stem}.modelbin"), "Forza Modelbin", "modelbin");
+        let Some(path) = again.or_else(choose) else { return };
+        self.building = Some(Job::start(ctx, move || build(objects, &settings, &path).map(|()| vec![path])));
     }
 
     fn objects(&mut self, ui: &mut Ui) {
@@ -454,9 +567,28 @@ impl CreatorPage {
                     ui.checkbox(on, format!("LOD{i}"));
                 }
             });
+            ui.add_enabled_ui(!s.single_mesh, |ui| {
+                let hint = "Makes a simpler model for every level. Objects named _LOD0 to _LOD5 keep their own.";
+                ui.checkbox(&mut s.auto, "Calculate the lower levels").on_hover_text(hint);
+                if s.auto {
+                    let triangles: usize = self.items.iter().filter(|i| i.include && i.lod.is_none()).map(|i| i.geometry.indices.len() / 3).sum();
+                    for i in (1..6).filter(|i| s.lods[*i]) {
+                        kit::row(ui, W, &format!("LOD{i}"), |ui| {
+                            let mut percent = s.shares[i] * 100.0;
+                            ui.spacing_mut().slider_width = 90.0;
+                            if ui.add(egui::Slider::new(&mut percent, 1.0..=100.0).integer().suffix(" %")).changed() {
+                                s.shares[i] = percent / 100.0;
+                            }
+                            kit::label(ui, &format!("{} triangles", (triangles as f32 * s.shares[i]) as usize));
+                        });
+                    }
+                }
+            });
             ui.checkbox(&mut s.single_mesh, "All LODs on one mesh");
             ui.checkbox(&mut s.shadows, "Cast shadows");
             ui.checkbox(&mut s.separate, "One modelbin per object").on_hover_text("Splits the model into parts, one file for each object");
+            ui.checkbox(&mut self.rebuild, "Build again when the model file changes")
+                .on_hover_text("Save in your 3D program and the last modelbin is written again. Settings > Live preview switches this off everywhere.");
             kit::heading(ui, "Transform");
             kit::row(ui, W, "Scale", |ui| kit::number32(ui, &mut s.scale, 100.0));
             for (name, value) in [("Move (m)", &mut s.offset), ("Rotate (°)", &mut s.rotation)] {
@@ -523,8 +655,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("forzacreator-creator-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join("hood.modelbin");
-        let object = Object::new(prepare(parts.remove(0), &settings));
-        build(&[object], &settings, &path).unwrap();
+        build(vec![Object::new(parts.remove(0))], &settings, &path).unwrap();
         let model = forzacreator_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
         let mesh = model.meshes.iter().find(|m| !m.shadow).unwrap();
         assert!((mesh.min.x + 1.0).abs() < 1e-3 && mesh.max.x.abs() < 1e-3, "{:?}", mesh.min);
@@ -532,6 +663,19 @@ mod tests {
         assert_eq!(forzacreator_formats::weather::check(mesh), Default::default());
         assert_eq!(read_effects(&path), Some(settings.effects));
         assert_eq!((lod_of("hood_LOD2"), lod_of("hood")), (Some(2), None));
+
+        // Every level gets its own mesh, with fewer triangles from one to the next.
+        let mut cells = String::from("o grid\n");
+        (0..=30).for_each(|y| (0..=30).for_each(|x| cells += &format!("v {} {} {}\n", x as f32 / 9.0, y as f32 / 9.0, ((x * y) as f32 / 90.0).sin() / 9.0)));
+        (0..30).for_each(|y| (0..30).for_each(|x| { let a = y * 31 + x + 1; cells += &format!("f {} {} {} {}\n", a, a + 1, a + 32, a + 31); }));
+        let source = folder.join("grid.obj");
+        std::fs::write(&source, cells).unwrap();
+        quick(&source, Game::Fh5, &Recipe::default(), &path).unwrap();
+        let model = forzacreator_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
+        let mut sizes: Vec<_> = model.meshes.iter().filter(|m| !m.shadow).map(|m| (m.lod_flags, m.indices.len() / 3)).collect();
+        sizes.sort_by_key(|s| std::cmp::Reverse(s.1));
+        assert_eq!((sizes.len(), sizes[0].1), (6, 1800), "{sizes:?}");
+        assert!(sizes.windows(2).all(|w| w[1].1 < w[0].1 && w[0].0 != w[1].0), "{sizes:?}");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

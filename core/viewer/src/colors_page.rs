@@ -48,6 +48,15 @@ fn entries(group: &mut Group, secondary: bool) -> &mut Vec<Entry> {
 }
 
 impl ToolPage for ColorsPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        let Some(f) = &self.file else { return Vec::new() };
+        let write = || {
+            let mut bundle = f.bundle.clone();
+            f.colors.store(&mut bundle).and_then(|()| bundle.write()).map_err(|e| e.to_string())
+        };
+        kit::unsaved([(&f.source, &f.history, &write as _)])
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let source = Source::File(path);
         let bundle = source.read().and_then(|d| OwnedBundle::parse(&d).map_err(|e| e.to_string()));

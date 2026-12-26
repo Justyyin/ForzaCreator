@@ -2,6 +2,10 @@
 //! what differs between the systems, see [`Platform`].
 
 mod app;
+mod backup_page;
+mod bake_page;
+mod batch_page;
+mod blender;
 mod bxml_page;
 mod colors_page;
 mod camera;
@@ -26,6 +30,8 @@ mod materials_page;
 mod modelbin_page;
 mod pages;
 mod physics_page;
+mod project_page;
+mod recovery;
 mod render;
 mod report;
 mod scene_xml_page;

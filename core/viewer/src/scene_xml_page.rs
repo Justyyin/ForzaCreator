@@ -45,6 +45,19 @@ struct Document {
     history: History<Node>,
 }
 
+impl Document {
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        if self.binary {
+            return bxml::write(&self.root).map_err(|e| e.to_string());
+        }
+        let mut text = self.root.to_text("  ");
+        if self.kind == Type::Locators {
+            text = plain_brackets(&text);
+        }
+        Ok(text.into_bytes())
+    }
+}
+
 #[derive(Default)]
 pub struct SceneXmlPage {
     document: Option<Document>,
@@ -136,6 +149,10 @@ fn format_number(value: f64, decimals: Option<usize>) -> String {
 }
 
 impl ToolPage for SceneXmlPage {
+    fn unsaved(&self) -> Vec<kit::Unsaved> {
+        self.document.iter().flat_map(|d| kit::unsaved([(&d.source, &d.history, &(|| d.bytes()) as _)])).collect()
+    }
+
     fn open(&mut self, _ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
         let source = Source::File(path);
         let parsed = source.read().and_then(|d| bxml::open(&d).map_err(|e| e.to_string()));
@@ -242,16 +259,7 @@ impl SceneXmlPage {
             let Some(path) = kit::pick_save(&source.name(), label, extension) else { return };
             source = Source::File(path);
         }
-        let data = if document.binary {
-            bxml::write(&document.root).map_err(|e| e.to_string())
-        } else {
-            let mut text = document.root.to_text("  ");
-            if document.kind == Type::Locators {
-                text = plain_brackets(&text);
-            }
-            Ok(text.into_bytes())
-        };
-        match data.and_then(|d| source.write(&d)) {
+        match document.bytes().and_then(|d| source.write(&d)) {
             Ok(()) => {
                 self.message = format!("Saved: {}", source.name());
                 document.source = source;
