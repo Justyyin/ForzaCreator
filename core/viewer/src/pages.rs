@@ -2,7 +2,7 @@
 
 use crate::{
     app::{Dialog, Shared},
-    data::{self, DOCS, GAMES, NAVIGATION, Nav, Page, STEPS, TILES},
+    data::{self, DOCS, GAMES, NAVIGATION, NAVIGATION_END, Nav, Page, STEPS, TILES},
     kit::{self, Job},
     store,
     update::{self, State},
@@ -379,6 +379,9 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
         setting(ui, icon::BROADCAST, "Live preview", "Reads models and textures again as soon as Blender, Photoshop or another program has saved them.", |ui| {
             theme::switch(ui, &mut s.live);
         });
+        setting(ui, icon::NOTE_PENCIL, "Notes for every mod", "Writes Update.md with all changes and Error.md with problems and their solution next to the mod.", |ui| {
+            theme::switch(ui, &mut s.mod_notes);
+        });
         setting(ui, icon::LIFEBUOY, "Automatic copies", "Keeps copies of unsaved changes, so they can be recovered after a crash.", |ui| {
             let mut value = s.autosave.to_string();
             let options = [("0", "Off"), ("30", "Every 30 seconds"), ("60", "Every minute"), ("300", "Every 5 minutes")];
@@ -736,6 +739,13 @@ pub fn support(ui: &mut Ui, shared: &mut Shared) {
             }
         });
         card(ui, 24, |ui| {
+            ui.label(strong("Licenses", 18.0));
+            caption(ui, "The projects and libraries ForzaCreator is built on, with their authors.", 13.0);
+            if theme::link(ui, "Third-party licenses", 14.0).clicked() {
+                shared.dialog = Some(crate::app::Dialog::Licenses);
+            }
+        });
+        card(ui, 24, |ui| {
             ui.label(strong("Report a problem", 18.0));
             caption(ui, "Every file is copied to the backup folder before it is changed for the first time in a session.", 13.0);
             ui.horizontal(|ui| {
@@ -906,7 +916,7 @@ pub fn not_ready(ui: &mut Ui, page: Page) {
 
 /// Pages of a menu group, for the bar at the top.
 pub fn all_pages() -> impl Iterator<Item = Page> {
-    NAVIGATION.iter().flat_map(|n| match n {
+    NAVIGATION.iter().chain(NAVIGATION_END).flat_map(|n| match n {
         Nav::Item(page) => std::slice::from_ref(page).iter().copied(),
         Nav::Group { pages, .. } => pages.iter().copied(),
     })

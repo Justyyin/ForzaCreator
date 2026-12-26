@@ -298,6 +298,8 @@ impl WheelPage {
                     let _ = std::fs::create_dir_all(folder());
                     let _ = kit::write_file(&folder().join("history.json"), text.as_bytes());
                 }
+                let line = format!("- Rim `{}` built in place of {}: {} vertices", self.history[0].source, self.history[0].target, package.vertices);
+                crate::journal::made(&conversion.output, &[line]);
                 shared.saved(&conversion.output);
                 let notes = package.notes.join(" ");
                 shared.status = format!("Converted with {} vertices. {notes}", package.vertices);

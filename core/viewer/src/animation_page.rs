@@ -84,6 +84,9 @@ fn save(car: &Car, target: &Path) -> Result<(), String> {
                 .and_then(|()| std::fs::rename(&unfinished, target).map_err(|e| e.to_string()));
             if result.is_err() {
                 let _ = std::fs::remove_file(&unfinished);
+            } else {
+                let old = car.source.read().ok();
+                crate::journal::made(target, &crate::journal::change(entry, old.as_deref(), Some(&data)));
             }
             result
         }

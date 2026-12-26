@@ -250,7 +250,12 @@ impl ZipPage {
         self.start(ctx, &format!("Replacing {name}…"), move || {
             let data = std::fs::read(&file)?;
             store::backup(&path).map_err(Error)?;
-            zip_write::replace(&path, &name, &data)?;
+            let before = crate::journal::before_entry(&path, &name);
+            let result = zip_write::replace(&path, &name, &data);
+            if let Some(before) = before {
+                before.done(&data, &result.as_ref().map(|_| ()).map_err(|e| e.0.clone()));
+            }
+            result?;
             Ok(Finished::Reload(path, format!("Replaced {name}.")))
         });
     }
@@ -272,7 +277,11 @@ impl ZipPage {
         };
         self.start(ctx, "Creating Zip...", move || {
             let files = zip_write::collect(&files)?;
+            let there = path.exists();
             zip_write::create_with(&path, &files, packing)?;
+            let mut lines = vec![format!("- {} the ZIP from {} files", if there { "Built again" } else { "Built" }, files.len())];
+            lines.extend(files.iter().take(200).map(|f| format!("  - `{}`", f.1)));
+            crate::journal::made(&path, &lines);
             Ok(Finished::Message(format!("Zip Created Successfully! {}", path.display())))
         });
     }

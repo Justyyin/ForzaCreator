@@ -2,6 +2,7 @@
 
 use crate::{
     app::Shared,
+    journal,
     cli::target_path,
     creator_page::{self, Recipe},
     data::Page,
@@ -14,6 +15,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
 use forzacreator_formats::{
+    autocarbin, carbin::Scene,
     builder::Game,
     codec::Guid,
     convert::TARGETS,
@@ -54,6 +56,10 @@ struct Part {
     format: Option<u32>,
 }
 
+fn no() -> bool {
+    false
+}
+
 fn yes() -> bool {
     true
 }
@@ -71,12 +77,15 @@ struct Project {
     /// ZIP or folder that is written
     output: Option<PathBuf>,
     as_folder: bool,
+    /// Enter new models into the carbin of the car. Off for projects made before this existed
+    #[serde(default = "no")]
+    auto_carbin: bool,
     parts: Vec<Part>,
 }
 
 impl Default for Project {
     fn default() -> Self {
-        Self { version: 1, name: "My mod".into(), game: "FH6".into(), notes: String::new(), base: None, output: None, as_folder: false, parts: Vec::new() }
+        Self { version: 1, name: "My mod".into(), game: "FH6".into(), notes: String::new(), base: None, output: None, as_folder: false, auto_carbin: true, parts: Vec::new() }
     }
 }
 
@@ -163,19 +172,99 @@ fn build(p: &Project, work: &Path, game_folder: Option<&Path>, log: &Mutex<Vec<L
     if files.is_empty() {
         return Err("The project has no files yet".into());
     }
+    if p.auto_carbin {
+        fill_carbin(p, base.as_ref(), &mut files, &say)?;
+    }
+    let lines = journal::quiet(|| write_mod(p, base.as_ref(), &output, work, &files))?;
+    let report = validate::run(&output, Some(p.game()), game_folder, &mut |_, _, _| true);
+    for f in report.findings.iter().filter(|f| f.severity != Severity::Info) {
+        say(Some(f.severity), format!("{}: {}", f.file, f.message));
+    }
+    journal::update(&output, &lines);
+    let problems: Vec<_> = report.findings.iter().filter_map(journal::Entry::finding).collect();
+    journal::errors(&output, &problems, false);
+    Ok(output)
+}
+
+/// Enters the models of the project into the carbin of the car.
+fn fill_carbin(p: &Project, base: Option<&Archive>, files: &mut Vec<(String, Vec<u8>)>, say: &impl Fn(Option<Severity>, String)) -> Result<(), String> {
+    let is = |name: &str, end: &str| name.to_lowercase().ends_with(end);
+    let models: Vec<autocarbin::File> =
+        files.iter().filter(|f| is(&f.0, ".modelbin")).map(|f| autocarbin::File { path: f.0.clone(), data: f.1.clone() }).collect();
+    if models.is_empty() {
+        return Ok(());
+    }
+    let own = files.iter().position(|f| is(&f.0, ".carbin"));
+    let (name, data) = if let Some(i) = own {
+        files[i].clone()
+    } else if let Some((base, entry)) = base.and_then(|b| Some((b, b.entries.iter().find(|e| is(&e.name, ".carbin"))?))) {
+        (entry.name.clone(), base.extract(entry).map_err(|e| format!("{}: {e}", entry.name))?)
+    } else {
+        // Without a car the mod only holds single parts.
+        return Ok(());
+    };
+    let scene = match Scene::parse(&data) {
+        Ok(scene) => scene,
+        Err(e) => {
+            say(Some(Severity::Warning), format!("Auto Carbin: {name} was left as it is. {e}"));
+            return Ok(());
+        }
+    };
+    let filled = autocarbin::build(Some(scene), &p.name, 0, &models).map_err(|e| format!("Auto Carbin: {e}"))?;
+    for (model, part) in &filled.added {
+        say(None, format!("Auto Carbin: {model} was added to {part}"));
+    }
+    for (model, what) in &filled.updated {
+        say(None, format!("Auto Carbin: {model}, {what}"));
+    }
+    for (model, why) in &filled.skipped {
+        say(Some(Severity::Warning), format!("Auto Carbin: {model} was left out. {why}"));
+    }
+    if filled.changed() {
+        let data = filled.scene.write().map_err(|e| format!("Auto Carbin: {e}"))?;
+        match own {
+            Some(i) => files[i].1 = data,
+            None => files.push((name, data)),
+        }
+    }
+    Ok(())
+}
+
+/// Writes the ZIP or folder. Returns what differs from the last build, or from the original car at the first one.
+fn write_mod(p: &Project, base: Option<&Archive>, output: &Path, work: &Path, files: &[(String, Vec<u8>)]) -> Result<Vec<String>, String> {
+    let before = if p.as_folder { None } else { Archive::open(output).ok() };
+    let old = |archive: Option<&Archive>, name: &str| archive.and_then(|a| a.extract(a.find(name)?).ok());
+    let mut lines = Vec::new();
+    for (name, data) in files {
+        let was = if p.as_folder { std::fs::read(target_path(output, name)?).ok() } else { old(before.as_ref().or(base), name) };
+        lines.extend(journal::change(name, was.as_deref(), Some(data)));
+    }
+    if let Some(before) = &before {
+        let stays = |name: &str| files.iter().any(|f| f.0.eq_ignore_ascii_case(name)) || base.is_some_and(|b| b.find(name).is_some());
+        let gone = before.entries.iter().filter(|e| !e.name.ends_with('/') && !stays(&e.name));
+        lines.extend(gone.map(|e| format!("- Removed `{}`", e.name)));
+        // Files taken out of the project are those of the original again.
+        let back = before.entries.iter().filter(|e| !files.iter().any(|f| f.0.eq_ignore_ascii_case(&e.name)));
+        for entry in back {
+            if let Some(original) = base.and_then(|b| b.find(&entry.name)).filter(|o| o.crc != entry.crc) {
+                lines.push(format!("- `{}` is the original again", original.name));
+            }
+        }
+    }
+    drop(before);
     if p.as_folder {
-        for (name, data) in &files {
-            let path = target_path(&output, name)?;
-            std::fs::create_dir_all(path.parent().unwrap_or(&output)).map_err(|e| e.to_string())?;
+        for (name, data) in files {
+            let path = target_path(output, name)?;
+            std::fs::create_dir_all(path.parent().unwrap_or(output)).map_err(|e| e.to_string())?;
             kit::write_file(&path, data)?;
         }
     } else {
         if output.exists() {
-            store::backup(&output)?;
+            store::backup(output)?;
         }
         std::fs::create_dir_all(output.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
         if let Some(base) = &p.base {
-            zip_write::rebuild(base, &output, &files).map_err(|e| e.to_string())?;
+            zip_write::rebuild(base, output, files).map_err(|e| e.to_string())?;
         } else {
             let mut list = Vec::new();
             for (i, (name, data)) in files.iter().enumerate() {
@@ -183,14 +272,10 @@ fn build(p: &Project, work: &Path, game_folder: Option<&Path>, log: &Mutex<Vec<L
                 std::fs::write(&path, data).map_err(|e| e.to_string())?;
                 list.push((path, name.clone()));
             }
-            zip_write::create_with(&output, &list, Packing::Store).map_err(|e| e.to_string())?;
+            zip_write::create_with(output, &list, Packing::Store).map_err(|e| e.to_string())?;
         }
     }
-    let report = validate::run(&output, Some(p.game()), game_folder, &mut |_, _, _| true);
-    for f in report.findings.iter().filter(|f| f.severity != Severity::Info) {
-        say(Some(f.severity), format!("{}: {}", f.file, f.message));
-    }
-    Ok(output)
+    Ok(lines)
 }
 
 struct Open {
@@ -362,6 +447,9 @@ impl ProjectPage {
             let result = build(&project, &work, folder.as_deref(), &log);
             // Only this folder was made here.
             let _ = std::fs::remove_dir_all(&work);
+            if let (Err(e), Some(output)) = (&result, &project.output) {
+                journal::errors(output, &[journal::Entry::failure(e, "")], true);
+            }
             result
         }));
     }
@@ -415,7 +503,12 @@ impl ProjectPage {
                     shared.open_in(Page::Viewer, result.clone());
                 }
                 if command(ui, icon::PULSE, "Open in Mod Validator", "All findings with their explanation", idle) {
-                    shared.open_in(Page::ModValidator, result);
+                    shared.open_in(Page::ModValidator, result.clone());
+                }
+                for (note, hint) in journal::files(&result).iter().zip(["All changes of this mod", "Problems of this mod and their solution"]) {
+                    if note.is_file() && command(ui, icon::NOTE, &kit::file_name(note), hint, idle) {
+                        (shared.platform.open)(note.as_ref());
+                    }
                 }
             }
             if !idle {
@@ -458,6 +551,7 @@ impl ProjectPage {
                 open.entries.clear();
             }
         });
+        ui.checkbox(&mut p.auto_carbin, "Auto Carbin").on_hover_text("Enters the models of this project into the carbin of the car: new ones are added, material lists and paths corrected");
         kit::heading(ui, "Result");
         ui.add_enabled_ui(p.base.is_none(), |ui| {
             if ui.checkbox(&mut p.as_folder, "Folder instead of a ZIP").changed() {
@@ -660,6 +754,21 @@ mod tests {
         let texture = Texture::parse(&read("textures/Paint.swatchbin")).unwrap();
         assert!(Guid::parse(&texture.details.unwrap().guid) == Some(guid));
         assert!(!forzacreator_formats::model::parse(&read("scene/exterior/hood.modelbin")).unwrap().meshes.is_empty());
+
+        // The second build names only what changed since the first one.
+        let car = std::fs::read(format!("{}/../formats/tests/data/scene_fh6.carbin", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        std::fs::write(file("car.carbin"), &car).unwrap();
+        zip_write::create(&file("car2.zip"), &[entry("car.carbin", "scene/car.carbin"), entry("notes.txt", "notes.txt")]).unwrap();
+        let mut second = Project { base: Some(file("car2.zip")), output: Some(file("mod2.zip")), ..open.project.clone() };
+        build(&second, &file("work"), None, &log).unwrap();
+        let read = |name: &str| { let a = Archive::open(&file("mod2.zip")).unwrap(); a.extract(a.find(name).unwrap()).unwrap() };
+        let filled = Scene::parse(&read("scene/car.carbin")).unwrap();
+        assert!(filled.models().any(|m| m.path.ends_with("\\scene\\exterior\\hood.modelbin")));
+        second.parts.remove(1);
+        let base = Archive::open(&file("car2.zip")).unwrap();
+        let rest = vec![("scene/exterior/hood.modelbin".to_owned(), read("scene/exterior/hood.modelbin"))];
+        let lines = write_mod(&second, Some(&base), &file("mod2.zip"), &file("work"), &rest).unwrap();
+        assert_eq!(lines, ["- Removed `textures/Paint.swatchbin`", "- `scene/car.carbin` is the original again"]);
 
         // Never over the original, and never outside of the mod
         let mut wrong = open.project.clone();

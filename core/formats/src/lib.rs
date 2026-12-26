@@ -1,6 +1,7 @@
 //! File formats of the ForzaTech engine, ported from ForzaTech Studio (C#).
 //! No GUI, no GPU and no platform code lives here.
 
+pub mod autocarbin;
 pub mod assets;
 pub mod builder;
 pub mod animation;

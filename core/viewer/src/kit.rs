@@ -2,7 +2,7 @@
 
 use crate::{
     app::Shared,
-    store,
+    journal, store,
     theme::{self, Kind, button, palette, strong},
 };
 use eframe::egui::{self, Align2, ScrollArea, FontId, Key, Modifiers, Response, RichText, Sense, Ui, pos2, vec2};
@@ -255,7 +255,8 @@ impl Source {
             Source::File(path) => write_file(path, data),
             Source::Zip(path, entry) => {
                 store::backup(path)?;
-                zip_write::replace(path, entry, data).map_err(|e| {
+                let before = journal::before_entry(path, entry);
+                let result = zip_write::replace(path, entry, data).map_err(|e| {
                     let text = e.to_string();
                     if text.contains("method 21") {
                         return format!(
@@ -265,7 +266,11 @@ impl Source {
                         );
                     }
                     text
-                })
+                });
+                if let Some(before) = before {
+                    before.done(data, &result);
+                }
+                result
             }
         }
     }
@@ -280,11 +285,16 @@ pub fn write_file(path: &Path, data: &[u8]) -> Result<(), String> {
     if path.exists() {
         store::backup(path)?;
     }
+    let before = journal::before_file(path);
     let temporary = path.with_file_name(format!(".{}.{}.tmp", file_name(path), std::process::id()));
-    std::fs::write(&temporary, data).and_then(|()| std::fs::rename(&temporary, path)).map_err(|e| {
+    let result = std::fs::write(&temporary, data).and_then(|()| std::fs::rename(&temporary, path)).map_err(|e| {
         let _ = std::fs::remove_file(&temporary);
         format!("{}: {e}", path.display())
-    })
+    });
+    if let Some(before) = before {
+        before.done(data, &result);
+    }
+    result
 }
 
 pub fn pick(label: &str, extensions: &[&str]) -> Option<PathBuf> {

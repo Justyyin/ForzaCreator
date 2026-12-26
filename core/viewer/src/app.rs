@@ -16,7 +16,7 @@ use crate::{
     animation_page::AnimationPage,
     merge_page::MergePage,
     save_page::SavePage,
-    data::{self, NAVIGATION, Nav, Page, SHORTCUTS},
+    data::{self, NAVIGATION, NAVIGATION_END, Nav, Page, SHORTCUTS},
     fxb_page::FxbPage,
     kit::{Job, ToolPage},
     lights_page::LightsPage,
@@ -65,7 +65,6 @@ pub enum Dialog {
     Changelog,
     Shortcuts { filter: String },
     Discord,
-    Credits,
     Licenses,
     Update,
     Error(String),
@@ -481,7 +480,7 @@ impl App {
         self.search_box(ui, compact);
         ui.add_space(6.0);
 
-        let footer = 4.0 * NAV_ROW + 13.0;
+        let footer = (3 + NAVIGATION_END.len()) as f32 * NAV_ROW + 13.0;
         let height = ui.available_height() - footer;
         ScrollArea::vertical().max_height(height).auto_shrink(false).show(ui, |ui| {
             for entry in NAVIGATION {
@@ -493,15 +492,7 @@ impl App {
                         let response = nav_item(ui, symbol, title, 0, compact, compact && inside, Some(open));
                         let response = response.on_hover_text(*hint);
                         if compact {
-                            egui::Popup::menu(&response).align(egui::RectAlign::RIGHT_START).show(|ui| {
-                                for page in *pages {
-                                    let tool = page.tool();
-                                    if theme::menu_item(ui, tool.icon, tool.title).clicked() {
-                                        self.shared.go(*page);
-                                        ui.close();
-                                    }
-                                }
-                            });
+                            self.beside(&response, pages);
                             continue;
                         }
                         if response.clicked() && !self.closed_groups.remove(title) {
@@ -517,14 +508,25 @@ impl App {
 
         theme::line(ui);
         ui.add_space(4.0);
+        for entry in NAVIGATION_END {
+            match entry {
+                Nav::Item(page) => self.page_item(ui, *page, 0, compact),
+                // There is no room to unfold here, so the pages appear beside it.
+                Nav::Group { title, icon: symbol, hint, pages } => {
+                    let response = nav_item(ui, symbol, title, 0, compact, pages.contains(&self.page), None).on_hover_text(*hint);
+                    if !compact {
+                        let at = response.rect.right_center() - vec2(18.0, 0.0);
+                        ui.painter().text(at, Align2::CENTER_CENTER, icon::CARET_RIGHT, FontId::proportional(12.0), p.secondary);
+                    }
+                    self.beside(&response, pages);
+                }
+            }
+        }
         if nav_item(ui, icon::DISCORD_LOGO, "Discord", 0, compact, false, None).clicked() {
             self.shared.dialog = Some(Dialog::Discord);
         }
         if nav_item(ui, icon::CLOCK_COUNTER_CLOCKWISE, "Change Logs", 0, compact, false, None).clicked() {
             self.shared.dialog = Some(Dialog::Changelog);
-        }
-        if nav_item(ui, icon::ARROW_SQUARE_OUT, "Credits", 0, compact, false, None).clicked() {
-            self.shared.dialog = Some(Dialog::Credits);
         }
         let selected = matches!(self.page, Page::Settings | Page::Setup);
         let response = nav_item(ui, icon::GEAR, "Settings", 0, compact, selected, None);
@@ -536,6 +538,19 @@ impl App {
         if response.clicked() {
             self.shared.go(Page::Settings);
         }
+    }
+
+    /// Menu with pages to the right of an entry
+    fn beside(&mut self, response: &egui::Response, pages: &[Page]) {
+        egui::Popup::menu(response).align(egui::RectAlign::RIGHT_START).show(|ui| {
+            for page in pages {
+                let tool = page.tool();
+                if theme::menu_item(ui, tool.icon, tool.title).clicked() {
+                    self.shared.go(*page);
+                    ui.close();
+                }
+            }
+        });
     }
 
     fn page_item(&mut self, ui: &mut Ui, page: Page, level: usize, compact: bool) {
@@ -559,7 +574,7 @@ impl App {
         ScrollArea::horizontal().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_height(40.0);
-                for entry in NAVIGATION {
+                for entry in NAVIGATION.iter().chain(NAVIGATION_END) {
                     match entry {
                         Nav::Item(page) => {
                             let tool = page.tool();
@@ -753,7 +768,6 @@ impl App {
                 keep = !pages::update_actions(ui, shared);
             }
             Dialog::Licenses => keep = !window(ui, "Third-party licenses", 640.0, licenses),
-            Dialog::Credits => keep = !window(ui, "Credits", 400.0, |ui| credits(ui, shared)),
             Dialog::Error(text) => {
                 keep = !window(ui, "This did not work", 460.0, |ui| {
                     ui.add(egui::Label::new(text.as_str()).wrap().selectable(true));
@@ -1049,20 +1063,6 @@ fn shortcuts(ui: &mut Ui, filter: &mut String) {
     });
 }
 
-fn credits(ui: &mut Ui, shared: &mut Shared) {
-    ui.label(strong("Justyn", 20.0));
-    ui.label("Developer of ForzaCreator");
-    for url in ["https://github.com/Justyyin", data::WEBSITE] {
-        if theme::link(ui, url, 14.0).clicked() {
-            shared.open_url(url);
-        }
-    }
-    ui.add_space(8.0);
-    if theme::link(ui, "Third-party licenses", 12.0).clicked() {
-        shared.dialog = Some(Dialog::Licenses);
-    }
-}
-
 fn licenses(ui: &mut Ui) {
     ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1107,6 +1107,9 @@ impl App {
         let ctx = ui.ctx().clone();
         theme::apply(&ctx, &self.shared.settings.theme, &self.shared.settings.accent);
         self.viewer.receive(&ctx, &mut self.shared);
+        if let Some(text) = crate::journal::problem() {
+            self.shared.status = text;
+        }
         if self.shared.updater.poll(&self.shared.settings.skipped_version) {
             self.update_waiting = true;
         }

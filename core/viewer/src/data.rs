@@ -226,6 +226,10 @@ pub const NAVIGATION: &[Nav] = &[
     Nav::Item(Page::Bxml),
     Nav::Item(Page::CarSceneXml),
     Nav::Item(Page::StringTables),
+];
+
+/// Entries at the lower end of the list, above Discord and Settings
+pub const NAVIGATION_END: &[Nav] = &[
     Nav::Group {
         title: "Help",
         icon: icon::QUESTION,
@@ -365,7 +369,7 @@ mod tests {
 
     #[test]
     fn every_menu_page_has_a_tool() {
-        for entry in NAVIGATION {
+        for entry in NAVIGATION.iter().chain(NAVIGATION_END) {
             match entry {
                 Nav::Item(page) => assert!(!page.tool().title.is_empty()),
                 Nav::Group { pages, .. } => pages.iter().for_each(|p| assert!(!p.tool().title.is_empty())),

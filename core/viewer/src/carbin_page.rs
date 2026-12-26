@@ -8,7 +8,9 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
+use crate::carbin_auto::{self, Answer, Auto};
 use forzacreator_formats::{
+    autocarbin::assembly_name,
     bundle::{Bundle, tag},
     carbin::{
         AoMap, Bounds, DRAW_GROUPS, Effects, GAMES, LODS, Model, PART_TYPES, Part, Scene, Series, SharedModel, UpgradablePart,
@@ -67,6 +69,7 @@ pub struct CarbinPage {
     find: String,
     message: String,
     question: Option<Question>,
+    auto: Option<Auto>,
     /// Folder chosen for all remaining models of one selection
     folder: Option<String>,
 }
@@ -178,15 +181,6 @@ fn common_folder<'a>(models: impl Iterator<Item = &'a Model>) -> Option<String> 
     counts.into_iter().max_by_key(|c| c.1).map(|c| c.0)
 }
 
-/// Name of the group a file belongs to: without the LOD letter at the end.
-fn assembly_name(file: &str) -> String {
-    let stem = file.rsplit_once('.').map_or(file, |s| s.0);
-    match stem.rsplit_once('_') {
-        Some((name, end)) if !name.is_empty() && end.len() == 1 => name.into(),
-        _ => stem.into(),
-    }
-}
-
 /// "Game:\Media\..." if the file lies in an unpacked game folder.
 fn game_path(path: &std::path::Path) -> Option<String> {
     let text = path.to_string_lossy().replace('/', "\\");
@@ -219,6 +213,7 @@ impl ToolPage for CarbinPage {
     }
 
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        self.finish_auto(&ui.ctx().clone(), shared);
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             self.commands(ui, shared);
             if self.files.is_empty() {
@@ -256,6 +251,13 @@ impl ToolPage for CarbinPage {
             }
         });
         self.questions(ui, shared);
+    }
+
+    #[cfg(test)]
+    fn demo(&mut self, _what: &str) {
+        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("auto") {
+            self.auto = Some(Auto::demo(std::env::var("FORZACREATOR_AUTO").unwrap().into()));
+        }
     }
 }
 
@@ -434,6 +436,34 @@ impl CarbinPage {
         }
     }
 
+    /// Takes the result of Auto Carbin over as an unsaved change.
+    fn finish_auto(&mut self, ctx: &eframe::egui::Context, shared: &mut Shared) {
+        let Some(answer) = self.auto.as_mut().and_then(|a| a.show(ctx)) else { return };
+        match answer {
+            Answer::Closed => self.auto = None,
+            Answer::Failed(e) => {
+                self.auto = None;
+                shared.error(e);
+            }
+            Answer::Open(source, base, scene, text) => {
+                self.auto = None;
+                if let Some(i) = self.files.iter().position(|f| f.source == source) {
+                    if self.files[i].history.dirty {
+                        return shared.error(format!("{} is open with unsaved changes. Save or close it, then try again.", source.name()));
+                    }
+                    self.files.remove(i);
+                }
+                self.add(source, base.map_or_else(Scene::new, |b| *b));
+                if let Some(file) = self.files.last_mut() {
+                    (file.target, file.scene_name) = (scene.game(), scene.media_name.clone());
+                    file.scene = *scene;
+                    file.history.changed(&file.scene, "");
+                }
+                self.message = format!("Auto Carbin: {text}. Not saved yet.");
+            }
+        }
+    }
+
     fn close(&mut self, i: usize) {
         self.files.remove(i);
         self.active = self.active.min(self.files.len().saturating_sub(1));
@@ -486,6 +516,9 @@ impl CarbinPage {
             let hint = "Save the carbin under a new name or location (Ctrl+Shift+S)";
             if command(ui, icon::FLOPPY_DISK_BACK, "Save As", hint, loaded) || keys.save_as {
                 self.save(shared, true);
+            }
+            if let Some(path) = carbin_auto::buttons(ui) {
+                self.auto = Some(Auto::start(ui.ctx(), path));
             }
             let on_disk = self.files.get(self.active).is_some_and(|f| !f.source.is_new());
             if command(ui, icon::ARROWS_CLOCKWISE, "Reload", "Reload current file from disk", on_disk) {

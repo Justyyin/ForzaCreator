@@ -35,6 +35,8 @@ pub struct Settings {
     pub livery_shapes: String,
     /// Folder with pictures of the cars, instead of the ones of the game
     pub thumbnails: String,
+    /// Write Update.md and Error.md next to every mod
+    pub mod_notes: bool,
     /// Obsidian vault for notes; empty for none
     pub vault: String,
     /// Write down saved files in the vault
@@ -74,6 +76,7 @@ impl Default for Settings {
             default_game: String::new(),
             livery_shapes: String::new(),
             thumbnails: String::new(),
+            mod_notes: true,
             vault: String::new(),
             vault_log: true,
             assistants: BTreeMap::new(),
