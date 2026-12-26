@@ -94,6 +94,11 @@ impl Stage {
         self.frame = true;
     }
 
+    /// Leaves the camera where it was put.
+    pub fn keep_camera(&mut self) {
+        self.frame = false;
+    }
+
     pub fn clear(&mut self) {
         self.view = None;
     }

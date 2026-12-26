@@ -114,6 +114,10 @@ pub struct WheelPage {
     frame: bool,
     library: Vec<Info>,
     library_folder: Option<PathBuf>,
+    /// Rims of Forza Horizon 5, and if they are shown
+    older: Vec<Info>,
+    older_folder: Option<PathBuf>,
+    show_older: bool,
     searched: bool,
     filter: String,
     converting: Option<Conversion>,
@@ -141,6 +145,9 @@ impl Default for WheelPage {
             frame: false,
             library: Vec::new(),
             library_folder: None,
+            older: Vec::new(),
+            older_folder: None,
+            show_older: false,
             searched: false,
             filter: String::new(),
             converting: None,
@@ -226,7 +233,8 @@ impl WheelPage {
 
     /// Shows a rim of the game, a wheel model or the wheels of a car.
     fn view(&mut self, ctx: &egui::Context, shared: &Shared, name: String, path: PathBuf) {
-        let game = shared.settings.game_paths.get("FH6").filter(|p| !p.is_empty()).map(PathBuf::from);
+        let older = self.older_folder.as_ref().is_some_and(|f| path.starts_with(f));
+        let game = shared.settings.game_paths.get(if older { "FH5" } else { "FH6" }).filter(|p| !p.is_empty()).map(PathBuf::from);
         let job = Job::start(ctx, move || {
             loader::load_with(&path, game.as_deref(), &|_| {}).map_err(|e| format!("{}: {e}", kit::file_name(&path)))
         });
@@ -241,7 +249,7 @@ impl WheelPage {
                 let view = View::new(loaded, self.stage.options.clone());
                 let wheels = view.wheels();
                 if wheels.is_empty() {
-                    return shared.error(format!("{name} holds no rim of Forza Horizon 6."));
+                    return shared.error(format!("{name} holds no rim."));
                 }
                 self.stage.show_loaded(view.loaded);
                 self.viewing = Some(Viewing { name, wheels, active: 0 });
@@ -357,6 +365,22 @@ impl WheelPage {
     fn edit_stock(&mut self, shared: &mut Shared, info: &Info) {
         let read = Stock::load(info).and_then(|stock| Ok((forzacreator_formats::model::parse(&stock.modelbin)?, stock)));
         match read {
+            // One of Forza Horizon 5 becomes a new rim for Forza Horizon 6, in place of its namesake if there is one.
+            Ok((model, _)) if self.older.contains(info) => {
+                let same = self.library.iter().find(|i| i.name.eq_ignore_ascii_case(&info.name)).and_then(|i| Stock::load(i).ok());
+                self.add(Wheel {
+                    name: info.name.clone(),
+                    path: None,
+                    source: rim::from_stock(&model),
+                    axis: Axis::X,
+                    flip: false,
+                    split: false,
+                    settings: Settings::default(),
+                    target: same.map(Arc::new),
+                    analysis: None,
+                    result: None,
+                });
+            }
             Ok((model, stock)) => self.add(Wheel {
                 name: info.name.clone(),
                 path: None,
@@ -435,6 +459,11 @@ impl WheelPage {
     fn find_library(&mut self, shared: &Shared) {
         let game = shared.settings.game_paths.get("FH6").map(PathBuf::from);
         let wheels = game.as_deref().and_then(library::folder);
+        let older = shared.settings.game_paths.get("FH5").map(PathBuf::from).as_deref().and_then(library::folder);
+        if !self.searched || older != self.older_folder {
+            self.older = older.as_deref().map(library::scan).unwrap_or_default();
+            self.older_folder = older;
+        }
         if !self.searched || wheels != self.library_folder {
             self.library = wheels.as_deref().map(library::scan).unwrap_or_default();
             (self.library_folder, self.searched) = (wheels, true);
@@ -532,12 +561,24 @@ impl WheelPage {
         }
         ui.add_space(6.0);
         ui.label(strong("Rims of the game", 15.0));
-        if self.library.is_empty() {
-            caption(ui, "Set the Forza Horizon 6 folder to see the stock rims and to install a wheel. A single rim ZIP can be chosen too.", 12.0);
+        ui.horizontal(|ui| {
+            for (older, name) in [(false, "Forza Horizon 6"), (true, "Forza Horizon 5")] {
+                ui.selectable_value(&mut self.show_older, older, name);
+            }
+        });
+        let older = self.show_older;
+        if if older { self.older.is_empty() } else { self.library.is_empty() } {
+            let text = if older {
+                "Set the Forza Horizon 5 folder to see all its rims in 3D and to bring them to Forza Horizon 6."
+            } else {
+                "Set the Forza Horizon 6 folder to see the rims in 3D and to install a wheel. A single rim ZIP can be chosen too."
+            };
+            caption(ui, text, 12.0);
             if theme::button(ui, icon::GEAR, "Set up game folders", Kind::Standard).clicked() {
                 shared.go(Page::Setup);
             }
-        } else {
+        }
+        if !older || !self.older.is_empty() {
             kit::search_field(ui, &mut self.filter, "Search a rim");
         }
         if !self.wheels.is_empty()
@@ -549,9 +590,19 @@ impl WheelPage {
         }
         let filter = self.filter.to_lowercase();
         let fits = |i: &&Info| filter.split_whitespace().all(|w| i.name.to_lowercase().contains(w));
-        let shown: Vec<Info> = self.library.iter().filter(fits).cloned().collect();
+        if !older && self.library.is_empty() {
+            // Without the game there are only the names.
+            let names: Vec<&str> = library::names().filter(|n| filter.split_whitespace().all(|w| n.to_lowercase().contains(w))).collect();
+            ScrollArea::vertical().id_salt("rim-names").auto_shrink(false).show_rows(ui, 20.0, names.len(), |ui, rows| {
+                for name in &names[rows] {
+                    ui.label(RichText::new(*name).size(12.0).color(theme::palette(ui).secondary));
+                }
+            });
+            return;
+        }
+        let shown: Vec<Info> = if older { &self.older } else { &self.library }.iter().filter(fits).cloned().collect();
         let mut action = None;
-        let game = shared.settings.game_paths.get("FH6").map(PathBuf::from);
+        let game = shared.settings.game_paths.get(if older { "FH5" } else { "FH6" }).map(PathBuf::from);
         ScrollArea::vertical().id_salt("rims").auto_shrink(false).show_rows(ui, 48.0, shown.len(), |ui, rows| {
             for info in &shown[rows] {
                 ui.horizontal(|ui| {
@@ -565,11 +616,11 @@ impl WheelPage {
                         action = Some((info.clone(), Pick::Show));
                     }
                     let target = self.wheels.get(self.active).and_then(|w| w.target.as_ref()).is_some_and(|t| t.info == *info);
-                    if ui.selectable_label(target, &info.name).on_hover_text(if self.wheels.is_empty() { "Show this rim in 3D" } else { "Replace this rim" }).clicked() {
-                        action = Some((info.clone(), if self.wheels.is_empty() { Pick::Show } else { Pick::Target }));
+                    if ui.selectable_label(target, &info.name).on_hover_text(if self.wheels.is_empty() || older { "Show this rim in 3D" } else { "Replace this rim" }).clicked() {
+                        action = Some((info.clone(), if self.wheels.is_empty() || older { Pick::Show } else { Pick::Target }));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if theme::sized_button(ui, icon::PENCIL_SIMPLE, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Edit this rim").clicked() {
+                        if theme::sized_button(ui, icon::PENCIL_SIMPLE, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text(if older { "Bring this rim to Forza Horizon 6" } else { "Edit this rim" }).clicked() {
                             action = Some((info.clone(), Pick::Edit));
                         }
                         if theme::sized_button(ui, icon::EYE, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Show this rim in 3D").clicked() {

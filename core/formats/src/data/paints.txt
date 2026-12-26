@@ -1,0 +1,1019 @@
+shop|usercustomizable/aluminumbrushed|Aluminum, brushed|F5F6F6|brushed|53A946B6,8467AAA4
+shop|usercustomizable/aluminumpolished|Aluminum, polished|F5F6F6|chrome|53A946B6,8467AAA4
+shop|usercustomizable/aluminumsemigloss|Aluminum, semi gloss|F5F6F6|metal|53A946B6,8467AAA4
+shop|usercustomizable/brassbrushed|Brass, brushed|D5B87A|brushed|53A946B6,8467AAA4
+shop|usercustomizable/brasspolished|Brass, polished|D5B87A|chrome|53A946B6,8467AAA4
+shop|usercustomizable/brasssemigloss|Brass, semi gloss|D5B87A|metal|53A946B6,8467AAA4
+shop|usercustomizable/camoclassicdesertmatte|Camouflage desert, matte|B79B6E|camo|
+shop|usercustomizable/camoclassicdesertpolished|Camouflage desert, polished|B79B6E|camo|
+shop|usercustomizable/camoclassicsnowmatte|Camouflage snow, matte|D9DEE0|camo|
+shop|usercustomizable/camoclassicsnowpolished|Camouflage snow, polished|D9DEE0|camo|
+shop|usercustomizable/camoclassicwoodlandmatte|Camouflage woodland, matte|5E6340|camo|
+shop|usercustomizable/camoclassicwoodlandpolished|Camouflage woodland, polished|5E6340|camo|
+shop|usercustomizable/camodigitaldesertmatte|Digital camouflage desert, matte|B79B6E|camo|
+shop|usercustomizable/camodigitaldesertpolished|Digital camouflage desert, polished|B79B6E|camo|
+shop|usercustomizable/camodigitalsnowmatte|Digital camouflage snow, matte|D9DEE0|camo|
+shop|usercustomizable/camodigitalsnowpolished|Digital camouflage snow, polished|D9DEE0|camo|
+shop|usercustomizable/camodigitalwoodlandmatte|Digital camouflage woodland, matte|5E6340|camo|
+shop|usercustomizable/camodigitalwoodlandpolished|Digital camouflage woodland, polished|5E6340|camo|
+shop|usercustomizable/camorealforestmatte|Forest camouflage, matte|5A5238|camo|
+shop|usercustomizable/camorealforestpolished|Forest camouflage, polished|5A5238|camo|
+shop|usercustomizable/camorealsnowmatte|Winter forest camouflage, matte|D9DEE0|camo|
+shop|usercustomizable/camorealsnowpolished|Winter forest camouflage, polished|D9DEE0|camo|
+shop|usercustomizable/camospyshotswirl|Spy shot, swirls|C8C8C8|camo|
+shop|usercustomizable/camospyshottriangles|Spy shot, triangles|C8C8C8|camo|
+shop|usercustomizable/candypaint|Candy|B01820|flakes|8467AAA4
+shop|usercustomizable/carbonfibermatte|Carbon fiber, matte|161616|carbon|
+shop|usercustomizable/carbonfiberpolished|Carbon fiber, polished|161616|carbon|8467AAA4
+shop|usercustomizable/carbonkevlarsquareweavematte|Carbon Kevlar, matte|4A4412|carbon|B0338A61
+shop|usercustomizable/carbonkevlarsquareweavepolished|Carbon Kevlar, polished|4A4412|carbon|B0338A61
+shop|usercustomizable/chromiumpolished|Chrome, polished|C1C2C2|chrome|53A946B6,8467AAA4
+shop|usercustomizable/copperbrushed|Copper, brushed|FACFBF|brushed|53A946B6,8467AAA4
+shop|usercustomizable/copperpolished|Copper, polished|FACFBF|chrome|53A946B6,8467AAA4
+shop|usercustomizable/coppersemigloss|Copper, semi gloss|FACFBF|metal|53A946B6,8467AAA4
+shop|usercustomizable/damascus|Damascus steel|8A8C90|metal|
+shop|usercustomizable/galvanized|Galvanized|9FA4A8|metal|
+shop|usercustomizable/goldpolished|Gold, polished|FEE19A|chrome|53A946B6,8467AAA4
+shop|usercustomizable/metalflakelarge|Metal flake, large|0DBD52|flakes|8467AAA4+F3609A32
+shop|usercustomizable/metallicglitterpaint|Glitter|1D1C1D|flakes|8467AAA4+F3609A32
+shop|usercustomizable/metallicpaint|Metallic|1C1C1E|flakes|8467AAA4+F3609A32
+shop|usercustomizable/metallicpainthighflake|Metallic, many flakes|1C1C1E|flakes|8467AAA4+F3609A32
+shop|usercustomizable/metallicpaintlowflake|Metallic, few flakes|1C1C1E|flakes|8467AAA4+F3609A32
+shop|usercustomizable/normalpaint|Paint, gloss|B01820|gloss|8467AAA4
+shop|usercustomizable/normalpaintmatte|Paint, matte|7F0000|matte|8467AAA4
+shop|usercustomizable/normalpaintsemigloss|Paint, semi gloss|7F0000|gloss|8467AAA4
+shop|usercustomizable/prismacolor_black|Prisma black|090909|flakes|
+shop|usercustomizable/prismacolor_white|Prisma white|FCF6F7|flakes|
+shop|usercustomizable/steelbrushed|Steel, brushed|C3C4C6|brushed|53A946B6,8467AAA4
+shop|usercustomizable/steeldiamondplate|Diamond plate|C3C4C6|metal|53A946B6
+shop|usercustomizable/steelpolished|Steel, polished|C3C4C6|chrome|53A946B6,8467AAA4
+shop|usercustomizable/steelsemigloss|Steel, semi gloss|C3C4C6|metal|53A946B6,8467AAA4
+shop|usercustomizable/twotonematte|Two-tone, matte|001E61|matte|8467AAA4+F3609A32
+shop|usercustomizable/twotonepolished|Two-tone, polished|001E61|flakes|8467AAA4+F3609A32
+shop|usercustomizable/twotonesemigloss|Two-tone, semi gloss|001E61|flakes|8467AAA4+F3609A32
+shop|usercustomizable/wooddarkmatte|Dark wood, matte|3A2416|wood|
+shop|usercustomizable/woodlightmatte|Light wood, matte|C39A66|wood|
+shop|usercustomizable/woodmediummatte|Medium wood, matte|7E5230|wood|
+shop|usercustomizable/zinc|Zinc|A9ADB0|metal|
+shop|metal/chrome|Chrome, mirror|C8CACC|chrome|
+shop|metal/anodizedmetal|Anodized metal|C02020|metal|53A946B6
+shop|metal/bronze|Bronze|7A5230|metal|
+shop|metal/gold|Gold, blasted|C9A24A|metal|
+shop|metal/copper|Copper, blasted|B87350|metal|
+shop|metal/titanium|Titanium|7C7A76|metal|
+shop|carbonfiber/carbonfiber|Carbon fiber, trim|161616|carbon|
+shop|wheel/wheelpaint|Rim paint of the game|2A2A2A|flakes|C0CB2820
+factory|carpaint_calibrated/3elevenyellow_met_lot|3elevenyellow, metallic (LOT)|D8A70B|flakes|
+factory|carpaint_calibrated/abarthred_solid_fia|Abarthred, solid (FIA)|AB0000|gloss|
+factory|carpaint_calibrated/abarthredclassic_solid_fia|Abarthredclassic, solid (FIA)|9C1600|gloss|
+factory|carpaint_calibrated/abyssblack_met_mcl|Abyssblack, metallic (MCL)|000B15|flakes|
+factory|carpaint_calibrated/adenred_solid_peu|Adenred, solid (PEU)|9A0000|gloss|
+factory|carpaint_calibrated/adriaticblue_met_rol|Adriaticblue, metallic (ROL)|0000B3|flakes|
+factory|carpaint_calibrated/adventuringgreen_met_por|Adventuringgreen, metallic (POR)|191D1F|flakes|
+factory|carpaint_calibrated/agategrey_met_por|Agategrey, metallic (POR)|1C1C1E|flakes|
+factory|carpaint_calibrated/airforceblue_solid_lot|Airforceblue, solid (LOT)|2D3B43|gloss|
+factory|carpaint_calibrated/aleutianosmium_met_jlr|Aleutianosmium, metallic (JLR)|97C8EE|flakes|
+factory|carpaint_calibrated/alfablack_solid_alf|Alfablack, solid (ALF)|03090B|gloss|
+factory|carpaint_calibrated/alfared_solid_alf|Alfared, solid (ALF)|800016|gloss|
+factory|carpaint_calibrated/alfawhite_solid_alf|Alfawhite, solid (ALF)|EAEDEF|gloss|
+factory|carpaint_calibrated/almandinebrown_met_bmw|Almandinebrown, metallic (BMW)|000A0E|flakes|
+factory|carpaint_calibrated/almondgreen_met_ast|Almondgreen, metallic (AST)|286463|flakes|
+factory|carpaint_calibrated/alpinegreen_met_ben|Alpinegreen, metallic (BEN)|253A32|flakes|
+factory|carpaint_calibrated/alpinewhite_solid_bmw|Alpinewhite, solid (BMW)|E7E7E1|gloss|
+factory|carpaint_calibrated/amalfiwhite_solid_aud|Amalfiwhite, solid (AUD)|D8D5C6|gloss|
+factory|carpaint_calibrated/amethyst_met_por|Amethyst, metallic (POR)|000F0D|flakes|
+factory|carpaint_calibrated/amethystblack_met_mcl|Amethystblack, metallic (MCL)|114200|flakes|
+factory|carpaint_calibrated/andalusianwhite_met_rol|Andalusianwhite, metallic (ROL)|D2D5CF|flakes|
+factory|carpaint_calibrated/anniversarywhite_mcl|Anniversarywhite, solid (MCL)|F4F6F3|gloss|
+factory|carpaint_calibrated/antharcite_met_koe|Antharcite, metallic (KOE)|000016|flakes|
+factory|carpaint_calibrated/anthracite_met_rol|Anthracite, metallic (ROL)|453F4C|flakes|
+factory|carpaint_calibrated/anthracite_met_vw|Anthracite met vw, metallic|100D10|flakes|
+factory|carpaint_calibrated/anthracite_satin_ben|Anthracite, satin (BEN)|00000D|gloss|
+factory|carpaint_calibrated/anthracitebrown_met_por|Anthracitebrown, metallic (POR)|080C11|flakes|
+factory|carpaint_calibrated/antiquegold_met_rol|Antiquegold, metallic (ROL)|816345|flakes|
+factory|carpaint_calibrated/applegreen_met_ben|Applegreen, metallic (BEN)|005F28|flakes|
+factory|carpaint_calibrated/appletreegreen_met_ast|Appletreegreen, metallic (AST)|68DA9C|flakes|
+factory|carpaint_calibrated/aquamarine_pearl_lot|Aquamarine, pearl (LOT)|3D647E|flakes|
+factory|carpaint_calibrated/aquamarineblue_met_vw|Aquamarineblue met vw, metallic|001110|flakes|
+factory|carpaint_calibrated/arabianblue_met_rol|Arabianblue, metallic (ROL)|003886|flakes|
+factory|carpaint_calibrated/arablue_pearl_aud|Arablue, pearl (AUD)|003283|flakes|
+factory|carpaint_calibrated/arancio_argos_pearl_cat|Arancio argos, pearl (CAT)|E83D00|flakes|
+factory|carpaint_calibrated/arancioargos_pearl_lam|Arancioargos, pearl (LAM)|E02F00|flakes|
+factory|carpaint_calibrated/arancioborealis_pearl_lam|Arancioborealis, pearl (LAM)|EA7000|flakes|
+factory|carpaint_calibrated/arancrioatlas_pearl_lam|Arancrioatlas, pearl (LAM)|FF8100|flakes|
+factory|carpaint_calibrated/arctica_ben|Arctica, metallic (BEN)|D1D7D9|flakes|
+factory|carpaint_calibrated/arcticgrey_met_bmw|Arcticgrey, metallic (BMW)|160E12|flakes|
+factory|carpaint_calibrated/arcticsilver_met_lot|Arcticsilver, metallic (LOT)|747E86|flakes|
+factory|carpaint_calibrated/arcticwhite_pearl_sub|Arcticwhite, pearl (SUB)|E4EAE6|flakes|
+factory|carpaint_calibrated/arcticwhite_solid_koe|Arcticwhite, solid (KOE)|F1F3F1|gloss|
+factory|carpaint_calibrated/arcticwhite_solid_rol|Arcticwhite, solid (ROL)|DBDFDD|gloss|
+factory|carpaint_calibrated/arcticwhite_solid_vw|Arcticwhite solid vw, metallic|DFE4E5|flakes|
+factory|carpaint_calibrated/ardengreen_met_ast|Ardengreen, metallic (AST)|1C1616|flakes|
+factory|carpaint_calibrated/ardentred_solid_lot|Ardentred, solid (LOT)|AB0000|gloss|
+factory|carpaint_calibrated/argent_met_bug|Argent, metallic (BUG)|A1A7AB|flakes|
+factory|carpaint_calibrated/argentoluna_met_mas|Argentoluna, metallic (MAS)|E0E5D8|flakes|
+factory|carpaint_calibrated/argentonurburgring_met_fer|Argentonurburgring, metallic (FER)|5C6162|flakes|
+factory|carpaint_calibrated/argon_met_mcl|Argon, metallic (MCL)|1E2024|flakes|
+factory|carpaint_calibrated/argusbrown_matt_aud|Argusbrown, matte (AUD)|000005|matte|
+factory|carpaint_calibrated/arizonabronze_met_ast|Arizonabronze, metallic (AST)|37373C|flakes|
+factory|carpaint_calibrated/arizonasun_met_rol|Arizonasun, metallic (ROL)|975522|flakes|
+factory|carpaint_calibrated/arubaingot_met_jlr|Arubaingot, metallic (JLR)|CECABF|flakes|
+factory|carpaint_calibrated/ascariblue_met_aud|Ascariblue, metallic (AUD)|332F94|flakes|
+factory|carpaint_calibrated/atlanticblue_met_bug|Atlanticblue, metallic (BUG)|2B0000|flakes|
+factory|carpaint_calibrated/atlanticblue_met_vw|Atlanticblue met vw, metallic|2E0007|flakes|
+factory|carpaint_calibrated/atlanticblue_pearl_sub|Atlanticblue, pearl (SUB)|62625F|flakes|
+factory|carpaint_calibrated/atlanticgray_met_bmw|Atlanticgray, metallic (BMW)|14202D|flakes|
+factory|carpaint_calibrated/atlascedar_met_bmw|Atlascedar, metallic (BMW)|181615|flakes|
+factory|carpaint_calibrated/aurorablue_met_mcl|Aurorablue, metallic (MCL)|000D00|flakes|
+factory|carpaint_calibrated/auroraflarebluepearl_met_nis|Auroraflarebluepearl, metallic (NIS)|001017|flakes|
+factory|carpaint_calibrated/aurorarossello_met_jlr|Aurorarossello, metallic (JLR)|000F0D|flakes|
+factory|carpaint_calibrated/aurum_met_por|Aurum, metallic (POR)|5C351C|flakes|
+factory|carpaint_calibrated/austinyellow_met_bmw|Austinyellow, metallic (BMW)|856218|flakes|
+factory|carpaint_calibrated/autumnmysteryblack_solid_rol|Autumnmysteryblack, solid (ROL)|000004|gloss|
+factory|carpaint_calibrated/avalanche_solid_for|Avalanche, solid (FOR)|CBD0D3|gloss|
+factory|carpaint_calibrated/avorio_historic_met_fer|Avorio historic, metallic (FER)|DBCFB0|flakes|
+factory|carpaint_calibrated/avusblue_met_bmw|Avusblue, metallic (BMW)|141822|flakes|
+factory|carpaint_calibrated/avussilver_met_aud|Avussilver, metallic (AUD)|6A7787|flakes|
+factory|carpaint_calibrated/azores_met_mcl|Azores, metallic (MCL)|F35800|flakes|
+factory|carpaint_calibrated/azurepurple_met_ben|Azurepurple, metallic (BEN)|593158|flakes|
+factory|carpaint_calibrated/azuriteblack_met_bmw|Azuriteblack, metallic (BMW)|00161C|flakes|
+factory|carpaint_calibrated/azzurablueaccent_solid_mcl|Azzurablueaccent, solid (MCL)|005DB4|gloss|
+factory|carpaint_calibrated/azzurroargentina_met_mas|Azzurroargentina, metallic (MAS)|464B85|flakes|
+factory|carpaint_calibrated/azzurrocalifornia_historic_met_fer|Azzurrocalifornia historic, metallic (FER)|2A2F5A|flakes|
+factory|carpaint_calibrated/azzurrothetys_met_lam|Azzurrothetys, metallic (LAM)|125571|flakes|
+factory|carpaint_calibrated/b5blue_met_gm|B5blue met gm, solid|007BA2|gloss|
+factory|carpaint_calibrated/ballisticorange_solid_cat|Ballisticorange, solid (CAT)|FF8600|gloss|
+factory|carpaint_calibrated/balloonwhite_met_lam|Balloonwhite, metallic (LAM)|E5E3CE|flakes|
+factory|carpaint_calibrated/balticblue_met_vw|Balticblue met vw, metallic|18001D|flakes|
+factory|carpaint_calibrated/baroloblackcherry_met_jlr|Baroloblackcherry, metallic (JLR)|00030B|flakes|
+factory|carpaint_calibrated/barossa_met_jlr|Barossa, metallic (JLR)|000E1F|flakes|
+factory|carpaint_calibrated/basaltblack_met_por|Basaltblack, metallic (POR)|00131B|flakes|
+factory|carpaint_calibrated/baseblue_solid_mcl|Baseblue, solid (MCL)|2E3000|gloss|
+factory|carpaint_calibrated/basewhite_solid_mcl|Basewhite, solid (MCL)|E4E5DA|gloss|
+factory|carpaint_calibrated/battleshipgrey_solid_lot|Battleshipgrey, solid (LOT)|3F413E|gloss|
+factory|carpaint_calibrated/belladonnapurple_met_rol|Belladonnapurple, metallic (ROL)|000F04|flakes|
+factory|carpaint_calibrated/belugabrown_met_aud|Belugabrown, metallic (AUD)|11161B|flakes|
+factory|carpaint_calibrated/bentaygabronze_met_ben|Bentaygabronze, metallic (BEN)|4A3B34|flakes|
+factory|carpaint_calibrated/berwickbronze_met_rol|Berwickbronze, metallic (ROL)|00000F|flakes|
+factory|carpaint_calibrated/bianco_opaco_mas|Bianco, matte (MAS)|EBE9DA|matte|
+factory|carpaint_calibrated/bianco_solid_mas|Bianco, solid (MAS)|E3E1D4|gloss|
+factory|carpaint_calibrated/biancoalpi_met_mas|Biancoalpi, metallic (MAS)|EDEADB|flakes|
+factory|carpaint_calibrated/biancoavus_solid_fer|Biancoavus, solid (FER)|E0E2D2|gloss|
+factory|carpaint_calibrated/biancobirdcage_special_mas|Biancobirdcage, special (MAS)|EAE3D1|gloss|
+factory|carpaint_calibrated/biancocanopus_matt_lam|Biancocanopus, matte (LAM)|E8E8DB|matte|
+factory|carpaint_calibrated/biancoeldorado_solid_mas|Biancoeldorado, solid (MAS)|E0E4D7|gloss|
+factory|carpaint_calibrated/biancofuji_matt_mas|Biancofuji, matte (MAS)|E5E5D9|matte|
+factory|carpaint_calibrated/biancofuji_special_fer|Biancofuji, special (FER)|EAE8DA|gloss|
+factory|carpaint_calibrated/biancofuji_special_mas|Biancofuji, special (MAS)|E5E6D7|gloss|
+factory|carpaint_calibrated/biancoicarus_met_lam|Biancoicarus, metallic (LAM)|C4CBCD|flakes|
+factory|carpaint_calibrated/biancoisis_solid_lam|Biancoisis, solid (LAM)|F2F6F5|gloss|
+factory|carpaint_calibrated/biancomonocerus_solid_lam|Biancomonocerus, solid (LAM)|E4E7E4|gloss|
+factory|carpaint_calibrated/billet_met_gm|Billet met gm, metallic|8C8E83|flakes|
+factory|carpaint_calibrated/billetsilver_met_gm|Billetsilver met gm, metallic|8D9085|flakes|
+factory|carpaint_calibrated/biscayblue_met_por|Biscayblue, metallic (POR)|364662|flakes|
+factory|carpaint_calibrated/biscayblue_pearl_vw|Biscayblue pearl vw, pearl|0D0024|flakes|
+factory|carpaint_calibrated/black_carbon_bug|Black carbon, solid (BUG)|161616|gloss|
+factory|carpaint_calibrated/black_matt_fia|Black, matte (FIA)|00141A|matte|
+factory|carpaint_calibrated/black_met_lot_material|Black, metallic (LOT)|00151D|flakes|
+factory|carpaint_calibrated/black_met_zen|Black, metallic (ZEN)|00151B|flakes|
+factory|carpaint_calibrated/black_onyx_solid_toy|Black onyx, solid (TOY)|000609|gloss|
+factory|carpaint_calibrated/black_piano_solid_mas|Black piano, solid (MAS)|000D12|gloss|
+factory|carpaint_calibrated/black_por|Black, solid (POR)|00090C|gloss|
+factory|carpaint_calibrated/black_solid|Black, solid|00090D|gloss|
+factory|carpaint_calibrated/black_solid_ariel|Black solid ariel, metallic|00131D|flakes|
+factory|carpaint_calibrated/black_solid_for|Black, solid (FOR)|001118|gloss|
+factory|carpaint_calibrated/black_solid_gm.mateiral|Black solid gm.mateiral, solid|192324|gloss|
+factory|carpaint_calibrated/black_solid_lot|Black, solid (LOT)|000E12|gloss|
+factory|carpaint_calibrated/black_vw|Black vw, solid|00090C|gloss|
+factory|carpaint_calibrated/blackcrystal_met_ben|Blackcrystal, metallic (BEN)|001217|flakes|
+factory|carpaint_calibrated/blackdiamond_met_rol|Blackdiamond, metallic (ROL)|001217|flakes|
+factory|carpaint_calibrated/blackember_met|Blackember, solid (MET)|0C000B|gloss|
+factory|carpaint_calibrated/blackforestgreen_pearl_gm|Blackforestgreen pearl gm, pearl|172A29|flakes|
+factory|carpaint_calibrated/blackgreen_met_rol|Blackgreen, metallic (ROL)|001A20|flakes|
+factory|carpaint_calibrated/blackgrey_solid_cat|Blackgrey, solid (CAT)|2E3032|gloss|
+factory|carpaint_calibrated/blackkirsch_met_rol|Blackkirsch, metallic (ROL)|0E0010|flakes|
+factory|carpaint_calibrated/blackmagic_pearl_vw|Blackmagic pearl vw, pearl|00131B|flakes|
+factory|carpaint_calibrated/blacksapphire_met_bmw|Blacksapphire, metallic (BMW)|00161C|flakes|
+factory|carpaint_calibrated/bladesilver_met_mcl|Bladesilver, metallic (MCL)|333333|flakes|
+factory|carpaint_calibrated/blanc_solid_bug|Blanc, solid (BUG)|F1F1F0|gloss|
+factory|carpaint_calibrated/bleuroyal_carbon_bug|Bleuroyal carbon, solid (BUG)|1A2732|gloss|
+factory|carpaint_calibrated/bluabudhabi_met_fer|Bluabudhabi, metallic (FER)|1B006F|flakes|
+factory|carpaint_calibrated/blubyyou_solid_gm|Blubyyou solid gm, metallic|002187|flakes|
+factory|carpaint_calibrated/blucaelum_met_lam|Blucaelum, metallic (LAM)|3B00A5|flakes|
+factory|carpaint_calibrated/blucepheus_met_lam|Blucepheus, metallic (LAM)|41ACE3|flakes|
+factory|carpaint_calibrated/blue_carbon_bug|Blue carbon, metallic (BUG)|2C488C|flakes|
+factory|carpaint_calibrated/blue_flame_met_for|Blue flame, metallic (FOR)|000057|flakes|
+factory|carpaint_calibrated/blue_lightning_met_for|Blue lightning, metallic (FOR)|112970|flakes|
+factory|carpaint_calibrated/blue_met_50th_corvette_che|Blue met 50th corvette, metallic (CHE)|00006E|flakes|
+factory|carpaint_calibrated/bluefire_met_jlr|Bluefire, metallic (JLR)|13091C|flakes|
+factory|carpaint_calibrated/bluegraphite_pearl_vw|Bluegraphite pearl vw, pearl|13020B|flakes|
+factory|carpaint_calibrated/blueice_met_rol|Blueice, metallic (ROL)|4D678B|flakes|
+factory|carpaint_calibrated/bluemirabeau_met_fer|Bluemirabeau, metallic (FER)|1B0E1D|flakes|
+factory|carpaint_calibrated/bluemozione_met_mas|Bluemozione, metallic (MAS)|25214A|flakes|
+factory|carpaint_calibrated/bluenart_met_fer|Bluenart, metallic (FER)|360047|flakes|
+factory|carpaint_calibrated/bluenethus_met_lam|Bluenethus, metallic (LAM)|0013AB|flakes|
+factory|carpaint_calibrated/bluenettuno_met_mas|Bluenettuno, metallic (MAS)|191016|flakes|
+factory|carpaint_calibrated/bluestone_met_bmw|Bluestone, metallic (BMW)|110A14|flakes|
+factory|carpaint_calibrated/bluestripe_met_fer|Bluestripe, metallic (FER)|190022|flakes|
+factory|carpaint_calibrated/bluevelvet_met_rol|Bluevelvet, metallic (ROL)|423500|flakes|
+factory|carpaint_calibrated/bluglaucopastel_solid_lam|Bluglaucopastel, solid (LAM)|00C6C5|gloss|
+factory|carpaint_calibrated/bluhera_met_lam|Bluhera, metallic (LAM)|30002B|flakes|
+factory|carpaint_calibrated/blulaque_met_mas|Blulaque, metallic (MAS)|002D9B|flakes|
+factory|carpaint_calibrated/blumediterraneo_met_mas|Blumediterraneo, metallic (MAS)|00135E|flakes|
+factory|carpaint_calibrated/blumediterraneo_opaco_mas|Blumediterraneo, matte (MAS)|000346|matte|
+factory|carpaint_calibrated/blumediterraneo_solid_mas|Blumediterraneo, solid (MAS)|0026A4|gloss|
+factory|carpaint_calibrated/bluoceano_solid_mas|Bluoceano, solid (MAS)|453200|gloss|
+factory|carpaint_calibrated/blupassione_met_mas|Blupassione, metallic (MAS)|4C5100|flakes|
+factory|carpaint_calibrated/blupozzi_solid_fer|Blupozzi, solid (FER)|001724|gloss|
+factory|carpaint_calibrated/bluscozia_historic_met_fer|Bluscozia historic, metallic (FER)|002D80|flakes|
+factory|carpaint_calibrated/blusebring_met_mas|Blusebring, metallic (MAS)|16141B|flakes|
+factory|carpaint_calibrated/blushpearl_met_ast|Blushpearl, metallic (AST)|D0BBC6|flakes|
+factory|carpaint_calibrated/blusofisticato_met_mas|Blusofisticato, metallic (MAS)|5A34B4|flakes|
+factory|carpaint_calibrated/bluswaters_historic_met_fer|Bluswaters historic, metallic (FER)|10081B|flakes|
+factory|carpaint_calibrated/blutourdefrance_met_fer|Blutourdefrance, metallic (FER)|130718|flakes|
+factory|carpaint_calibrated/bmwiblueaccent_met_bmw|Bmwiblueaccent, metallic (BMW)|002D79|flakes|
+factory|carpaint_calibrated/bohemianred_met_rol|Bohemianred, metallic (ROL)|000E11|flakes|
+factory|carpaint_calibrated/borasco_grey_met_jlr|Borasco grey, metallic (JLR)|6989B8|flakes|
+factory|carpaint_calibrated/bordeauxpontevecchio_solid_mas|Bordeauxpontevecchio, solid (MAS)|3A171E|gloss|
+factory|carpaint_calibrated/bourbonbrown_met_mcl|Bourbonbrown, metallic (MCL)|00050C|flakes|
+factory|carpaint_calibrated/breeze_met_ben|Breeze, metallic (BEN)|7D9293|flakes|
+factory|carpaint_calibrated/bridgewaterbronze_met_ast|Bridgewaterbronze, metallic (AST)|D0BBC6|flakes|
+factory|carpaint_calibrated/bright_yellow_met_for|Bright yellow, metallic (FOR)|EAC73C|flakes|
+factory|carpaint_calibrated/brightblue_solid_ariel|Brightblue solid ariel, solid|123371|gloss|
+factory|carpaint_calibrated/brightgreen_solid_cat|Brightgreen, solid (CAT)|5FE500|gloss|
+factory|carpaint_calibrated/brightred_solid_gm|Brightred solid gm, metallic|720008|flakes|
+factory|carpaint_calibrated/brightsilver_met_gm|Brightsilver met gm, metallic|BABFB8|flakes|
+factory|carpaint_calibrated/brightsilver_met_jlr|Brightsilver, metallic (JLR)|7B95CE|flakes|
+factory|carpaint_calibrated/brilliantblack_solid_aud|Brilliantblack, solid (AUD)|00141A|gloss|
+factory|carpaint_calibrated/brilliantblack_solid_gm|Brilliantblack solid gm, metallic|1C2228|flakes|
+factory|carpaint_calibrated/brilliantsilver_met_nis|Brilliantsilver, metallic (NIS)|737C83|flakes|
+factory|carpaint_calibrated/brilliantsilver_met_sub|Brilliantsilver, metallic (SUB)|6B7576|flakes|
+factory|carpaint_calibrated/brilliantwhitepearl_met_nis|Brilliantwhitepearl, metallic (NIS)|EAE6D7|flakes|
+factory|carpaint_calibrated/brise_met_bug|Brise, metallic (BUG)|7AAFDE|flakes|
+factory|carpaint_calibrated/britishracinggreen2_met_min|Britishracinggreen2, metallic (MIN)|0F1217|flakes|
+factory|carpaint_calibrated/britishracinggreen4_met_ben|Britishracinggreen4, metallic (BEN)|1E2E1E|flakes|
+factory|carpaint_calibrated/britishracinggreen_met_lot|Britishracinggreen, metallic (LOT)|005670|flakes|
+factory|carpaint_calibrated/britishracinggreen_solid_ast|Britishracinggreen, solid (AST)|142922|gloss|
+factory|carpaint_calibrated/bronze_met_ben|Bronze, metallic (BEN)|402F32|flakes|
+factory|carpaint_calibrated/bronze_met_rol|Bronze, metallic (ROL)|4A3837|flakes|
+factory|carpaint_calibrated/bronze_met_zen|Bronze, metallic (ZEN)|4D2110|flakes|
+factory|carpaint_calibrated/bronzosiena_met_mas|Bronzosiena, metallic (MAS)|00010A|flakes|
+factory|carpaint_calibrated/brooklandsgreen_met_rol|Brooklandsgreen, metallic (ROL)|002D33|flakes|
+factory|carpaint_calibrated/brown_carbon_bug|Brown carbon, metallic (BUG)|28140F|flakes|
+factory|carpaint_calibrated/bruisergrey_solid_gm|Bruisergrey solid gm, metallic|212A31|flakes|
+factory|carpaint_calibrated/bugattilightbluesport_solid_bug|Bugattilightbluesport, solid (BUG)|0079A5|gloss|
+factory|carpaint_calibrated/burgundyred_met_por|Burgundyred, metallic (POR)|3B131A|flakes|
+factory|carpaint_calibrated/burntoak_met_ben|Burntoak, metallic (BEN)|0B0300|flakes|
+factory|carpaint_calibrated/burntorange_met_ben|Burntorange, metallic (BEN)|A8341F|flakes|
+factory|carpaint_calibrated/burntorange_met_lot|Burntorange, metallic (LOT)|C46200|flakes|
+factory|carpaint_calibrated/burtonblue_met_mcl|Burtonblue, metallic (MCL)|080C44|flakes|
+factory|carpaint_calibrated/byronblu_met_jlr|Byronblu, metallic (JLR)|13131B|flakes|
+factory|carpaint_calibrated/caesiumblue_met_jlr|Caesiumblue, metallic (JLR)|20286C|flakes|
+factory|carpaint_calibrated/calderapanjin_solid_jlr|Calderapanjin, solid (JLR)|980000|gloss|
+factory|carpaint_calibrated/calibreblack_solid_mcl|Calibreblack, solid (MCL)|121821|gloss|
+factory|carpaint_calibrated/calypsored_solid_lot|Calypsored, solid (LOT)|B70000|gloss|
+factory|carpaint_calibrated/camouflagegreen_met_aud|Camouflagegreen, metallic (AUD)|0F1218|flakes|
+factory|carpaint_calibrated/camouflagegreen_met_matt_aud|Camouflagegreen met, matte (AUD)|0E1218|matte|
+factory|carpaint_calibrated/campanellawhite_vw|Campanellawhite vw, solid|E1DFD2|gloss|
+factory|carpaint_calibrated/candy_apple_red_solid_for|Candy apple red, solid (FOR)|860017|gloss|
+factory|carpaint_calibrated/candyred_met_ben|Candyred, metallic (BEN)|5E0009|flakes|
+factory|carpaint_calibrated/candywhite_vw|Candywhite vw, metallic|DEDDD8|flakes|
+factory|carpaint_calibrated/cannadifucile_historic_met_fer|Cannadifucile historic, metallic (FER)|111114|flakes|
+factory|carpaint_calibrated/canyonred_solid_lot|Canyonred, solid (LOT)|C10000|gloss|
+factory|carpaint_calibrated/carbonblack_met_bmw|Carbonblack, metallic (BMW)|171D25|flakes|
+factory|carpaint_calibrated/carbongrey_met_lot|Carbongrey, metallic (LOT)|151419|flakes|
+factory|carpaint_calibrated/carbonsteelgrey_met_vw|Carbonsteelgrey met vw, metallic|05000B|flakes|
+factory|carpaint_calibrated/caribbeanpearl_met_ast|Caribbeanpearl, metallic (AST)|2177A5|flakes|
+factory|carpaint_calibrated/carminered_por|Carminered, solid (POR)|840019|gloss|
+factory|carpaint_calibrated/carnelian_met_jlr|Carnelian, metallic (JLR)|3A1216|flakes|
+factory|carpaint_calibrated/carrarawhite_met_por|Carrarawhite, metallic (POR)|DEDDD8|flakes|
+factory|carpaint_calibrated/cartagenayellow_met_por|Cartagenayellow, metallic (POR)|B9BF71|flakes|
+factory|carpaint_calibrated/casinoroyale_met_ast|Casinoroyale, metallic (AST)|25241D|flakes|
+factory|carpaint_calibrated/cassiopeiasilver_met_rol|Cassiopeiasilver, metallic (ROL)|AFCCEC|flakes|
+factory|carpaint_calibrated/cast_grey_met_bug|Cast grey, metallic (BUG)|0B0C0B|flakes|
+factory|carpaint_calibrated/caterhamnewf1green_pearl_cat|Caterhamnewf1green, pearl (CAT)|004F29|flakes|
+factory|carpaint_calibrated/caterhamwhite_solid_cat|Caterhamwhite, solid (CAT)|F8F6EB|gloss|
+factory|carpaint_calibrated/causewaystratus_met_jlr|Causewaystratus, metallic (JLR)|090300|flakes|
+factory|carpaint_calibrated/ceramicgrey_solid_mcl|Ceramicgrey, solid (MCL)|8387A4|gloss|
+factory|carpaint_calibrated/champagne_met_mas|Champagne, metallic (MAS)|797C80|flakes|
+factory|carpaint_calibrated/champagnequartz_met_bmw|Champagnequartz, metallic (BMW)|6F8FAD|flakes|
+factory|carpaint_calibrated/cherryred_met_rol|Cherryred, metallic (ROL)|C83A4D|flakes|
+factory|carpaint_calibrated/chile_met_jlr|Chile, metallic (JLR)|C83949|flakes|
+factory|carpaint_calibrated/chilired_solid_min|Chilired, solid (MIN)|850004|gloss|
+factory|carpaint_calibrated/chillired_solid_koe|Chillired, solid (KOE)|B30000|gloss|
+factory|carpaint_calibrated/chinagrey_solid_ast|Chinagrey, solid (AST)|4E5459|gloss|
+factory|carpaint_calibrated/cinnabarorange_met_ast|Cinnabarorange, metallic (AST)|9B3000|flakes|
+factory|carpaint_calibrated/cirruswhite_solid_mer|Cirruswhite, solid (MER)|DDDFD3|gloss|
+factory|carpaint_calibrated/clubblue_por|Clubblue, metallic (POR)|0000D8|flakes|
+factory|carpaint_calibrated/cobaltblue_met_ast|Cobaltblue, metallic (AST)|00216B|flakes|
+factory|carpaint_calibrated/cobaltoblue_met_alf|Cobaltoblue, metallic (ALF)|272938|flakes|
+factory|carpaint_calibrated/cobaltviolet_met_mcl|Cobaltviolet, metallic (MCL)|004501|flakes|
+factory|carpaint_calibrated/colimalime_met_jlr|Colimalime, metallic (JLR)|6F814B|flakes|
+factory|carpaint_calibrated/competition_orange_met_for|Competition orange, metallic (FOR)|C92B00|flakes|
+factory|carpaint_calibrated/competitionred_pearl_cat|Competitionred, pearl (CAT)|830000|flakes|
+factory|carpaint_calibrated/concoursblue_met_ast|Concoursblue, metallic (AST)|1F232E|flakes|
+factory|carpaint_calibrated/coneorange_solid_koe|Coneorange, solid (KOE)|FA7200|gloss|
+factory|carpaint_calibrated/copper_met_zen|Copper, metallic (ZEN)|713910|flakes|
+factory|carpaint_calibrated/corrisammonite_met_jlr|Corrisammonite, metallic (JLR)|07040B|flakes|
+factory|carpaint_calibrated/cosmicfarallon_jlr|Cosmicfarallon, solid (JLR)|00131C|gloss|
+factory|carpaint_calibrated/cosmicgreen_met_vw|Cosmicgreen met vw, metallic|207E55|flakes|
+factory|carpaint_calibrated/cosmos_met_mcl|Cosmos, metallic (MCL)|000D10|flakes|
+factory|carpaint_calibrated/cosmosblack_solid_mcl|Cosmosblack, solid (MCL)|000708|gloss|
+factory|carpaint_calibrated/cosmosorange_met_ast|Cosmosorange, metallic (AST)|D8261A|flakes|
+factory|carpaint_calibrated/costabrava1972red_solid_fia|Costabrava1972red, solid (FIA)|B80000|gloss|
+factory|carpaint_calibrated/crayon_por|Crayon, solid (POR)|91918C|gloss|
+factory|carpaint_calibrated/crystalblack_pearl_sub|Crystalblack, pearl (SUB)|001014|flakes|
+factory|carpaint_calibrated/crystalblue_met_jlr|Crystalblue, metallic (JLR)|6AD0FF|flakes|
+factory|carpaint_calibrated/crystalgray_met_sub|Crystalgray, metallic (SUB)|222B33|flakes|
+factory|carpaint_calibrated/crystalinewhite_pearl_cat|Crystalinewhite, pearl (CAT)|F0F2E4|flakes|
+factory|carpaint_calibrated/crystalwhite_pearl_koe|Crystalwhite, pearl (KOE)|FFFFF7|flakes|
+factory|carpaint_calibrated/crystalwhite_pearl_sub|Crystalwhite, pearl (SUB)|CECDC3|flakes|
+factory|carpaint_calibrated/cumbriangreen_met_ben|Cumbriangreen, metallic (BEN)|001A1E|flakes|
+factory|carpaint_calibrated/cutting_edge_met_toy|Cutting edge, metallic (TOY)|727D87|flakes|
+factory|carpaint_calibrated/dakaryellow2_solid_bmw|Dakaryellow2, solid (BMW)|EEC057|gloss|
+factory|carpaint_calibrated/damson_met_ben|Damson, metallic (BEN)|001208|flakes|
+factory|carpaint_calibrated/darkblue_met_zen|Darkblue, metallic (ZEN)|161816|flakes|
+factory|carpaint_calibrated/darkcashmere_met_ben|Darkcashmere, metallic (BEN)|0E0B0B|flakes|
+factory|carpaint_calibrated/darkcordovan_pearl_gm|Darkcordovan pearl gm, pearl|212626|flakes|
+factory|carpaint_calibrated/darkemerald_met_rol.meterial|Darkemerald met rol.meterial, solid|00201A|gloss|
+factory|carpaint_calibrated/darkesttungsten_met_rol|Darkesttungsten, metallic (ROL)|0F0503|flakes|
+factory|carpaint_calibrated/darkgray_met_sub|Darkgray, metallic (SUB)|090500|flakes|
+factory|carpaint_calibrated/darkgreen_pearl_aud|Darkgreen, pearl (AUD)|001A1F|flakes|
+factory|carpaint_calibrated/darkgrey_met_zen|Darkgrey, metallic (ZEN)|020505|flakes|
+factory|carpaint_calibrated/darkgrey_satin_ben|Darkgrey, satin (BEN)|0B000E|gloss|
+factory|carpaint_calibrated/darkindigo_met_rol|Darkindigo, metallic (ROL)|003F00|flakes|
+factory|carpaint_calibrated/darkmetalgrey_met_nis|Darkmetalgrey, metallic (NIS)|00000A|flakes|
+factory|carpaint_calibrated/darkmirror_solid_mas|Darkmirror, solid (MAS)|12110F|gloss|
+factory|carpaint_calibrated/darksapphire_met_ben|Darksapphire, metallic (BEN)|3E3F00|flakes|
+factory|carpaint_calibrated/darksilver_met_cat|Darksilver, metallic (CAT)|1C1B24|flakes|
+factory|carpaint_calibrated/darksilver_met_min|Darksilver, metallic (MIN)|0F1317|flakes|
+factory|carpaint_calibrated/daytonablue_met_lot_material|Daytonablue, metallic (LOT)|005FB6|flakes|
+factory|carpaint_calibrated/daytonagrey_met_matt_aud|Daytonagrey met, matte (AUD)|4F515A|matte|
+factory|carpaint_calibrated/daytonagrey_pearl_aud|Daytonagrey, pearl (AUD)|17181C|flakes|
+factory|carpaint_calibrated/dbblack_met_gm|Dbblack met gm, solid|1C2222|gloss|
+factory|carpaint_calibrated/deep_impact_blue_met_for|Deep impact blue, metallic (FOR)|110F1D|flakes|
+factory|carpaint_calibrated/deepblack_met_por|Deepblack, metallic (POR)|001019|flakes|
+factory|carpaint_calibrated/deepblack_pearl_vw|Deepblack pearl vw, pearl|001019|flakes|
+factory|carpaint_calibrated/deepblack_solid_ren|Deepblack, solid (REN)|001820|gloss|
+factory|carpaint_calibrated/deepcherry_pearl_sub|Deepcherry, pearl (SUB)|001000|flakes|
+factory|carpaint_calibrated/deepcherryred_crystal_gm|Deepcherryred crystal gm, metallic|700003|flakes|
+factory|carpaint_calibrated/deepoceanblue_vw|Deepoceanblue vw, metallic|0052A2|flakes|
+factory|carpaint_calibrated/deepred_met_zen|Deepred, metallic (ZEN)|72121B|flakes|
+factory|carpaint_calibrated/deepseablue_met_bmw|Deepseablue, metallic (BMW)|131112|flakes|
+factory|carpaint_calibrated/delmonicored_pearl_gm|Delmonicored pearl gm, pearl|5F0006|flakes|
+factory|carpaint_calibrated/detonatoryellow_pearl_cat|Detonatoryellow, pearl (CAT)|E7A500|flakes|
+factory|carpaint_calibrated/diamond_white_met_for|Diamond white, metallic (FOR)|ECECDC|flakes|
+factory|carpaint_calibrated/diamondblack_solid_gm|Diamondblack solid gm, solid|1A2121|gloss|
+factory|carpaint_calibrated/diamondblackpearl_met_nis|Diamondblackpearl, metallic (NIS)|00161C|flakes|
+factory|carpaint_calibrated/diamondsilver_met_nis|Diamondsilver, metallic (NIS)|646057|flakes|
+factory|carpaint_calibrated/diavolored_met_ast|Diavolored, metallic (AST)|381313|flakes|
+factory|carpaint_calibrated/divinered_met_ast|Divinered, metallic (AST)|161414|flakes|
+factory|carpaint_calibrated/dolomitesilver_met_por|Dolomitesilver, metallic (POR)|586C81|flakes|
+factory|carpaint_calibrated/doningtongrey_met_bmw|Doningtongrey, metallic (BMW)|1C0000|flakes|
+factory|carpaint_calibrated/dracored_pearl_koe|Dracored, pearl (KOE)|900007|flakes|
+factory|carpaint_calibrated/duckeggblue_met_rol|Duckeggblue, metallic (ROL)|779095|flakes|
+factory|carpaint_calibrated/dynamitered_solid_aud|Dynamitered, solid (AUD)|C80500|gloss|
+factory|carpaint_calibrated/electric_gold_met_for|Electric gold, metallic (FOR)|FF9D00|flakes|
+factory|carpaint_calibrated/eliseblue_met_lot_material|Eliseblue, metallic (LOT)|382FA2|flakes|
+factory|carpaint_calibrated/elisegrey_met_lot_material|Elisegrey, metallic (LOT)|BFBBB4|flakes|
+factory|carpaint_calibrated/elwoodblue_solid_ast|Elwoodblue, solid (AST)|0083AF|gloss|
+factory|carpaint_calibrated/emeraldgreen_met_ast|Emeraldgreen, metallic (AST)|00192B|flakes|
+factory|carpaint_calibrated/englishwhite_solid_rol|Englishwhite, solid (ROL)|E3E4DB|gloss|
+factory|carpaint_calibrated/essexblue_met_lot_material|Essexblue, metallic (LOT)|140636|flakes|
+factory|carpaint_calibrated/estorilblue2_met_bmw|Estorilblue2, metallic (BMW)|21245B|flakes|
+factory|carpaint_calibrated/estorilblue_crystal_aud|Estorilblue crystal, metallic (AUD)|333700|flakes|
+factory|carpaint_calibrated/estorilblue_met_jlr|Estorilblue, metallic (JLR)|0046A0|flakes|
+factory|carpaint_calibrated/etnablack_met_alf|Etnablack, metallic (ALF)|000110|flakes|
+factory|carpaint_calibrated/evorasilver_met_lot_material|Evorasilver, metallic (LOT)|A0A1A0|flakes|
+factory|carpaint_calibrated/exigeorange_solid_lot|Exigeorange, solid (LOT)|D74600|gloss|
+factory|carpaint_calibrated/exocetred_solid_cat|Exocetred, solid (CAT)|9D0000|gloss|
+factory|carpaint_calibrated/extremesilver_met_ben|Extremesilver, metallic (BEN)|5F6F80|flakes|
+factory|carpaint_calibrated/fierce_solid_bug|Fierce, solid (BUG)|162022|gloss|
+factory|carpaint_calibrated/fireblack_met_mcl|Fireblack, metallic (MCL)|000E13|flakes|
+factory|carpaint_calibrated/firecrackerred_solid_gm|Firecrackerred solid gm, solid|AB0000|gloss|
+factory|carpaint_calibrated/firecrackeryellow_solid_cat|Firecrackeryellow, solid (CAT)|FFB600|gloss|
+factory|carpaint_calibrated/firefinch_met_bug|Firefinch, metallic (BUG)|0F060B|flakes|
+factory|carpaint_calibrated/firenzeirred_met_jlr|Firenzeirred, metallic (JLR)|53000F|flakes|
+factory|carpaint_calibrated/firered_met_ast|Firered, metallic (AST)|8A0018|flakes|
+factory|carpaint_calibrated/firesandpheonix_met_jlr|Firesandpheonix, metallic (JLR)|A84415|flakes|
+factory|carpaint_calibrated/fistralblue_met_mcl|Fistralblue, metallic (MCL)|009DBE|flakes|
+factory|carpaint_calibrated/flamegreen_met_rol|Flamegreen, metallic (ROL)|008756|flakes|
+factory|carpaint_calibrated/flamencored_met_bmw|Flamencored, metallic (BMW)|410F0C|flakes|
+factory|carpaint_calibrated/flamered_solid_gm|Flamered solid gm, metallic|9E0D03|flakes|
+factory|carpaint_calibrated/flamered_solid_ren|Flamered, solid (REN)|CE2A00|gloss|
+factory|carpaint_calibrated/flashred_vw|Flashred vw, metallic|B40000|flakes|
+factory|carpaint_calibrated/flat_light_grey_solid_koe|Flat light grey, solid (KOE)|AAADA9|gloss|
+factory|carpaint_calibrated/florettsilver_met_aud|Florettsilver, metallic (AUD)|A6BDDE|flakes|
+factory|carpaint_calibrated/flugplatzblue_solid_ast|Flugplatzblue, solid (AST)|2F9AC8|gloss|
+factory|carpaint_calibrated/forged_grey_met_toy|Forged grey, metallic (TOY)|080007|flakes|
+factory|carpaint_calibrated/formulared_solid_lot|Formulared, solid (LOT)|C60000|gloss|
+factory|carpaint_calibrated/frenchblue_solid_jlr|Frenchblue, solid (JLR)|0062B7|gloss|
+factory|carpaint_calibrated/frenchracingblue_solid_bug|Frenchracingblue, solid (BUG)|0064BB|gloss|
+factory|carpaint_calibrated/fresh_green_solid_toy|Fresh green, solid (TOY)|48C158|gloss|
+factory|carpaint_calibrated/frostedglassblue_met_ast|Frostedglassblue, metallic (AST)|769BB7|flakes|
+factory|carpaint_calibrated/frostedglassyellow_met_ast|Frostedglassyellow, metallic (AST)|FACC42|flakes|
+factory|carpaint_calibrated/frozen_white_solid_for|Frozen white, solid (FOR)|E0E6E6|gloss|
+factory|carpaint_calibrated/frozenblack_met_bmw|Frozenblack, metallic (BMW)|00000C|flakes|
+factory|carpaint_calibrated/frozenblue_met_bmw|Frozenblue, metallic (BMW)|3143A5|flakes|
+factory|carpaint_calibrated/frozenbrilliantwhite_met_bmw|Frozenbrilliantwhite, metallic (BMW)|D6D9D1|flakes|
+factory|carpaint_calibrated/frozenbronze_met_bmw|Frozenbronze, metallic (BMW)|00000D|flakes|
+factory|carpaint_calibrated/frozencashmeresilver_met_bmw|Frozencashmeresilver, metallic (BMW)|A5A1A1|flakes|
+factory|carpaint_calibrated/frozengreyaccent_met_bmw|Frozengreyaccent, metallic (BMW)|09111C|flakes|
+factory|carpaint_calibrated/frozenmarinabayblue_met_bmw|Frozenmarinabayblue, metallic (BMW)|000330|flakes|
+factory|carpaint_calibrated/frozenredii_met_bmw|Frozenredii, metallic (BMW)|D60000|flakes|
+factory|carpaint_calibrated/fujipolaris_solid_jlr|Fujipolaris, solid (JLR)|DEE4E2|gloss|
+factory|carpaint_calibrated/galaxyblue_pearl_sub|Galaxyblue, pearl (SUB)|12121C|flakes|
+factory|carpaint_calibrated/garawhite_solid_fia|Garawhite, solid (FIA)|E2E1D5|gloss|
+factory|carpaint_calibrated/garnetred_pearl_sub|Garnetred, pearl (SUB)|7C151B|flakes|
+factory|carpaint_calibrated/gentianblue_met_por|Gentianblue, metallic (POR)|15161C|flakes|
+factory|carpaint_calibrated/ghiacciowhite_met_alf|Ghiacciowhite, metallic (ALF)|EDF0F0|flakes|
+factory|carpaint_calibrated/ghiacciowhite_met_fia|Ghiacciowhite, metallic (FIA)|EDF0F0|flakes|
+factory|carpaint_calibrated/gialloevros_met_lam|Gialloevros, metallic (LAM)|ECB700|flakes|
+factory|carpaint_calibrated/giallogranturismo_special_mas|Giallogranturismo, special (MAS)|FFBD00|gloss|
+factory|carpaint_calibrated/giallohorus_matt_lam|Giallohorus, matte (LAM)|FFB900|matte|
+factory|carpaint_calibrated/giallomidas_pearl_lam|Giallomidas, pearl (LAM)|FFB72F|flakes|
+factory|carpaint_calibrated/giallomodena_solid_fer|Giallomodena, solid (FER)|F0B700|gloss|
+factory|carpaint_calibrated/giallotriplostrato_special_fer|Giallotriplostrato, special (FER)|FFB800|gloss|
+factory|carpaint_calibrated/ginsteryellow_vw|Ginsteryellow vw, solid|E3AD00|gloss|
+factory|carpaint_calibrated/glacier_met_bug|Glacier, metallic (BUG)|EAEDE5|flakes|
+factory|carpaint_calibrated/glacierblue_ben|Glacierblue, metallic (BEN)|A9D6E6|flakes|
+factory|carpaint_calibrated/glaciersilver_met_bmw|Glaciersilver, metallic (BMW)|778084|flakes|
+factory|carpaint_calibrated/glacierwhite_met_aud|Glacierwhite, metallic (AUD)|E7F1ED|flakes|
+factory|carpaint_calibrated/glacierwhite_met_ben|Glacierwhite, metallic (BEN)|DFE0D7|flakes|
+factory|carpaint_calibrated/glacierwhite_met_mcl|Glacierwhite, metallic (MCL)|A5B3C1|flakes|
+factory|carpaint_calibrated/glacierwhite_solid_ren|Glacierwhite, solid (REN)|D7E0E0|gloss|
+factory|carpaint_calibrated/glossblack_solid_gm|Glossblack solid gm, metallic|001F24|flakes|
+factory|carpaint_calibrated/goldensaffron_met_ast|Goldensaffron, metallic (AST)|F87D00|flakes|
+factory|carpaint_calibrated/goldenyellow_solid_ariel|Goldenyellow solid ariel, solid|FFBC00|gloss|
+factory|carpaint_calibrated/goldyellow_met_por|Goldyellow, metallic (POR)|D77D00|flakes|
+factory|carpaint_calibrated/gomango_solid_gm|Gomango solid gm, solid|D51E00|gloss|
+factory|carpaint_calibrated/goodwoodgreen_met_ast|Goodwoodgreen, metallic (AST)|002926|flakes|
+factory|carpaint_calibrated/goodwoodgreen_pearl_aud|Goodwoodgreen, pearl (AUD)|131518|flakes|
+factory|carpaint_calibrated/grabber_blue_solid_for|Grabber blue, solid (FOR)|006DA8|gloss|
+factory|carpaint_calibrated/granite_crystal_met_gm|Granite crystal met gm, metallic|2F3439|flakes|
+factory|carpaint_calibrated/graphite_met_rol|Graphite, metallic (ROL)|070308|flakes|
+factory|carpaint_calibrated/graphiteblue_met_por|Graphiteblue, metallic (POR)|334551|flakes|
+factory|carpaint_calibrated/graphitegrey_met_por|Graphitegrey, metallic (POR)|343839|flakes|
+factory|carpaint_calibrated/grasmere_met_jlr|Grasmere, metallic (JLR)|1F9A88|flakes|
+factory|carpaint_calibrated/gravityblack_solid_cat|Gravityblack, solid (CAT)|000A0D|gloss|
+factory|carpaint_calibrated/green_carbon_bug|Green carbon, solid (BUG)|002625|gloss|
+factory|carpaint_calibrated/greenstripe_met_fer|Greenstripe, metallic (FER)|00CA9D|flakes|
+factory|carpaint_calibrated/grenade_met_bug|Grenade, metallic (BUG)|00282D|flakes|
+factory|carpaint_calibrated/grey_carbon_bug|Grey carbon, metallic (BUG)|232829|flakes|
+factory|carpaint_calibrated/grey_carbon_matt_bug|Grey carbon, matte (BUG)|070E12|matte|
+factory|carpaint_calibrated/grey_solid_zen|Grey, solid (ZEN)|575F64|gloss|
+factory|carpaint_calibrated/greybull_solid_ast|Greybull, solid (AST)|333941|gloss|
+factory|carpaint_calibrated/grigio_met_mas|Grigio, metallic (MAS)|160E13|flakes|
+factory|carpaint_calibrated/grigio_opaco_mas|Grigio, matte (MAS)|08010C|matte|
+factory|carpaint_calibrated/grigioalfieri_met_mas|Grigioalfieri, metallic (MAS)|201E20|flakes|
+factory|carpaint_calibrated/grigioalloy_met_fer|Grigioalloy, metallic (FER)|4D738C|flakes|
+factory|carpaint_calibrated/grigioantares_met_lam|Grigioantares, metallic (LAM)|241600|flakes|
+factory|carpaint_calibrated/grigiodarkchrome_matt_mas|Grigiodarkchrome, matte (MAS)|9D9F9D|matte|
+factory|carpaint_calibrated/grigioestoque_met_lam|Grigioestoque, metallic (LAM)|0F000F|flakes|
+factory|carpaint_calibrated/grigioferro_historic_met_fer|Grigioferro historic, metallic (FER)|111418|flakes|
+factory|carpaint_calibrated/grigiogranito_matt_mas|Grigiogranito, matte (MAS)|0E0708|matte|
+factory|carpaint_calibrated/grigiogranito_met_mas|Grigiogranito, metallic (MAS)|10090C|flakes|
+factory|carpaint_calibrated/grigioingrid_met_fer|Grigioingrid, metallic (FER)|ECE1C1|flakes|
+factory|carpaint_calibrated/grigiolava_special_mas|Grigiolava, special (MAS)|0C0907|gloss|
+factory|carpaint_calibrated/grigiolynx_met_lam|Grigiolynx, metallic (LAM)|000002|flakes|
+factory|carpaint_calibrated/grigiomaratea_met_mas|Grigiomaratea, metallic (MAS)|0E1119|flakes|
+factory|carpaint_calibrated/grigiometallo_met_mas|Grigiometallo, metallic (MAS)|6C7072|flakes|
+factory|carpaint_calibrated/grigionimbus_met_lam|Grigionimbus, metallic (LAM)|A3BEDF|flakes|
+factory|carpaint_calibrated/grigionuvolari_met_mas|Grigionuvolari, metallic (MAS)|484647|flakes|
+factory|carpaint_calibrated/grigiopietra_solid_mas|Grigiopietra, solid (MAS)|C6BEB9|gloss|
+factory|carpaint_calibrated/grigioreventon_matt_lam|Grigioreventon, matte (LAM)|5F6673|matte|
+factory|carpaint_calibrated/grigioscuro_historic_met_fer|Grigioscuro historic, metallic (FER)|363B3A|flakes|
+factory|carpaint_calibrated/grigiosilverstone_met_fer|Grigiosilverstone, metallic (FER)|0F0000|flakes|
+factory|carpaint_calibrated/grigiosilverstone_opaco_special_fer|Grigiosilverstone opaco, special (FER)|000014|gloss|
+factory|carpaint_calibrated/grigiotelesto_pearl_lam|Grigiotelesto, pearl (LAM)|303C48|flakes|
+factory|carpaint_calibrated/grigiothalasso_met_lam|Grigiothalasso, metallic (LAM)|737C85|flakes|
+factory|carpaint_calibrated/grigiotitaniometallizzato_met_fer|Grigiotitaniometallizzato, metallic (FER)|110010|flakes|
+factory|carpaint_calibrated/grigiotitans_matt_lam|Grigiotitans, matte (LAM)|13161C|matte|
+factory|carpaint_calibrated/grigiotouring_met_mas|Grigiotouring, metallic (MAS)|697074|flakes|
+factory|carpaint_calibrated/grigioveneno_met_lam|Grigioveneno, metallic (LAM)|021F37|flakes|
+factory|carpaint_calibrated/grisrafale_met_bug|Grisrafale, metallic (BUG)|BBC3C9|flakes|
+factory|carpaint_calibrated/gtsilver_met_por|Gtsilver, metallic (POR)|8D93A2|flakes|
+factory|carpaint_calibrated/guard_met_for|Guard, metallic (FOR)|00000D|flakes|
+factory|carpaint_calibrated/guardsred_por|Guardsred, metallic (POR)|B00000|flakes|
+factory|carpaint_calibrated/gulfblue_solid_cat|Gulfblue, solid (CAT)|A8CCE0|gloss|
+factory|carpaint_calibrated/gunmetal_met_rol|Gunmetal, metallic (ROL)|0C070D|flakes|
+factory|carpaint_calibrated/gunpowder_solid_bug|Gunpowder, solid (BUG)|181A1D|gloss|
+factory|carpaint_calibrated/halcyonkhuri_met_jlr|Halcyonkhuri, metallic (JLR)|413224|flakes|
+factory|carpaint_calibrated/hallmark_met_ben|Hallmark, metallic (BEN)|201F24|flakes|
+factory|carpaint_calibrated/hammerheadsilver_met_ast|Hammerheadsilver, metallic (AST)|201D1E|flakes|
+factory|carpaint_calibrated/hardlygreen_met_ast|Hardlygreen, metallic (AST)|4D5555|flakes|
+factory|carpaint_calibrated/havana_met_bmw|Havana, metallic (BMW)|18191B|flakes|
+factory|carpaint_calibrated/havana_met_jlr|Havana, metallic (JLR)|191D27|flakes|
+factory|carpaint_calibrated/horizon_blue_met_koe|Horizon blue, metallic (KOE)|3E73A2|flakes|
+factory|carpaint_calibrated/horizonblue_met_min|Horizonblue, metallic (MIN)|0D0C18|flakes|
+factory|carpaint_calibrated/hypergreen_solid_gm|Hypergreen solid gm, solid|95BC04|gloss|
+factory|carpaint_calibrated/hyperred_met_ast|Hyperred, metallic (AST)|C30003|flakes|
+factory|carpaint_calibrated/ibiswhite_solid_aud|Ibiswhite, solid (AUD)|E5E7E4|gloss|
+factory|carpaint_calibrated/ice_met_ben|Ice, metallic (BEN)|B8C0C5|flakes|
+factory|carpaint_calibrated/icesilver_met_aud|Icesilver, metallic (AUD)|848D93|flakes|
+factory|carpaint_calibrated/icesilver_met_mcl|Icesilver, metallic (MCL)|AACFED|flakes|
+factory|carpaint_calibrated/icesilver_met_sub|Icesilver, metallic (SUB)|2F3444|flakes|
+factory|carpaint_calibrated/iguazublue_met_rol|Iguazublue, metallic (ROL)|1C0E0D|flakes|
+factory|carpaint_calibrated/imolared2_solid_bmw|Imolared2, solid (BMW)|730012|gloss|
+factory|carpaint_calibrated/imperialblue_met_bmw|Imperialblue, metallic (BMW)|473C00|flakes|
+factory|carpaint_calibrated/imperialblue_met_koe|Imperialblue, metallic (KOE)|001363|flakes|
+factory|carpaint_calibrated/incognito_solid_toy|Incognito, solid (TOY)|585D5F|gloss|
+factory|carpaint_calibrated/indiumgrey_met_vw|Indiumgrey met vw, metallic|090E16|flakes|
+factory|carpaint_calibrated/indusrhodium_met_jlr|Indusrhodium, metallic (JLR)|C8E0F5|flakes|
+factory|carpaint_calibrated/indygreen_pearl_lot|Indygreen, pearl (LOT)|001E21|flakes|
+factory|carpaint_calibrated/infinityblack_met_rol|Infinityblack, metallic (ROL)|001419|flakes|
+factory|carpaint_calibrated/infrared_met_toy|Infrared, metallic (TOY)|C00036|flakes|
+factory|carpaint_calibrated/ingot_silver_met_for|Ingot silver, metallic (FOR)|575F65|flakes|
+factory|carpaint_calibrated/inridum_met_rol|Inridum, metallic (ROL)|72836E|flakes|
+factory|carpaint_calibrated/intenseblue_met_ast|Intenseblue, metallic (AST)|000047|flakes|
+factory|carpaint_calibrated/inviolet_solid_gm|Inviolet solid gm, metallic|151A2D|flakes|
+factory|carpaint_calibrated/ipanemacashmere_met_jlr|Ipanemacashmere, metallic (JLR)|9A9EA1|flakes|
+factory|carpaint_calibrated/iridescentemerald_met_ast|Iridescentemerald, metallic (AST)|006F7B|flakes|
+factory|carpaint_calibrated/iridiumsilver_met_mer|Iridiumsilver, metallic (MER)|8A989F|flakes|
+factory|carpaint_calibrated/ironblue_met_ren|Ironblue, metallic (REN)|002AAB|flakes|
+factory|carpaint_calibrated/irongrey_met_vw|Irongrey met vw, metallic|2D3F56|flakes|
+factory|carpaint_calibrated/islandblue_met_min|Islandblue, metallic (MIN)|0080C0|flakes|
+factory|carpaint_calibrated/isoladelba1974blue_met_fia|Isoladelba1974blue, metallic (FIA)|000082|flakes|
+factory|carpaint_calibrated/isotopegreen_pearl_lot|Isotopegreen, pearl (LOT)|D4F000|flakes|
+factory|carpaint_calibrated/italianred_solid_bug|Italianred, solid (BUG)|8E0015|gloss|
+factory|carpaint_calibrated/jatobabrown_met_bmw|Jatobabrown, metallic (BMW)|00040B|flakes|
+factory|carpaint_calibrated/jaunemolsheim_solid_bug|Jaunemolsheim, solid (BUG)|FDD441|gloss|
+factory|carpaint_calibrated/jazzblue_pearl_gm|Jazzblue pearl gm, pearl|002338|flakes|
+factory|carpaint_calibrated/jerezblack_met_bmw|Jerezblack, metallic (BMW)|151922|flakes|
+factory|carpaint_calibrated/jetblack_solid_ast|Jetblack, solid (AST)|00090C|gloss|
+factory|carpaint_calibrated/jetblack_solid_bmw|Jetblack, solid (BMW)|000A0D|gloss|
+factory|carpaint_calibrated/jetblack_solid_koe|Jetblack, solid (KOE)|000E14|gloss|
+factory|carpaint_calibrated/jetblack_solid_ktm|Jetblack, solid (KTM)|00060A|gloss|
+factory|carpaint_calibrated/jetblack_solid_min|Jetblack, solid (MIN)|000A0D|gloss|
+factory|carpaint_calibrated/jlraintreebrg_met_jlr|Jlraintreebrg, metallic (JLR)|001727|flakes|
+factory|carpaint_calibrated/jlrloiredsapphire_met_jlr|Jlrloiredsapphire, metallic (JLR)|4B4200|flakes|
+factory|carpaint_calibrated/jubileesilver_met_rol|Jubileesilver, metallic (ROL)|1E2126|flakes|
+factory|carpaint_calibrated/julep_met_ben|Julep, metallic (BEN)|ECDA3E|flakes|
+factory|carpaint_calibrated/kalaharibeige_met_bmw|Kalaharibeige, metallic (BMW)|404048|flakes|
+factory|carpaint_calibrated/kaschmirsilver_met_bmw|Kaschmirsilver, metallic (BMW)|A2988E|flakes|
+factory|carpaint_calibrated/kawasakigreen_solid_lot|Kawasakigreen, solid (LOT)|4CB21F|gloss|
+factory|carpaint_calibrated/kermitgreen_met_ast|Kermitgreen, metallic (AST)|379200|flakes|
+factory|carpaint_calibrated/keswick_met_jlr|Keswick, metallic (JLR)|414F4B|flakes|
+factory|carpaint_calibrated/khamun_met_ben|Khamun, metallic (BEN)|6C481F|flakes|
+factory|carpaint_calibrated/kingfisher_met_ben|Kingfisher, metallic (BEN)|0043AC|flakes|
+factory|carpaint_calibrated/kopibronze_met_ast|Kopibronze, metallic (AST)|00000C|flakes|
+factory|carpaint_calibrated/kyaniteblue_met_jlr|Kyaniteblue, metallic (JLR)|001D39|flakes|
+factory|carpaint_calibrated/kyanoss_met_mcl|Kyanoss, metallic (MCL)|170029|flakes|
+factory|carpaint_calibrated/lagunasecablue_solid_bmw|Lagunasecablue, solid (BMW)|00BAF8|gloss|
+factory|carpaint_calibrated/lake_blue_solid_bug|Lake blue, solid (BUG)|001320|gloss|
+factory|carpaint_calibrated/lantanapurple_met_mcl|Lantanapurple, metallic (MCL)|120F27|flakes|
+factory|carpaint_calibrated/lapizblue_met_vw|Lapizblue met vw, metallic|0B1936|flakes|
+factory|carpaint_calibrated/laserblue_met_lot_material|Laserblue, metallic (LOT)|003285|flakes|
+factory|carpaint_calibrated/laserblue_met_min|Laserblue, metallic (MIN)|0068CD|flakes|
+factory|carpaint_calibrated/lavaorange_met_por|Lavaorange, metallic (POR)|CE311E|flakes|
+factory|carpaint_calibrated/lead_foot_gray_solid_for|Lead foot gray, solid (FOR)|3B4244|gloss|
+factory|carpaint_calibrated/lemansblue_met_bmw|Lemansblue, metallic (BMW)|000422|flakes|
+factory|carpaint_calibrated/lepatron_solid_bug|Lepatron, solid (BUG)|111722|gloss|
+factory|carpaint_calibrated/lightblue_solid_zen|Lightblue, solid (ZEN)|6791AA|gloss|
+factory|carpaint_calibrated/lightbrightgreen_solid_ariel|Lightbrightgreen solid ariel, solid|58A858|gloss|
+factory|carpaint_calibrated/lightingblue_met_for|Lightingblue, metallic (FOR)|001C43|flakes|
+factory|carpaint_calibrated/lightningred_solid_sub|Lightningred, solid (SUB)|860011|gloss|
+factory|carpaint_calibrated/lightningsilver_met_ast|Lightningsilver, metallic (AST)|7B9ABA|flakes|
+factory|carpaint_calibrated/lightwhite_solid_min|Lightwhite, solid (MIN)|C2C7C9|gloss|
+factory|carpaint_calibrated/lightwindsorblue_met_ben|Lightwindsorblue, metallic (BEN)|1C3758|flakes|
+factory|carpaint_calibrated/limegold_met_por|Limegold, metallic (POR)|EFDC77|flakes|
+factory|carpaint_calibrated/limegreen_met_zen|Limegreen, metallic (ZEN)|1A7B27|flakes|
+factory|carpaint_calibrated/limerockgrey_met_bmw|Limerockgrey, metallic (BMW)|8CBEDA|flakes|
+factory|carpaint_calibrated/limestonegrey_met_vw|Limestonegrey met vw, metallic|1F2023|flakes|
+factory|carpaint_calibrated/liquidchromeblue_met_por|Liquidchromeblue, metallic (POR)|002A4A|flakes|
+factory|carpaint_calibrated/liquidmetalsilver_met_por|Liquidmetalsilver, metallic (POR)|000004|flakes|
+factory|carpaint_calibrated/liquidyellow_met_ren|Liquidyellow, metallic (REN)|E5B42C|flakes|
+factory|carpaint_calibrated/longbeachblue_met_bmw|Longbeachblue, metallic (BMW)|002540|flakes|
+factory|carpaint_calibrated/lorelin_solid_bug|Lorelin, solid (BUG)|1D1D28|gloss|
+factory|carpaint_calibrated/lunarwhite_solid_ast|Lunarwhite, solid (AST)|DADEDA|gloss|
+factory|carpaint_calibrated/lunarwhite_solid_mcl|Lunarwhite, solid (MCL)|DAF1FF|gloss|
+factory|carpaint_calibrated/luxorastral_met_jlr|Luxorastral, metallic (JLR)|9C9B8D|flakes|
+factory|carpaint_calibrated/lyricalcopper_met_rol|Lyricalcopper, metallic (ROL)|00000E|flakes|
+factory|carpaint_calibrated/madagascarorange_met_ast|Madagascarorange, metallic (AST)|F0530A|flakes|
+factory|carpaint_calibrated/magenta_met_ben|Magenta, metallic (BEN)|A32D4B|flakes|
+factory|carpaint_calibrated/magnetic_grey_met_for|Magnetic grey, metallic (FOR)|191B1B|flakes|
+factory|carpaint_calibrated/magnetic_met_ben|Magnetic, metallic (BEN)|0F0004|flakes|
+factory|carpaint_calibrated/magneticsilver_met_ast|Magneticsilver, metallic (AST)|00000D|flakes|
+factory|carpaint_calibrated/mahogany_met_por|Mahogany, metallic (POR)|000A0C|flakes|
+factory|carpaint_calibrated/malbecred_met_vw|Malbecred met vw, metallic|352324|flakes|
+factory|carpaint_calibrated/mantisgreen_met_mcl|Mantisgreen, metallic (MCL)|3C9E1C|flakes|
+factory|carpaint_calibrated/marinabayblue_met_bmw|Marinabayblue, metallic (BMW)|0B1530|flakes|
+factory|carpaint_calibrated/marinablue_met_ast|Marinablue, metallic (AST)|3F3300|flakes|
+factory|carpaint_calibrated/marlin_met_ben|Marlin, metallic (BEN)|120C1B|flakes|
+factory|carpaint_calibrated/marronblack_met_ast|Marronblack, metallic (AST)|000012|flakes|
+factory|carpaint_calibrated/marronealcestis_met_lam|Marronealcestis, metallic (LAM)|0F1114|flakes|
+factory|carpaint_calibrated/marroneapus_matt_lam|Marroneapus, matte (LAM)|000D14|matte|
+factory|carpaint_calibrated/marsgold_met_lot|Marsgold, metallic (LOT)|FFA416|flakes|
+factory|carpaint_calibrated/marsred_met_ren|Marsred, metallic (REN)|810A16|flakes|
+factory|carpaint_calibrated/marsred_solid_vw|Marsred solid vw, metallic|B41600|flakes|
+factory|carpaint_calibrated/matteblack_matt_lot|Matteblack, matte (LOT)|0D1B21|matte|
+factory|carpaint_calibrated/mattgreygiuliaalloy_met_alf|Mattgreygiuliaalloy, metallic (ALF)|272124|flakes|
+factory|carpaint_calibrated/mauritiusblue_met_jlr|Mauritiusblue, metallic (JLR)|17314A|flakes|
+factory|carpaint_calibrated/mauvineblue_met_mcl|Mauvineblue, metallic (MCL)|29112F|flakes|
+factory|carpaint_calibrated/maximumsteel_met_gm|Maximumsteel met gm, metallic|00252E|flakes|
+factory|carpaint_calibrated/mclarenorange_solid_mcl|Mclarenorange, solid (MCL)|FF8300|gloss|
+factory|carpaint_calibrated/mediterraneanblue_met_bmw|Mediterraneanblue, metallic (BMW)|3A0B23|flakes|
+factory|carpaint_calibrated/melanitemetalic_met_rol|Melanitemetalic, metallic (ROL)|00121A|flakes|
+factory|carpaint_calibrated/melbournered_met_bmw|Melbournered, metallic (BMW)|7C1000|flakes|
+factory|carpaint_calibrated/mellowyellow_pearl_koe|Mellowyellow, pearl (KOE)|FFB400|flakes|
+factory|carpaint_calibrated/memphisred_met_mcl|Memphisred, metallic (MCL)|C00037|flakes|
+factory|carpaint_calibrated/mercury_met_ren|Mercury, metallic (REN)|67737C|flakes|
+factory|carpaint_calibrated/metallicblue_met_lot_material|Metallicblue, metallic (LOT)|0000B7|flakes|
+factory|carpaint_calibrated/metallicdarkgrey_met_lot_material|Metallicdarkgrey, metallic (LOT)|09000C|flakes|
+factory|carpaint_calibrated/metallicgrey_met_lot_material|Metallicgrey, metallic (LOT)|151419|flakes|
+factory|carpaint_calibrated/metallicorange_met_lot_material|Metallicorange, metallic (LOT)|F37800|flakes|
+factory|carpaint_calibrated/metallicsilver_met_lot_material|Metallicsilver, metallic (LOT)|6D7D89|flakes|
+factory|carpaint_calibrated/metallicwhite_met_lot_material|Metallicwhite, metallic (LOT)|E3E6DE|flakes|
+factory|carpaint_calibrated/meteorflakeblackpearl_met_nis|Meteorflakeblackpearl, metallic (NIS)|001419|flakes|
+factory|carpaint_calibrated/meteorgrey_met_por|Meteorgrey, metallic (POR)|121519|flakes|
+factory|carpaint_calibrated/meteoritesilver_met_ast|Meteoritesilver, metallic (AST)|27001F|flakes|
+factory|carpaint_calibrated/miamiblue_por|Miamiblue, metallic (POR)|00B0DA|flakes|
+factory|carpaint_calibrated/midnightblack_met_min|Midnightblack, metallic (MIN)|000D12|flakes|
+factory|carpaint_calibrated/midnightblue_met_ast|Midnightblue, metallic (AST)|484500|flakes|
+factory|carpaint_calibrated/midnightblue_met_bmw|Midnightblue, metallic (BMW)|17252E|flakes|
+factory|carpaint_calibrated/midnightblue_met_min|Midnightblue, metallic (MIN)|0D2B36|flakes|
+factory|carpaint_calibrated/midnightsapphire_met_rol|Midnightsapphire, metallic (ROL)|494600|flakes|
+factory|carpaint_calibrated/militarygrey_met_lot|Militarygrey, metallic (LOT)|4A4943|flakes|
+factory|carpaint_calibrated/mineralgrey_met_bmw|Mineralgrey, metallic (BMW)|270E00|flakes|
+factory|carpaint_calibrated/mineralsilver_met_bmw|Mineralsilver, metallic (BMW)|999882|flakes|
+factory|carpaint_calibrated/mineralwhite_met_bmw|Mineralwhite, metallic (BMW)|CECEC9|flakes|
+factory|carpaint_calibrated/mineralwhite_met_min|Mineralwhite, metallic (MIN)|CDCEC8|flakes|
+factory|carpaint_calibrated/minkblack_met_bug|Minkblack, metallic (BUG)|17181F|flakes|
+factory|carpaint_calibrated/mintwhite_solid_lot|Mintwhite, solid (LOT)|EBF4DB|gloss|
+factory|carpaint_calibrated/miraorange_met_mcl|Miraorange, metallic (MCL)|E13B00|flakes|
+factory|carpaint_calibrated/misanoblue_met_alf|Misanoblue, metallic (ALF)|002780|flakes|
+factory|carpaint_calibrated/misanored_pearl_aud|Misanored, pearl (AUD)|B80000|flakes|
+factory|carpaint_calibrated/modenayellow_met_fia|Modenayellow, metallic (FIA)|DFAC0F|flakes|
+factory|carpaint_calibrated/molten_orange_met_for|Molten orange, metallic (FOR)|A51810|flakes|
+factory|carpaint_calibrated/monacowhite_solid_lot|Monacowhite, solid (LOT)|EBEBE3|gloss|
+factory|carpaint_calibrated/monacoyellow_solid_ben|Monacoyellow, solid (BEN)|ECB400|gloss|
+factory|carpaint_calibrated/monsoongrey_met_aud|Monsoongrey, metallic (AUD)|15171A|flakes|
+factory|carpaint_calibrated/montecarloblue_met_alf|Montecarloblue, metallic (ALF)|15120E|flakes|
+factory|carpaint_calibrated/montecarloblue_met_bmw|Montecarloblue, metallic (BMW)|232250|flakes|
+factory|carpaint_calibrated/monteregreen_pearl_aud|Monteregreen, pearl (AUD)|002A24|flakes|
+factory|carpaint_calibrated/monzasilver_met_aud|Monzasilver, metallic (AUD)|9BABC5|flakes|
+factory|carpaint_calibrated/moonbeam_met_ben|Moonbeam, metallic (BEN)|6F8191|flakes|
+factory|carpaint_calibrated/moonlightblue_pearl_vw|Moonlightblue pearl vw, pearl|3D4A00|flakes|
+factory|carpaint_calibrated/moonsilver_met_koe|Moonsilver, metallic (KOE)|534F4F|flakes|
+factory|carpaint_calibrated/moonstone_met_bmw|Moonstone, metallic (BMW)|879398|flakes|
+factory|carpaint_calibrated/moonstonepearl_met_rol|Moonstonepearl, metallic (ROL)|CAE3CC|flakes|
+factory|carpaint_calibrated/morningfrostwhite_met_ast|Morningfrostwhite, metallic (AST)|FAF9E6|flakes|
+factory|carpaint_calibrated/moroccanblue_met_ben|Moroccanblue, metallic (BEN)|2D324C|flakes|
+factory|carpaint_calibrated/motorsportblack_met_lot_material|Motorsportblack, metallic (LOT)|00100F|flakes|
+factory|carpaint_calibrated/motorsportgreen_met_lot_material|Motorsportgreen, metallic (LOT)|004851|flakes|
+factory|carpaint_calibrated/mugelloblue_pearl_aud|Mugelloblue, pearl (AUD)|110611|flakes|
+factory|carpaint_calibrated/muriwaiwhite_met_mcl|Muriwaiwhite, metallic (MCL)|C4E3F2|flakes|
+factory|carpaint_calibrated/mythosblack_met_aud|Mythosblack, metallic (AUD)|050F13|flakes|
+factory|carpaint_calibrated/nanogrey_met_aud|Nanogrey, metallic (AUD)|293642|flakes|
+factory|carpaint_calibrated/narabronze_met_jlr|Narabronze, metallic (JLR)|02090D|flakes|
+factory|carpaint_calibrated/nardogrey_matt_aud|Nardogrey, matte (AUD)|000048|matte|
+factory|carpaint_calibrated/nardogrey_solid_aud|Nardogrey, solid (AUD)|A8B5D5|gloss|
+factory|carpaint_calibrated/narvikebony_solid_jlr|Narvikebony, solid (JLR)|070A0E|gloss|
+factory|carpaint_calibrated/navarreblue_met_aud|Navarreblue, metallic (AUD)|19141A|flakes|
+factory|carpaint_calibrated/neptune_met_ben|Neptune, metallic (BEN)|394FBF|flakes|
+factory|carpaint_calibrated/nero02_solid_mas|Nero02, solid (MAS)|00090D|gloss|
+factory|carpaint_calibrated/nero_opaco_special_fer|Nero opaco, special (FER)|000910|gloss|
+factory|carpaint_calibrated/nero_solid_mas|Nero, solid (MAS)|00090C|gloss|
+factory|carpaint_calibrated/neroaldebaran_solid_lam|Neroaldebaran, solid (LAM)|000E13|gloss|
+factory|carpaint_calibrated/nerocarbonio_met_mas|Nerocarbonio, metallic (MAS)|001720|flakes|
+factory|carpaint_calibrated/nerodaytona_met_fer|Nerodaytona, metallic (FER)|000006|flakes|
+factory|carpaint_calibrated/nerods1250_solid_fer|Nerods1250, solid (FER)|000E13|gloss|
+factory|carpaint_calibrated/nerofiammato_met_fer|Nerofiammato, metallic (FER)|001119|flakes|
+factory|carpaint_calibrated/neronemesis_matt_lam|Neronemesis, matte (LAM)|000310|matte|
+factory|carpaint_calibrated/neronoctis_solid_lam|Neronoctis, solid (LAM)|000E14|gloss|
+factory|carpaint_calibrated/neropegaso_met_lam|Neropegaso, metallic (LAM)|00171F|flakes|
+factory|carpaint_calibrated/neroribelle_met_mas|Neroribelle, metallic (MAS)|000B15|flakes|
+factory|carpaint_calibrated/newgialloorion_pearl_lam|Newgialloorion, pearl (LAM)|FFD700|flakes|
+factory|carpaint_calibrated/nightblue_met_por|Nightblue, metallic (POR)|443100|flakes|
+factory|carpaint_calibrated/nightblue_met_vw|Nightblue met vw, metallic|2E1800|flakes|
+factory|carpaint_calibrated/nightfallblue_pearl_lot|Nightfallblue, pearl (LOT)|3A3100|flakes|
+factory|carpaint_calibrated/nitrous_blue_met_for|Nitrous blue, metallic (FOR)|0070AC|flakes|
+factory|carpaint_calibrated/nocturne_solid_bug|Nocturne, solid (BUG)|000B11|gloss|
+factory|carpaint_calibrated/nogaroblue_pearl_aud|Nogaroblue, pearl (AUD)|004000|flakes|
+factory|carpaint_calibrated/nordiclight_met_koe|Nordiclight, metallic (KOE)|00638F|flakes|
+factory|carpaint_calibrated/obsidian_met_rol|Obsidian, metallic (ROL)|110F13|flakes|
+factory|carpaint_calibrated/obsidianblack_pearl_sub|Obsidianblack, pearl (SUB)|001217|flakes|
+factory|carpaint_calibrated/obsidienblack_met_peu|Obsidienblack, metallic (PEU)|00050E|flakes|
+factory|carpaint_calibrated/ocellusteal_met_ast|Ocellusteal, metallic (AST)|0000B9|flakes|
+factory|carpaint_calibrated/octaneredpearl_gm|Octaneredpearl gm, pearl|5D000A|flakes|
+factory|carpaint_calibrated/odysseymonta_met_jlr|Odysseymonta, metallic (JLR)|520E1C|flakes|
+factory|carpaint_calibrated/oldenglishwhite_met_ben|Oldenglishwhite, metallic (BEN)|E0D4B8|flakes|
+factory|carpaint_calibrated/oldenglishwhite_solid_lot|Oldenglishwhite, solid (LOT)|DBD4BF|gloss|
+factory|carpaint_calibrated/olorunmoraine_met_jlr|Olorunmoraine, metallic (JLR)|001A53|flakes|
+factory|carpaint_calibrated/onyx_met_ben|Onyx, metallic (BEN)|0F0207|flakes|
+factory|carpaint_calibrated/onyxblack_met_mcl|Onyxblack, metallic (MCL)|000F13|flakes|
+factory|carpaint_calibrated/onyxblack_solid_ast|Onyxblack, solid (AST)|00151A|gloss|
+factory|carpaint_calibrated/onyxblacknew_met_mcl|Onyxblacknew, metallic (MCL)|000D11|flakes|
+factory|carpaint_calibrated/opalnamib_met_jlr|Opalnamib, metallic (JLR)|5B2319|flakes|
+factory|carpaint_calibrated/orange_solid_zen|Orange, solid (ZEN)|BE7000|gloss|
+factory|carpaint_calibrated/orangeflame_met_ben|Orangeflame, metallic (BEN)|4B1615|flakes|
+factory|carpaint_calibrated/orionsilver_met_bmw|Orionsilver, metallic (BMW)|A0866E|flakes|
+factory|carpaint_calibrated/orkneylunar_met_jlr|Orkneylunar, metallic (JLR)|282126|flakes|
+factory|carpaint_calibrated/oroelios_met_lam|Oroelios, metallic (LAM)|D17300|flakes|
+factory|carpaint_calibrated/oryxwhite_pearl_vw|Oryxwhite pearl vw, pearl|D5D9D5|flakes|
+factory|carpaint_calibrated/oxford_white_solid_for|Oxford white, solid (FOR)|DBDCD9|gloss|
+factory|carpaint_calibrated/oxygensilver_met_aud|Oxygensilver, metallic (AUD)|9D9C96|flakes|
+factory|carpaint_calibrated/pacificblue_met_mcl|Pacificblue, metallic (MCL)|234E4C|flakes|
+factory|carpaint_calibrated/palladium_met_por|Palladium, metallic (POR)|625547|flakes|
+factory|carpaint_calibrated/pantherblack_crystal_aud|Pantherblack crystal, solid (AUD)|000A0D|gloss|
+factory|carpaint_calibrated/papayaorange_solid_mcl|Papayaorange, solid (MCL)|FD8C00|gloss|
+factory|carpaint_calibrated/papayaspark_met_mcl|Papayaspark, metallic (MCL)|FF8E00|flakes|
+factory|carpaint_calibrated/parisblue_solid_mcl|Parisblue, solid (MCL)|0000E3|gloss|
+factory|carpaint_calibrated/patagonienrotmagno_met_mer|Patagonienrotmagno, metallic (MER)|730018|flakes|
+factory|carpaint_calibrated/pearl_yellow_met_toy|Pearl yellow, metallic (TOY)|F9C630|flakes|
+factory|carpaint_calibrated/pearlwhite_met_mcl|Pearlwhite, metallic (MCL)|EFEEE2|flakes|
+factory|carpaint_calibrated/pearlwhite_met_ren|Pearlwhite, metallic (REN)|D4DAD3|flakes|
+factory|carpaint_calibrated/pearlwhite_met_zen|Pearlwhite, metallic (ZEN)|BDBDB4|flakes|
+factory|carpaint_calibrated/pearlwhite_pearl_lot|Pearlwhite, pearl (LOT)|F9FAF4|flakes|
+factory|carpaint_calibrated/peppermintgreen_solid_cat|Peppermintgreen, solid (CAT)|58BFA6|gloss|
+factory|carpaint_calibrated/performace_blue_solid_hyu|Performace blue, solid (HYU)|8BA8CC|gloss|
+factory|carpaint_calibrated/performance_blue_met_for|Performance blue, metallic (FOR)|150D2F|flakes|
+factory|carpaint_calibrated/performance_white_met_for|Performance white, metallic (FOR)|EDEAE5|flakes|
+factory|carpaint_calibrated/persianblue_met_lot|Persianblue, metallic (LOT)|12043F|flakes|
+factory|carpaint_calibrated/phantomblack_pearl_aud|Phantomblack, pearl (AUD)|00151B|flakes|
+factory|carpaint_calibrated/phantomblack_solid_lot|Phantomblack, solid (LOT)|00161D|gloss|
+factory|carpaint_calibrated/phoenicblackberry_met_jlr|Phoenicblackberry, metallic (JLR)|000305|flakes|
+factory|carpaint_calibrated/photonred_solid_jlr|Photonred, solid (JLR)|B21400|gloss|
+factory|carpaint_calibrated/pinegreen_met_vw|Pinegreen met vw, solid|072F33|gloss|
+factory|carpaint_calibrated/pitchblack_solid_gm|Pitchblack solid gm, solid|182324|gloss|
+factory|carpaint_calibrated/platinum_met_rol|Platinum, metallic (ROL)|9BABB2|flakes|
+factory|carpaint_calibrated/platinumsilver_met_bmw|Platinumsilver, metallic (BMW)|191C1E|flakes|
+factory|carpaint_calibrated/platinumsilver_met_cat|Platinumsilver, metallic (CAT)|71777B|flakes|
+factory|carpaint_calibrated/plumcrazy_met_gm|Plumcrazy met gm, solid|322A61|gloss|
+factory|carpaint_calibrated/polarisblue_met_mcl|Polarisblue, metallic (MCL)|4B6C8D|flakes|
+factory|carpaint_calibrated/portogallo1974grey_met_fia|Portogallo1974grey, metallic (FIA)|00002A|flakes|
+factory|carpaint_calibrated/premieremetalic_met_rol|Premieremetalic, metallic (ROL)|D1DBE0|flakes|
+factory|carpaint_calibrated/premiumlemansbluepearl_met_nis|Premiumlemansbluepearl, metallic (NIS)|00599F|flakes|
+factory|carpaint_calibrated/premiumsilver_met_sub|Premiumsilver, metallic (SUB)|4E606E|flakes|
+factory|carpaint_calibrated/protonicblue_met_bmw|Protonicblue, metallic (BMW)|0070CE|flakes|
+factory|carpaint_calibrated/puresilver_met_min|Puresilver, metallic (MIN)|627885|flakes|
+factory|carpaint_calibrated/purewhite_solid_mcl|Purewhite, solid (MCL)|F3F6F5|gloss|
+factory|carpaint_calibrated/purewhite_vw|Purewhite vw, metallic|D9E0DD|flakes|
+factory|carpaint_calibrated/purple_met_zen|Purple, metallic (ZEN)|512047|flakes|
+factory|carpaint_calibrated/purplesilk_met_rol|Purplesilk, metallic (ROL)|603C4E|flakes|
+factory|carpaint_calibrated/purpurit_met_por|Purpurit, metallic (POR)|140D00|flakes|
+factory|carpaint_calibrated/pyritebrown_met_bmw|Pyritebrown, metallic (BMW)|00080E|flakes|
+factory|carpaint_calibrated/quantumsilver_met_ast|Quantumsilver, metallic (AST)|0D0E10|flakes|
+factory|carpaint_calibrated/quartz_met_mcl|Quartz, metallic (MCL)|000513|flakes|
+factory|carpaint_calibrated/quartzite_met_jlr|Quartzite, metallic (JLR)|191919|flakes|
+factory|carpaint_calibrated/quarzitegrey_met_por|Quarzitegrey, metallic (POR)|141412|flakes|
+factory|carpaint_calibrated/race_red_solid_for|Race red, solid (FOR)|B30000|gloss|
+factory|carpaint_calibrated/racingyellow_por|Racingyellow, solid (POR)|EEC10E|gloss|
+factory|carpaint_calibrated/rame_met_mas|Rame, metallic (MAS)|130800|flakes|
+factory|carpaint_calibrated/rameghibli_met_mas|Rameghibli, metallic (MAS)|B11C00|flakes|
+factory|carpaint_calibrated/rangoon_red_solid_for|Rangoon red, solid (FOR)|9C1800|gloss|
+factory|carpaint_calibrated/ravenblack_met_koe|Ravenblack, metallic (KOE)|00161F|flakes|
+factory|carpaint_calibrated/red_carbon_bug|Red carbon, metallic (BUG)|311D1A|flakes|
+factory|carpaint_calibrated/red_hot_solid_for|Red hot, solid (FOR)|B80000|gloss|
+factory|carpaint_calibrated/red_solid_zen|Red, solid (ZEN)|8F0001|gloss|
+factory|carpaint_calibrated/redaccent_solid_mcl|Redaccent, solid (MCL)|C30010|gloss|
+factory|carpaint_calibrated/redline_pearl_gm|Redline pearl gm, pearl|7A1100|flakes|
+factory|carpaint_calibrated/redlinered_2coat_pearl_gm|Redlinered 2coat pearl gm, pearl|7A1600|flakes|
+factory|carpaint_calibrated/redlineredtricoat_pearl_gm|Redlineredtricoat pearl gm, pearl|8A0003|flakes|
+factory|carpaint_calibrated/redstripe_met_fer|Redstripe, metallic (FER)|D41B00|flakes|
+factory|carpaint_calibrated/reflexsilver_met_vw|Reflexsilver met vw, metallic|6D7C8A|flakes|
+factory|carpaint_calibrated/regalblue_pearl_sub|Regalblue, pearl (SUB)|13150D|flakes|
+factory|carpaint_calibrated/rhino_solid_gm|Rhino solid gm, metallic|222C32|flakes|
+factory|carpaint_calibrated/rhodiumsilver_met_por|Rhodiumsilver, metallic (POR)|BBD6F3|flakes|
+factory|carpaint_calibrated/risingblue_met_vw|Risingblue met vw, metallic|340085|flakes|
+factory|carpaint_calibrated/ristrettobrown_met_por|Ristrettobrown, metallic (POR)|110203|flakes|
+factory|carpaint_calibrated/rivagrey_met_fia|Rivagrey, metallic (FIA)|1B1E26|flakes|
+factory|carpaint_calibrated/rivierablue_solid_cat|Rivierablue, solid (CAT)|0084B7|gloss|
+factory|carpaint_calibrated/rosegold_met_ben|Rosegold, metallic (BEN)|634535|flakes|
+factory|carpaint_calibrated/rosequartz_met_rol|Rosequartz, metallic (ROL)|A05B6E|flakes|
+factory|carpaint_calibrated/rossobia_met_lam|Rossobia, metallic (LAM)|830000|flakes|
+factory|carpaint_calibrated/rossobologna_met_mas|Rossobologna, metallic (MAS)|4D040D|flakes|
+factory|carpaint_calibrated/rossocalifornia_met_fer|Rossocalifornia, metallic (FER)|6F001A|flakes|
+factory|carpaint_calibrated/rossocorsa_solid_fer|Rossocorsa, solid (FER)|970000|gloss|
+factory|carpaint_calibrated/rossodino_historic_met_fer|Rossodino historic, metallic (FER)|CF3000|flakes|
+factory|carpaint_calibrated/rossoefesto_met_lam|Rossoefesto, metallic (LAM)|C10037|flakes|
+factory|carpaint_calibrated/rossoenergia_met_mas|Rossoenergia, metallic (MAS)|87001D|flakes|
+factory|carpaint_calibrated/rossofiorano_historic_met_fer|Rossofiorano historic, metallic (FER)|D5333C|flakes|
+factory|carpaint_calibrated/rossofolgore_met_mas|Rossofolgore, metallic (MAS)|000F00|flakes|
+factory|carpaint_calibrated/rossoformula12007_special_fer|Rossoformula12007, special (FER)|890000|gloss|
+factory|carpaint_calibrated/rossofuoco_special_fer|Rossofuoco, special (FER)|BC3C2F|gloss|
+factory|carpaint_calibrated/rossoitaliano_met_mas|Rossoitaliano, metallic (MAS)|5C0C10|flakes|
+factory|carpaint_calibrated/rossomars_met_lam|Rossomars, metallic (LAM)|AE0000|flakes|
+factory|carpaint_calibrated/rossomondiale_met_mas|Rossomondiale, metallic (MAS)|950000|flakes|
+factory|carpaint_calibrated/rossomondiale_solid_mas|Rossomondiale, solid (MAS)|A40000|gloss|
+factory|carpaint_calibrated/rossomugello_solid_fer|Rossomugello, solid (FER)|6B000F|gloss|
+factory|carpaint_calibrated/rossorubino_met_mas|Rossorubino, metallic (MAS)|002300|flakes|
+factory|carpaint_calibrated/rossoscuderia_solid_fer|Rossoscuderia, solid (FER)|B30B00|gloss|
+factory|carpaint_calibrated/rossotrionfale_met_mas|Rossotrionfale, metallic (MAS)|82001A|flakes|
+factory|carpaint_calibrated/rothesayred_met_ast|Rothesayred, metallic (AST)|541200|flakes|
+factory|carpaint_calibrated/roulette_green_pearl_cat|Roulette green, pearl (CAT)|83D500|flakes|
+factory|carpaint_calibrated/royalebony_met_ben|Royalebony, metallic (BEN)|000211|flakes|
+factory|carpaint_calibrated/royalindigo_met_ast|Royalindigo, metallic (AST)|262E30|flakes|
+factory|carpaint_calibrated/rubinored_met_ben|Rubinored, metallic (BEN)|73322C|flakes|
+factory|carpaint_calibrated/ruby_met_bug|Ruby, metallic (BUG)|600318|flakes|
+factory|carpaint_calibrated/ruby_red_met_for|Ruby red, metallic (FOR)|5B000A|flakes|
+factory|carpaint_calibrated/rubyblack_met_bmw|Rubyblack, metallic (BMW)|000913|flakes|
+factory|carpaint_calibrated/rubyred_met_vw|Rubyred met vw, solid|65111A|gloss|
+factory|carpaint_calibrated/sakhirorange2_met_bmw|Sakhirorange2, metallic (BMW)|E91900|flakes|
+factory|carpaint_calibrated/salamancablue_met_rol|Salamancablue, metallic (ROL)|151228|flakes|
+factory|carpaint_calibrated/salsa_solid_jlr|Salsa, solid (JLR)|A00014|gloss|
+factory|carpaint_calibrated/samoaorange_met_aud|Samoaorange, metallic (AUD)|FF8500|flakes|
+factory|carpaint_calibrated/sandstone_met_ben|Sandstone, metallic (BEN)|8F6D46|flakes|
+factory|carpaint_calibrated/sanmarinoblue_met_bmw|Sanmarinoblue, metallic (BMW)|0D163E|flakes|
+factory|carpaint_calibrated/santoriniultimate_met_jlr|Santoriniultimate, metallic (JLR)|001318|flakes|
+factory|carpaint_calibrated/saopaoloyellow_bmw|Saopaoloyellow, metallic (BMW)|D5DE31|flakes|
+factory|carpaint_calibrated/sapphireblack_met_bmw|Sapphireblack, metallic (BMW)|001419|flakes|
+factory|carpaint_calibrated/sapphireblack_met_rol|Sapphireblack, metallic (ROL)|3F4D00|flakes|
+factory|carpaint_calibrated/sapphireblue_met_por|Sapphireblue, metallic (POR)|1F0093|flakes|
+factory|carpaint_calibrated/saros_met_mcl|Saros, metallic (MCL)|00001B|flakes|
+factory|carpaint_calibrated/sarthegrey_met_mcl|Sarthegrey, metallic (MCL)|101013|flakes|
+factory|carpaint_calibrated/satellitegrey_met_jlr|Satellitegrey, metallic (JLR)|243850|flakes|
+factory|carpaint_calibrated/satinwhite_pearl_sub|Satinwhite, pearl (SUB)|D2CFC2|flakes|
+factory|carpaint_calibrated/scalared_met_rol|Scalared, metallic (ROL)|643137|flakes|
+factory|carpaint_calibrated/scorpioneblack_met_fia|Scorpioneblack, metallic (FIA)|00141A|flakes|
+factory|carpaint_calibrated/scorpusred_met_ast|Scorpusred, metallic (AST)|AE0400|flakes|
+factory|carpaint_calibrated/scotiaseraphinite_met_jlr|Scotiaseraphinite, metallic (JLR)|1D1C1D|flakes|
+factory|carpaint_calibrated/seastorm_met_ast|Seastorm, metallic (AST)|202026|flakes|
+factory|carpaint_calibrated/selenebronze_met_ast|Selenebronze, metallic (AST)|524538|flakes|
+factory|carpaint_calibrated/sepangblue_metallic_aud|Sepangblue metallic, metallic (AUD)|451C9A|flakes|
+factory|carpaint_calibrated/sequinblue_met_ben|Sequinblue, metallic (BEN)|001C46|flakes|
+factory|carpaint_calibrated/serabusblue_met_fia|Serabusblue, metallic (FIA)|404F00|flakes|
+factory|carpaint_calibrated/shadow_black_met_for|Shadow black, metallic (FOR)|001016|flakes|
+factory|carpaint_calibrated/shadowblue_met_vw|Shadowblue met vw, metallic|070016|flakes|
+factory|carpaint_calibrated/sharkgrey_met_peu|Sharkgrey, metallic (PEU)|282938|flakes|
+factory|carpaint_calibrated/sicillian_met_jlr|Sicillian, metallic (JLR)|F0D300|flakes|
+factory|carpaint_calibrated/signalred_solid_ariel|Signalred solid ariel, metallic|BC001F|flakes|
+factory|carpaint_calibrated/signalwhite_solid_ktm|Signalwhite, solid (KTM)|F2F3F2|gloss|
+factory|carpaint_calibrated/silicabrass_met_nis|Silicabrass, metallic (NIS)|2F2419|flakes|
+factory|carpaint_calibrated/silicawhite_met_mcl|Silicawhite, metallic (MCL)|DDE1E0|flakes|
+factory|carpaint_calibrated/silicon_silver_met_jlr|Silicon silver, metallic (JLR)|00000C|flakes|
+factory|carpaint_calibrated/silk_met_bug|Silk, metallic (BUG)|8C6741|flakes|
+factory|carpaint_calibrated/silver_met_for|Silver, metallic (FOR)|6C767E|flakes|
+factory|carpaint_calibrated/silver_met_mcl|Silver, metallic (MCL)|8B9DA3|flakes|
+factory|carpaint_calibrated/silver_met_rol|Silver, metallic (ROL)|D2E2ED|flakes|
+factory|carpaint_calibrated/silver_met_zen|Silver, metallic (ZEN)|90BFF0|flakes|
+factory|carpaint_calibrated/silverbirch_met_ast|Silverbirch, metallic (AST)|BABBA9|flakes|
+factory|carpaint_calibrated/silverblonde_met_ast|Silverblonde, metallic (AST)|899093|flakes|
+factory|carpaint_calibrated/silverfox_met_ast|Silverfox, metallic (AST)|9AA09A|flakes|
+factory|carpaint_calibrated/silverhaze_met_rol|Silverhaze, metallic (ROL)|A0AAB9|flakes|
+factory|carpaint_calibrated/silverstone2_met_bmw|Silverstone2, metallic (BMW)|9FD1E6|flakes|
+factory|carpaint_calibrated/silverstonegrey_met_alf|Silverstonegrey, metallic (ALF)|18181B|flakes|
+factory|carpaint_calibrated/silvertempest_met_ben|Silvertempest, metallic (BEN)|1B1C24|flakes|
+factory|carpaint_calibrated/sky_blue_solid_toy|Sky blue, solid (TOY)|35B7C3|gloss|
+factory|carpaint_calibrated/skyblue_met_koe|Skyblue, metallic (KOE)|140613|flakes|
+factory|carpaint_calibrated/skyblue_solid_lot|Skyblue, solid (LOT)|73B4D8|gloss|
+factory|carpaint_calibrated/skyfallsilver_met_ast|Skyfallsilver, metallic (AST)|5F88A4|flakes|
+factory|carpaint_calibrated/smockyquartz_met_rol|Smockyquartz, metallic (ROL)|000812|flakes|
+factory|carpaint_calibrated/smoke_solid_for|Smoke, solid (FOR)|B2B4B3|gloss|
+factory|carpaint_calibrated/smokedtopaz_met_bmw|Smokedtopaz, metallic (BMW)|1E2124|flakes|
+factory|carpaint_calibrated/snapperrocksblue_met_bmw|Snapperrocksblue, metallic (BMW)|002E4F|flakes|
+factory|carpaint_calibrated/solaryellow2_pearl_lot|Solaryellow2, pearl (LOT)|FFAF0B|flakes|
+factory|carpaint_calibrated/solidyellow_solid_lot|Solidyellow, solid (LOT)|FFAB00|gloss|
+factory|carpaint_calibrated/solisgold_met_mcl|Solisgold, metallic (MCL)|84A500|flakes|
+factory|carpaint_calibrated/sonicbluemica_met_sub|Sonicbluemica, metallic (SUB)|001259|flakes|
+factory|carpaint_calibrated/sophistogrey_met_bmw|Sophistogrey, metallic (BMW)|0C0207|flakes|
+factory|carpaint_calibrated/spacegrey_met_bmw|Spacegrey, metallic (BMW)|1B1C1F|flakes|
+factory|carpaint_calibrated/sparklingbrown_met_bmw|Sparklingbrown, metallic (BMW)|00010E|flakes|
+factory|carpaint_calibrated/sparksilver_met_sub|Sparksilver, metallic (SUB)|73787B|flakes|
+factory|carpaint_calibrated/spectre_met_ben|Spectre, metallic (BEN)|000A11|flakes|
+factory|carpaint_calibrated/spruce_met_ben|Spruce, metallic (BEN)|151A22|flakes|
+factory|carpaint_calibrated/starlightblack_met_lot|Starlightblack, metallic (LOT)|00101B|flakes|
+factory|carpaint_calibrated/sterlinggrey_met_rol|Sterlinggrey, metallic (ROL)|1A1A1C|flakes|
+factory|carpaint_calibrated/sterlingsilver_met_sub|Sterlingsilver, metallic (SUB)|747A7E|flakes|
+factory|carpaint_calibrated/stirlinggreen_met_ast|Stirlinggreen, metallic (AST)|12000F|flakes|
+factory|carpaint_calibrated/stjamesred_met_ben|Stjamesred, metallic (BEN)|A90000|flakes|
+factory|carpaint_calibrated/stjamesred_pearlescent_ben|Stjamesred pearlescent, pearl (BEN)|9C0011|flakes|
+factory|carpaint_calibrated/stormcarpathian_met_jlr|Stormcarpathian, metallic (JLR)|100F13|flakes|
+factory|carpaint_calibrated/stormgrey_met_mcl|Stormgrey, metallic (MCL)|00000B|flakes|
+factory|carpaint_calibrated/stormtitanium_met_lot|Stormtitanium, metallic (LOT)|707578|flakes|
+factory|carpaint_calibrated/stratusgrey_met_bmw|Stratusgrey, metallic (BMW)|72859D|flakes|
+factory|carpaint_calibrated/stratuswhit_solid_ast|Stratuswhit, solid (AST)|EFF1E7|gloss|
+factory|carpaint_calibrated/sunburstgold_met_ben|Sunburstgold, metallic (BEN)|D06A00|flakes|
+factory|carpaint_calibrated/sunburstyellow2_met_ast|Sunburstyellow2, metallic (AST)|B42829|flakes|
+factory|carpaint_calibrated/sunburstyellow_met_ast|Sunburstyellow, metallic (AST)|FACC00|flakes|
+factory|carpaint_calibrated/sunsetorange_met_bmw|Sunsetorange, metallic (BMW)|CE584D|flakes|
+factory|carpaint_calibrated/sunsetred_solid_koe|Sunsetred, solid (KOE)|A73528|gloss|
+factory|carpaint_calibrated/superblack_solid_nis|Superblack, solid (NIS)|000B0E|gloss|
+factory|carpaint_calibrated/superwhite_solid_ariel|Superwhite solid ariel, metallic|FDFCF3|flakes|
+factory|carpaint_calibrated/suzukagrey_met_aud|Suzukagrey, metallic (AUD)|BBC2C5|flakes|
+factory|carpaint_calibrated/tamar_met_jlr|Tamar, metallic (JLR)|5F5EAA|flakes|
+factory|carpaint_calibrated/tangerine_solid_ariel|Tangerine solid ariel, metallic|E56600|flakes|
+factory|carpaint_calibrated/tangorange_pearl_koe|Tangorange, pearl (KOE)|EC6500|flakes|
+factory|carpaint_calibrated/tangored_met_aud|Tangored, metallic (AUD)|90000B|flakes|
+factory|carpaint_calibrated/tanzaniteblue_met_bmw|Tanzaniteblue, metallic (BMW)|293D00|flakes|
+factory|carpaint_calibrated/tempestwaitomo_met_jlr|Tempestwaitomo, metallic (JLR)|1A1F28|flakes|
+factory|carpaint_calibrated/thunder_met_ben|Thunder, metallic (BEN)|29222B|flakes|
+factory|carpaint_calibrated/thundergrey_met_min|Thundergrey, metallic (MIN)|222B33|flakes|
+factory|carpaint_calibrated/titanium_met_ren|Titanium, metallic (REN)|161616|flakes|
+factory|carpaint_calibrated/titanium_met_rol|Titanium, metallic (ROL)|20242B|flakes|
+factory|carpaint_calibrated/titaniumgrey_matt_aud|Titaniumgrey, matte (AUD)|1D1C1C|matte|
+factory|carpaint_calibrated/titaniumsilver_met_ast|Titaniumsilver, metallic (AST)|587788|flakes|
+factory|carpaint_calibrated/torch_red_solid_for|Torch red, solid (FOR)|9F0002|gloss|
+factory|carpaint_calibrated/tornadored_vw|Tornadored vw, metallic|A30005|flakes|
+factory|carpaint_calibrated/torored_met_ast|Torored, metallic (AST)|982703|flakes|
+factory|carpaint_calibrated/torred_solid_gm|Torred solid gm, metallic|AA0003|flakes|
+factory|carpaint_calibrated/toxicgreen_met_lot_material|Toxicgreen, metallic (LOT)|9FB100|flakes|
+factory|carpaint_calibrated/traffic_orange_solid_ktm|Traffic orange, solid (KTM)|EC6100|gloss|
+factory|carpaint_calibrated/triple_yellow_solid_for|Triple yellow, solid (FOR)|EEB100|gloss|
+factory|carpaint_calibrated/trofeowhite_met_alf|Trofeowhite, metallic (ALF)|F2F4F3|flakes|
+factory|carpaint_calibrated/trueblue_pearl_gm|Trueblue pearl gm, pearl|001F7E|flakes|
+factory|carpaint_calibrated/tungsten_met_ben|Tungsten, metallic (BEN)|170000|flakes|
+factory|carpaint_calibrated/tungsten_met_rol|Tungsten, metallic (ROL)|1D2732|flakes|
+factory|carpaint_calibrated/tungstensilver_met_ast|Tungstensilver, metallic (AST)|0B000F|flakes|
+factory|carpaint_calibrated/turchese_met_rol|Turchese, metallic (ROL)|00DCFF|flakes|
+factory|carpaint_calibrated/turini1975white_solid_fia|Turini1975white, solid (FIA)|E6E6E0|gloss|
+factory|carpaint_calibrated/turquoise_carbon_bug|Turquoise carbon, solid (BUG)|002632|gloss|
+factory|carpaint_calibrated/turquoise_met_zen|Turquoise, metallic (ZEN)|00254E|flakes|
+factory|carpaint_calibrated/tuscansun_met_rol|Tuscansun, metallic (ROL)|694225|flakes|
+factory|carpaint_calibrated/tuxedo_black_met_for|Tuxedo black, metallic (FOR)|00070E|flakes|
+factory|carpaint_calibrated/twilightpurple_met_rol|Twilightpurple, metallic (ROL)|5B433F|flakes|
+factory|carpaint_calibrated/ultimatemetalsilver_met_nis|Ultimatemetalsilver, metallic (NIS)|100015|flakes|
+factory|carpaint_calibrated/ultimateshinyorange_met_nis|Ultimateshinyorange, metallic (NIS)|B14700|flakes|
+factory|carpaint_calibrated/ultra_white_solid_toy|Ultra white, solid (TOY)|F6FDFF|gloss|
+factory|carpaint_calibrated/ultrablue_met_jlr|Ultrablue, metallic (JLR)|0000FF|flakes|
+factory|carpaint_calibrated/ultramarineblack_met_ast|Ultramarineblack, metallic (AST)|0E151F|flakes|
+factory|carpaint_calibrated/ultraviolet_met_por|Ultraviolet, metallic (POR)|8029B1|flakes|
+factory|carpaint_calibrated/ultraviolet_solid_cat|Ultraviolet, solid (CAT)|7900B6|gloss|
+factory|carpaint_calibrated/umber_met_por|Umber, metallic (POR)|47413D|flakes|
+factory|carpaint_calibrated/valenciaorange_met_bmw|Valenciaorange, metallic (BMW)|FF423D|flakes|
+factory|carpaint_calibrated/vegasyellow_solid_aud|Vegasyellow, solid (AUD)|EDAB15|gloss|
+factory|carpaint_calibrated/velvetorchid_met_rol|Velvetorchid, metallic (ROL)|1B0608|flakes|
+factory|carpaint_calibrated/velvetred_pearl_gm|Velvetred pearl gm, pearl|5E0006|flakes|
+factory|carpaint_calibrated/velvetred_pearl_lot|Velvetred, pearl (LOT)|550012|flakes|
+factory|carpaint_calibrated/venturaorange_met_mcl|Venturaorange, metallic (MCL)|FF7A00|flakes|
+factory|carpaint_calibrated/verdebritish_historic_met_fer|Verdebritish historic, metallic (FER)|15231F|flakes|
+factory|carpaint_calibrated/verdedeepemerald_met_mas|Verdedeepemerald, metallic (MAS)|00061A|flakes|
+factory|carpaint_calibrated/verdegoodwood_met_mas|Verdegoodwood, metallic (MAS)|001B20|flakes|
+factory|carpaint_calibrated/verdeithaca_met_lam|Verdeithaca, metallic (LAM)|86C930|flakes|
+factory|carpaint_calibrated/verdemantis_met_lam|Verdemantis, metallic (LAM)|469016|flakes|
+factory|carpaint_calibrated/verdeossido_met_mas|Verdeossido, metallic (MAS)|1A2125|flakes|
+factory|carpaint_calibrated/verdescandal_solid_lam|Verdescandal, solid (LAM)|B7D133|gloss|
+factory|carpaint_calibrated/verdezeltweg_met_fer|Verdezeltweg, metallic (FER)|00141D|flakes|
+factory|carpaint_calibrated/vermilionred_met_bmw|Vermilionred, metallic (BMW)|670C18|flakes|
+factory|carpaint_calibrated/vermillion_red_solid_for|Vermillion red, solid (FOR)|9A0000|gloss|
+factory|carpaint_calibrated/vermillionred_met_mcl|Vermillionred, metallic (MCL)|A90000|flakes|
+factory|carpaint_calibrated/vesuviogrey_met_alf|Vesuviogrey, metallic (ALF)|373848|flakes|
+factory|carpaint_calibrated/vibrantred_solid_nis|Vibrantred, solid (NIS)|8B0014|gloss|
+factory|carpaint_calibrated/victorygrey_met_mcl|Victorygrey, metallic (MCL)|005CBA|flakes|
+factory|carpaint_calibrated/vintagegreen_solid_cat|Vintagegreen, solid (CAT)|003226|gloss|
+factory|carpaint_calibrated/violette_met_ben|Violette, metallic (BEN)|423639|flakes|
+factory|carpaint_calibrated/viperblue_met_cat|Viperblue, metallic (CAT)|1300B2|flakes|
+factory|carpaint_calibrated/vipergreen_met_vw|Vipergreen met vw, metallic|20B737|flakes|
+factory|carpaint_calibrated/viridiangreen_met_ast|Viridiangreen, metallic (AST)|00AD9E|flakes|
+factory|carpaint_calibrated/vividgreen_met_lot_material|Vividgreen, metallic (LOT)|00A849|flakes|
+factory|carpaint_calibrated/volcanoorange_met_mcl|Volcanoorange, metallic (MCL)|490000|flakes|
+factory|carpaint_calibrated/volcanored_met_ast|Volcanored, metallic (AST)|B42829|flakes|
+factory|carpaint_calibrated/volcanored_met_mcl|Volcanored, metallic (MCL)|00002B|flakes|
+factory|carpaint_calibrated/volcanoyellow_met_mcl|Volcanoyellow, metallic (MCL)|FFBE00|flakes|
+factory|carpaint_calibrated/vortexgrey_solid_lot|Vortexgrey, solid (LOT)|7C8287|gloss|
+factory|carpaint_calibrated/vulcangrey_met_por|Vulcangrey, metallic (POR)|0A090F|flakes|
+factory|carpaint_calibrated/vulcanoblack_met_alf|Vulcanoblack, metallic (ALF)|00000C|flakes|
+factory|carpaint_calibrated/vwblue_solid_vw|Vwblue solid vw, metallic|2B1FAB|flakes|
+factory|carpaint_calibrated/white_platinum_met_for|White platinum, metallic (FOR)|DAD6CE|flakes|
+factory|carpaint_calibrated/white_por|White, metallic (POR)|D9E0DD|flakes|
+factory|carpaint_calibrated/whiteonyx_solid_jlr|Whiteonyx, solid (JLR)|E8E5DE|gloss|
+factory|carpaint_calibrated/whitepearl_met_nis|Whitepearl, metallic (NIS)|DEE0D0|flakes|
+factory|carpaint_calibrated/whitesands_met_rol|Whitesands, metallic (ROL)|D4AE94|flakes|
+factory|carpaint_calibrated/whitestripe_met_fer|Whitestripe, metallic (FER)|DFE0D1|flakes|
+factory|carpaint_calibrated/wildberry_met_rol|Wildberry, metallic (ROL)|1A1416|flakes|
+factory|carpaint_calibrated/wildcherryred_met_vw|Wildcherryred met vw, metallic|9B2126|flakes|
+factory|carpaint_calibrated/wimbledon_white_solid_for|Wimbledon white, solid (FOR)|E1DDC6|gloss|
+factory|carpaint_calibrated/wrblue_pearl_sub|Wrblue, pearl (SUB)|000096|flakes|
+factory|carpaint_calibrated/wrbluemica_met_sub|Wrbluemica, metallic (SUB)|000065|flakes|
+factory|carpaint_calibrated/xpgreen_met_mcl|Xpgreen, metallic (MCL)|0F2B2E|flakes|
+factory|carpaint_calibrated/yachtingblue_met_por|Yachtingblue, metallic (POR)|140911|flakes|
+factory|carpaint_calibrated/yasmarinablue_solid_bmw|Yasmarinablue, solid (BMW)|4498D4|gloss|
+factory|carpaint_calibrated/yellow_pearl_lot|Yellow, pearl (LOT)|FFAE00|flakes|
+factory|carpaint_calibrated/yellow_solid_zen|Yellow, solid (ZEN)|DDC100|gloss|
+factory|carpaint_calibrated/yellowtang_met_ast|Yellowtang, metallic (AST)|C9A936|flakes|
+factory|carpaint_calibrated/yolkyellow_solid_koe|Yolkyellow, solid (KOE)|F9C000|gloss|
+factory|carpaint_calibrated/yulongglacier_met_jlr|Yulongglacier, metallic (JLR)|BCC5CA|flakes|
+factory|carpaint_calibrated/zaffreblue_met_ast|Zaffreblue, metallic (AST)|00329D|flakes|
+factory|carpaint_calibrated/zanzibar_met_jlr|Zanzibar, metallic (JLR)|322017|flakes|
+factory|carpaint_calibrated/zenithblack_met_mcl|Zenithblack, metallic (MCL)|00040B|flakes|
+factory|carpaint_manual/biscaynegreenpearl|Biscaynegreenpearl, pearl|646433|flakes|
+factory|carpaint_manual/blumediterraneospecialmatte|Blumediterraneospecialmatte, matte|175FBC|matte|
+factory|carpaint_manual/bluseilermatt|Bluseilermatt, matte|548AB0|matte|
+factory|carpaint_manual/brightblue_solid_ultima|Brightblue solid ultima, metallic|094C7D|flakes|
+factory|carpaint_manual/candyredmatte|Candyredmatte, matte|CF1313|matte|
+factory|carpaint_manual/cascadeindigochameleon|Cascadeindigochameleon, pearl|372363|flakes|
+factory|carpaint_manual/cascadeindigochameleon_matte|Cascadeindigochameleon matte, matte|372363|matte|
+factory|carpaint_manual/chameleongreen|Chameleongreen, pearl|2C3996|flakes|
+factory|carpaint_manual/chameleonorange|Chameleonorange, pearl|FA9D16|flakes|
+factory|carpaint_manual/coppercascadechameleon|Coppercascadechameleon, pearl|DA1C8B|flakes|
+factory|carpaint_manual/dayglow_soild|Dayglow soild, metallic|DFE626|flakes|
+factory|carpaint_manual/frozenportimaobluemetallic|Frozenportimaobluemetallic, metallic|1C2193|flakes|
+factory|carpaint_manual/giallohorusmatte|Giallohorusmatte, matte|D79D09|matte|
+factory|carpaint_manual/greenhellmagnomatte|Greenhellmagnomatte, matte|1B772A|matte|
+factory|carpaint_manual/midnight_purple_met_nis|Midnight purple, metallic (NIS)|0B0B28|flakes|
+factory|carpaint_manual/milenniumjade_pearl|Milenniumjade, pearl|6A6F5E|flakes|
+factory|carpaint_manual/mojavebeige|Mojavebeige, solid|958B78|gloss|
+factory|carpaint_manual/monzagreymagnomatte|Monzagreymagnomatte, matte|49423D|matte|
+factory|carpaint_manual/olive_green_solid_nob|Olive green, solid (NOB)|848259|gloss|
+factory|carpaint_manual/olivedrab_mat|Olivedrab, solid (MAT)|62623F|gloss|
+factory|carpaint_manual/olivegreen_solid_nis|Olivegreen, solid (NIS)|8BAFA3|gloss|
+factory|carpaint_manual/pantherpink|Pantherpink, metallic|C84B81|flakes|
+factory|carpaint_manual/patagoniaredmatte|Patagoniaredmatte, matte|4E1516|matte|
+factory|carpaint_manual/protonicfrozenyellowmatte|Protonicfrozenyellowmatte, matte|BAA114|matte|
+factory|carpaint_manual/traildust_solid_toy|Traildust, solid (TOY)|907043|gloss|
+factory|carpaint_manual/turquoise_matte|Turquoise matte, matte|6DAEB6|matte|
+factory|carpaint_manual/two_tone_griffith|Two tone griffith, metallic|C70D1F|flakes|
+factory|carpaint_manual/verdegea|Verdegea, metallic|655935|flakes|
+factory|carpaint_manual/whiteblueflake|Whiteblueflake, metallic|E5E9F2|flakes|
+factory|carpaint_manual/winterleaf_brown_dark_solid_for|Winterleaf brown dark, solid (FOR)|604C3F|gloss|
+factory|carpaint_manual/winterleaf_brown_light_solid_for|Winterleaf brown light, solid (FOR)|B59459|gloss|

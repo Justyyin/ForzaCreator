@@ -116,6 +116,9 @@ impl Instance {
 impl Scene {
     /// Opens a car ZIP, a modelbin, a swatchbin or DDS file, or an unpacked folder.
     pub fn open(path: &Path, progress: &dyn Fn(&str)) -> Result<Self> {
+        // The car file alone shows nothing; its models lie around it.
+        let around = path.parent().filter(|_| path.is_file() && has_extension(&path.to_string_lossy(), "carbin"));
+        let path = around.unwrap_or(path);
         let mut scene = Scene {
             title: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
             ..Default::default()

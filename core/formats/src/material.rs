@@ -270,8 +270,7 @@ impl Material {
         }
         if look.transparent {
             // Clear glass, as over headlights, hides less than tinted windows.
-            let clear = look.color.is_some_and(|c| c.min_element() > 0.8);
-            look.alpha = if clear { 0.12 } else { 0.45 };
+            look.alpha = look.color.map_or(0.45, crate::lamp_glass::opacity);
         }
         look
     }

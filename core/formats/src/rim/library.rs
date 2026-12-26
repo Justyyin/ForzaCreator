@@ -51,6 +51,11 @@ pub fn scan(folder: &Path) -> Vec<Info> {
     list
 }
 
+/// Names of all rims of Forza Horizon 6, to look through without the game. The models are only in the game.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    include_str!("../data/rims_fh6.txt").lines().filter(|l| !l.is_empty())
+}
+
 /// A rim as the game ships it.
 pub struct Stock {
     pub info: Info,

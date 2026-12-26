@@ -63,7 +63,8 @@ impl Transform {
         let height = x.perp_dot(y) / width;
         let skew = if height.abs() < 1e-12 { 0.0 } else { along.dot(y) / height };
         let rotation = along.y.atan2(along.x).to_degrees().rem_euclid(360.0);
-        Self { position: m.translation, scale: DVec2::new(width, height), rotation, skew }
+        // Adding zero turns -0 into 0.
+        Self { position: m.translation + 0.0, scale: DVec2::new(width, height), rotation: rotation + 0.0, skew: skew + 0.0 }
     }
 }
 
