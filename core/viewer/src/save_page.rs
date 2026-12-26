@@ -619,6 +619,16 @@ impl SavePage {
                 self.adding = adding;
                 self.chosen.clear();
             }
+            let hint = "Folder CacheThumbnails of the game (AppData/Local/ForzaHorizon6/LocalStorage_Cache) with the photos of your cars. Without it, the pictures of the game are shown.";
+            if theme::button(ui, icon::IMAGE, "Photos", Kind::Ghost).on_hover_text(hint).clicked()
+                && let Some(folder) = rfd::FileDialog::new().set_title("Folder CacheThumbnails with .manifest").pick_folder()
+            {
+                if folder.join(".manifest").is_file() {
+                    shared.settings.garage_photos = folder.display().to_string();
+                } else {
+                    shared.error("The folder has no file .manifest. Choose the folder CacheThumbnails of the game.");
+                }
+            }
         });
         let adding = self.adding && known;
         ui.horizontal_wrapped(|ui| {
@@ -650,9 +660,9 @@ impl SavePage {
             caption(ui, "To add new cars, open the database of the same game in the Car Editor. Their stock parts come from there.", 12.0);
         }
         let wanted = self.filter.to_lowercase();
-        let lines: Vec<(u64, String, String)> = if adding {
+        let lines: Vec<(u64, String, String, i64, String)> = if adding {
             let count = |car: i64| garage.cars.iter().filter(|c| c.car == car).count();
-            garage.offers.iter().map(|o| (o.car as u64, format!("{} {}", o.year, o.name), format!("{} in the garage", count(o.car)))).collect()
+            garage.offers.iter().map(|o| (o.car as u64, format!("{} {}", o.year, o.name), format!("{} in the garage", count(o.car)), o.car, String::new())).collect()
         } else {
             let line = |c: &garage::Entry| {
                 let mut detail = format!("PI {:.0}", c.index);
@@ -661,14 +671,25 @@ impl SavePage {
                 }
                 detail += &format!(", distance {}", c.distance);
                 detail += if used.first() == Some(&c.id) { ", current car" } else if c.barn_find { ", barn find" } else { "" };
-                (c.id as u64, car_name(&garage.offers, c.car), detail)
+                (c.id as u64, car_name(&garage.offers, c.car), detail, c.car, c.picture.clone())
             };
             garage.cars.iter().map(line).collect()
         };
         let shown: Vec<_> = lines.iter().filter(|l| wanted.split_whitespace().all(|w| l.1.to_lowercase().contains(w))).collect();
         ScrollArea::vertical().id_salt(("garage", adding)).auto_shrink(false).show_rows(ui, 42.0, shown.len(), |ui, rows| {
-            for (id, title, detail) in &shown[rows] {
-                if kit::list_row(ui, self.chosen.contains(id), title, detail).clicked() && !self.chosen.remove(id) {
+            for (id, title, detail, car, photo) in &shown[rows] {
+                let row = kit::list_row(ui, self.chosen.contains(id), title, detail);
+                // The photo of this very car, or else the picture of the model
+                let folder = Some(PathBuf::from(&shared.settings.garage_photos)).filter(|f| !f.as_os_str().is_empty());
+                let own = folder.and_then(|f| shared.photos.photo(ui.ctx(), &f, photo));
+                let picture = own.or_else(|| shared.thumbnails.get(ui.ctx(), shared.settings.thumbnail_folder(), *car, ""));
+                if let Some(picture) = picture {
+                    let size = picture.resolution_vec2();
+                    let size = size * (76.0 / size.x).min(38.0 / size.y);
+                    let place = egui::Rect::from_center_size(egui::pos2(row.rect.right() - 48.0, row.rect.center().y), size);
+                    egui::Image::new(&picture).corner_radius(4.0).paint_at(ui, place);
+                }
+                if row.clicked() && !self.chosen.remove(id) {
                     self.chosen.insert(*id);
                 }
             }

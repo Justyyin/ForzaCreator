@@ -104,6 +104,8 @@ pub struct Shared {
     /// The open car database
     pub shop: Shop,
     pub thumbnails: crate::thumbnails::Thumbnails,
+    /// Photos the game took of the cars in the garage
+    pub photos: crate::thumbnails::Thumbnails,
     /// The last errors, for a bug report
     pub errors: Vec<String>,
     /// A bug report that waits for the picture of the window
@@ -136,6 +138,7 @@ impl Shared {
             gpu: None,
             shop: Shop::default(),
             thumbnails: Default::default(),
+            photos: Default::default(),
             errors: Vec::new(),
             report: None,
             listing: None,

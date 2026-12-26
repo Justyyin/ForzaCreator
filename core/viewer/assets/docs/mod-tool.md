@@ -26,3 +26,11 @@ Takes door, hood, wing and suspension animations from another car. You choose th
 
 - Tracks of Motorsport whose files point to a shared store (`Dedupe`) cannot be extracted completely.
 - Pictures of FH2 cars are not shown.
+
+## Pictures in the garage
+
+The garage of the Save Editor shows a picture of each car from the game folder. **Photos** takes the folder `CacheThumbnails` of the game and shows the photos of your own cars instead.
+
+## Rebuilt cars
+
+**Get cars** in the Car Editor also reads files that hold one rebuilt car for Forza Horizon 6. The car takes the place of the one with the same number and name; lists the game shares stay as they are.

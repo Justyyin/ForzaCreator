@@ -325,6 +325,19 @@ fn everything_else_about_cars() {
     assert!(done.conflicts.is_empty() && done.removed > 5);
     assert_eq!((clean.fitment(10, 10000), clean.geometry(10, 10000).unwrap().unwrap().wheelbase), (db.fitment(10, 10000), 2.7));
     assert_eq!((clean.cars().unwrap().len(), clean.cars().unwrap()[1].price), (3, 77));
+    // A rebuilt car takes the place of the same car, and only of that.
+    let rebuilt = folder.join("rebuilt.sqlite");
+    std::fs::copy(&shared, &rebuilt).unwrap();
+    let mut marked = Database::open(&rebuilt).unwrap();
+    marked.run("PRAGMA application_id=1179144784; PRAGMA user_version=1174470659").unwrap();
+    let ready = folder.join("ready.sqlite");
+    marked.export(&ready).unwrap();
+    let mut other = Database::open(&file).unwrap();
+    let done = other.import_cars(&ready, false).unwrap();
+    assert!(done.conflicts.is_empty() && done.cars == 1);
+    assert_eq!((other.fitment(10, 10000), other.cars().unwrap().len()), (db.fitment(10, 10000), 3));
+    other.run("UPDATE Data_Car SET MediaName='XXX' WHERE Id=10").unwrap();
+    assert!(other.import_cars(&ready, false).unwrap_err().0.contains("not in this database"));
     // An engine that another car uses as well is not changed without asking.
     clean.add_swaps(12, false, &[100]).unwrap();
     clean.run("UPDATE Data_Engine SET EngineName='Mine' WHERE EngineID=100").unwrap();

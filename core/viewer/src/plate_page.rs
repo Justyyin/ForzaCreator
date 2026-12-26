@@ -366,7 +366,7 @@ impl PlatePage {
         }
         theme::line(ui);
         if let Some((_, name)) = self.pattern() {
-            caption(ui, &format!("The new lights switch on together with: {name}."), 11.0);
+            caption(ui, format!("The new lights switch on together with: {name}."), 11.0);
         } else if self.car.stage.view.is_some() {
             caption(ui, "This file has no Lights.bin with lamps, so lights cannot be saved into it.", 11.0);
         }

@@ -34,6 +34,8 @@ Simple shapes are built in. The exact shapes and letters belong to the game and 
 - Drag it to move it, drag a corner to scale it, drag the dot above it to turn it. Shift scales both directions on their own.
 - A double click goes into a group.
 - **Mask** cuts out the layers below.
+- **Place picture** puts any picture on the shown side, and the 3D preview shows it at once. A picture can also be dropped on the page. Move, turn and scale it like a shape. Click **Place** above the car and then a spot on it to move the picture there, also to another side.
+- The games know no pictures. On export every picture is rebuilt from squares. **Show it as the game will** shows the result; **Colors** and **Most shapes** set how fine it gets. The project keeps the original picture.
 - **Picture to shapes** rebuilds a picture from squares of few colors. It suits logos and pixel art.
 
 ## New, paint and filling

@@ -7,6 +7,11 @@ use std::{collections::BTreeSet, path::Path};
 
 /// Marks a database with single cars ("FH6C")
 const MARK: i64 = 0x4648_3643;
+/// Marks a database that holds one rebuilt car in place of the one of the game ("FHRP"), and its version for FH6
+const REBUILT: i64 = 0x4648_5250;
+const REBUILT_VERSION: i64 = 0x4601_0003;
+/// Lists of the game that keep what they say about a car when a rebuilt one takes its place
+const KEPT: [&str; 7] = ["OnDiscContent", "ContentOffersMapping", "AllIECars", "CarRarities", "List_AeroPhysics", "List_SpringDamperPhysics", "List_AntiSwayPhysics"];
 /// The original refuses files without these tables, even if they are empty.
 const ALWAYS: [&str; 12] = [
     "Data_Car", "Data_CarBody", "List_UpgradeCarBody", "List_UpgradeCarBodyChassisStiffness", "List_UpgradeCarBodyTireAspectRatioFront",
@@ -80,11 +85,24 @@ impl Table {
     }
 }
 
+/// Whether a file holds a rebuilt car that takes the place of the one of the game
+fn is_rebuilt(connection: &Connection) -> Result<bool> {
+    let number = |name: &str| connection.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, i64>(0));
+    if number("application_id")? != REBUILT {
+        return Ok(false);
+    }
+    if number("user_version")? != REBUILT_VERSION {
+        return err("The rebuilt car is for another game than Forza Horizon 6");
+    }
+    Ok(true)
+}
+
 /// Cars in a file with shared cars
 pub fn read_shared(path: &Path) -> Result<Vec<SharedCar>> {
     check_file(path)?;
     let connection = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    if connection.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))? != MARK {
+    let rebuilt = is_rebuilt(&connection)?;
+    if !rebuilt && connection.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))? != MARK {
         return err("This is not a file with single cars. Use Merge for whole databases");
     }
     let mut statement = connection.prepare("SELECT Id, COALESCE(MediaName,''), COALESCE(Year,0) FROM Data_Car ORDER BY MediaName")?;
@@ -95,6 +113,9 @@ pub fn read_shared(path: &Path) -> Result<Vec<SharedCar>> {
         if connection.query_row(bodies, [car.id], |r| r.get::<_, i64>(0))? != 1 {
             return err(format!("The file has no body for {}; it has to be exported again", car.media));
         }
+    }
+    if rebuilt && (cars.len() != 1 || cars[0].id <= 0 || cars[0].media.trim().is_empty()) {
+        return err("A file with a rebuilt car has to hold exactly one car");
     }
     if cars.is_empty() { err("The file has no cars") } else { Ok(cars) }
 }
@@ -247,6 +268,13 @@ impl Database {
     /// values for such a row, nothing happens and the report names it, unless `replace` is set.
     pub fn import_cars(&mut self, path: &Path, replace: bool) -> Result<Shared> {
         let cars = read_shared(path)?;
+        let rebuilt = is_rebuilt(&Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?)?;
+        if rebuilt {
+            let here: Option<String> = self.one("SELECT MediaName FROM main.Data_Car WHERE Id=?", &[&cars[0].id])?;
+            if !here.is_some_and(|h| h.eq_ignore_ascii_case(&cars[0].media)) {
+                return err(format!("The rebuilt car takes the place of {} with the number {}, but that car is not in this database", cars[0].media, cars[0].id));
+            }
+        }
         let ids = cars.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(",");
         self.connection.execute("ATTACH ? AS donor", [path.to_string_lossy()])?;
         let mut done = Shared { cars: cars.len(), ..Shared::default() };
@@ -256,7 +284,8 @@ impl Database {
             db.mark("main", &ours, "others", &ids, true)?;
             for (i, table) in ours.iter().enumerate() {
                 let supplied = theirs.iter().any(|t| t.name.eq_ignore_ascii_case(&table.name));
-                if supplied || table.is_owned() {
+                let kept = rebuilt && KEPT.iter().any(|k| table.name.eq_ignore_ascii_case(k));
+                if !kept && (supplied || table.is_owned()) {
                     let rows = format!("SELECT r FROM temp.mine WHERE t={i} EXCEPT SELECT r FROM temp.others WHERE t={i}");
                     done.removed += db.exec(&format!("DELETE FROM main.{} WHERE rowid IN ({rows})", q(&table.name)), &[])?;
                 }
@@ -265,6 +294,7 @@ impl Database {
                 let name = q(&table.name);
                 let list = table.columns.iter().map(|c| q(&c.name)).collect::<Vec<_>>();
                 match ours.iter().find(|t| t.name.eq_ignore_ascii_case(&table.name)) {
+                    None if rebuilt => return err(format!("The rebuilt car is for another version of the game: {} is not in this database", table.name)),
                     None => {
                         let sql: String = db.one("SELECT sql FROM donor.sqlite_master WHERE type='table' AND name=?", &[&table.name])?.unwrap_or_default();
                         let Some(open) = sql.find('(') else { return err(format!("{} cannot be copied", table.name)) };

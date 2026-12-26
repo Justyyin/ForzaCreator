@@ -334,7 +334,7 @@ fn tags(text: &str) -> Vec<Vec<(String, Range<usize>)>> {
                 while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
                     at += 1;
                 }
-                let Some(quote) = bytes.get(at).filter(|q| [b'"', b'\''].contains(q)) else { continue };
+                let Some(quote) = bytes.get(at).filter(|q| b"\"'".contains(q)) else { continue };
                 let start = at + 1;
                 let end = text[start..].find(char::from(*quote)).map_or(text.len(), |i| start + i);
                 attributes.push((name, start..end));

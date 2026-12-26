@@ -11,6 +11,8 @@ ported to Rust; also the tile layout of Xbox One textures. GNU Affero General Pu
 program as a whole is passed on under the AGPL-3.0; its source code is in the repository.
 GPSaveConverter by Fr33dan (https://github.com/Fr33dan/GPSaveConverter), through Forza Livery Studio: layout of the saves of
 the Microsoft Store. GNU General Public License 3.0.
+RimStudio 2.1: its lists name the rims, paints and material parameters of Forza Horizon 6. The names and values
+describe content of the game and belong to its owners.
 nwn2mdk by Arbos and opengr2 by arves100: public descriptions of Granny's compression, used to write an own reader.
 blendergranny by ciupix and contributors (https://github.com/Rasetsuu/blendergranny) and granny-ro-js by Stitchuuuu
 (https://github.com/stitchuuuu/granny-ro-js): description of Granny's first compression. MIT License.

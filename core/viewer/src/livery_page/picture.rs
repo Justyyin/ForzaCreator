@@ -44,9 +44,10 @@ impl LiveryPage {
         let mut layer = Layer::shape(0, [255; 4]);
         layer.name = name.into();
         layer.kind = Kind::Shape { shape: 0, logo: Some(id), color: [255; 4], mask: false };
-        layer.transform = own::placed(middle, length);
+        let base: Spot = self.section().into_iter().chain([0]).collect();
+        layer.transform = Transform::from_matrix(above(&self.project.root, &base).inverse() * own::placed(middle, length).matrix());
         self.own_pictures();
-        self.insert_filled(layer);
+        self.add(layer);
     }
 
     /// Moves what is chosen to a place on the car.
@@ -127,7 +128,7 @@ impl LiveryPage {
         ui.add(egui::Slider::new(&mut new.colors, 2..=48).text("Colors"));
         ui.add(egui::Slider::new(&mut new.most, 50..=2900).text("Most shapes"));
         match self.built.as_ref().filter(|b| b.0 == own) {
-            Some((_, built)) => drop(caption(ui, &format!("{} shapes. The game allows 1000 on front, back, spoiler and windows, 3000 on the other sides.", built.layers.len()), 11.0)),
+            Some((_, built)) => drop(caption(ui, format!("{} shapes. The game allows 1000 on front, back, spoiler and windows, 3000 on the other sides.", built.layers.len()), 11.0)),
             None => drop(ui.add(egui::Spinner::new().size(14.0))),
         }
         if ui.checkbox(&mut self.as_game, "Show it as the game will").changed() {
@@ -160,7 +161,7 @@ mod tests {
         let picture = image::RgbaImage::from_fn(60, 30, |x, _| image::Rgba([if x < 30 { 250 } else { 10 }, 0, 90, 255]));
         page.insert_picture("Test", Own::new(picture.into()).unwrap(), 0.3);
         let (low, high) = page.bounds(true).unwrap();
-        assert!((high - low).distance(DVec2::new(256.0, 128.0)) < 1e-6);
+        assert!((high - low).distance(DVec2::new(256.0, 128.0)) < 1e-6, "{low} {high}");
         assert_eq!(page.color_at(DVec2::new(-60.0, 0.0)), Some([250, 0, 90, 255]));
         let platform = crate::Platform { reveal_label: "Show", reveal: |_| {}, open: |_| {} };
         let mut shared = Shared::new(&egui::Context::default(), platform, crate::store::Settings::default(), String::new());

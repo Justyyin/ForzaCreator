@@ -1374,7 +1374,7 @@ impl ViewerPage {
                         ui.label(RichText::new("Click a part in the 3D view or in the tree.").color(p.secondary));
                         return;
                     };
-                    ui.label(strong(&tab.view.mark_name(target), 13.0));
+                    ui.label(strong(tab.view.mark_name(target), 13.0));
                     let mut edit = tab.view.edit_of(target);
                     let before = edit;
                     edit_fields(ui, &mut edit, false);

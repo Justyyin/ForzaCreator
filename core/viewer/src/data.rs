@@ -329,6 +329,7 @@ pub const DOCS: &[(&str, &str, &str, &str)] = &[
     doc!("Assistant", icon::CHAT_CIRCLE_DOTS, "assistant.md"),
     doc!("3D Viewer", icon::CUBE, "3d-viewer.md"),
     doc!("Light Editor", icon::LIGHTBULB_FILAMENT, "light-editor.md"),
+    doc!("Lamps, displays and paints", icon::PALETTE, "car-colors.md"),
     doc!("Livery", icon::PAINT_BRUSH_BROAD, "livery.md"),
     doc!("Carbin Editor", icon::STACK, "carbin-editor.md"),
     doc!("Modelbin Editor", icon::FILE_ARROW_UP, "modelbin-editor.md"),

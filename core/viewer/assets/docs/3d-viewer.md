@@ -40,4 +40,4 @@ OBJ, FBX and glTF. **Export Options** choose the UV channels, vertex colors, tex
 ## Good to know
 
 - The view is an approximation. Paint, glass and lights look different in the game.
-- Bones and animations are not part of an export.
+- glTF and FBX carry the bones of a model. Animations are not part of an export.

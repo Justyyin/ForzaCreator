@@ -1,5 +1,15 @@
 ## Next version
 
+- Lamp Glass: changes the glass and lamp color of headlights, reverse lights and taillights, in 3D.
+- License Plate: builds lights around the plate, with arrangement, colors and brightness.
+- Display Lights: colors of the shift lights, digits and pictures on the displays of the car.
+- Interior Paint: the cabin follows the paint of the hood, or gets leather, Alcantara, fabric, carbon, wood or any paint of the game.
+- Rim Paint: every paint of the game for the rims, from matte to chrome and camouflage.
+- Livery: **Place picture** puts any picture on the car and shows it in 3D at once. **Place** moves it with a click on the car. For the game it is built from shapes.
+- Livery: own groups, curves that can be changed later, help lines, the UV net and body kits in the preview.
+- Wheel Maker: pictures of the rims in the list, all rim names of Forza Horizon 6, rims of Forza Horizon 5 from your game folder, and another rim for a finished ZIP.
+- 3D Viewer: soft shadows in gaps, smooth edges, comparison of two models, and lights, locators and bones that can be moved. Exports carry bones.
+- Save Editor: the garage shows pictures of the cars. Forza Mod Tool: files with a rebuilt car take the place of the car they are made for.
 - Wheel Maker: shows rims directly in 3D with their own materials. Open a rim of the game, a wheel modelbin or a car with **View Rim**.
 - 3D Viewer: the **Wheels** menu shows one wheel alone, with its tire and brake. A single wheel modelbin opens in a real size.
 - Tires have a proper sidewall and tread, brake discs a polished face, screws and nuts their shape. Rims use the baked shadows of the game.

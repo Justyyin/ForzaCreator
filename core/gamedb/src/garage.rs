@@ -56,6 +56,8 @@ pub struct Entry {
     pub top_speed: f64,
     /// The save refers to this entry as a barn find.
     pub barn_find: bool,
+    /// Names its photo in the cache of the game, "CTN:…"
+    pub picture: String,
 }
 
 /// A car of the game that can be put into the garage
@@ -95,7 +97,7 @@ impl Database {
             (_, true) => "CarId IN (SELECT CarOrdinal FROM main.BarnFinds)".into(),
             _ => "0".into(),
         };
-        let columns = ["IsFavorite", "PerformanceIndex", "OriginalOwner", "DistanceDriven", "TopSpeed"].map(pick).join(",");
+        let columns = ["IsFavorite", "PerformanceIndex", "OriginalOwner", "DistanceDriven", "TopSpeed", "Thumbnail"].map(pick).join(",");
         let mut statement = self.connection.prepare(&format!("SELECT Id,CarId,{columns},{barn} FROM main.{GARAGE} ORDER BY Id"))?;
         let read = |r: &rusqlite::Row| {
             Ok(Entry {
@@ -106,7 +108,8 @@ impl Database {
                 owner: r.get::<_, Option<String>>(4)?.unwrap_or_default(),
                 distance: r.get::<_, Option<i64>>(5)?.unwrap_or(0),
                 top_speed: r.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
-                barn_find: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
+                picture: r.get::<_, Value>(7).map(|v| if let Value::Text(t) = v { t } else { String::new() })?,
+                barn_find: r.get::<_, Option<bool>>(8)?.unwrap_or(false),
             })
         };
         Ok(statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?)

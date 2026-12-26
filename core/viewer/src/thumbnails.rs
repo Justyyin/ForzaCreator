@@ -111,6 +111,26 @@ fn archive(path: &Path, index: &mut Index) {
     }
 }
 
+/// Photos the game took of the cars in the garage: a list of names, and files named after a GUID
+fn photos(folder: &Path) -> Option<Index> {
+    let list = std::fs::read(folder.join(".manifest")).ok().filter(|d| d.len() <= 2 * MOST_BYTES)?;
+    let number = |at: usize| list.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let count = number(4).filter(|c| number(0) == Some(2) && *c <= MOST_FILES)?;
+    let (mut index, mut at) = (Index::new(), 8);
+    for _ in 0..count {
+        let length = number(at).filter(|l| (1..=2048).contains(l))?;
+        let name = std::str::from_utf8(list.get(at + 4..at + 4 + length)?).ok()?;
+        let g = list.get(at + 4 + length..at + 20 + length)?;
+        at += 20 + length;
+        // The first three parts of a GUID are stored backwards.
+        let order = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15];
+        let hex: String = order.iter().map(|i| format!("{:02x}", g[*i])).collect();
+        let file = folder.join(format!("{}-{}-{}-{}-{}.webp", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]));
+        index.insert(name.to_lowercase(), Place { file, entry: None, rank: 0 });
+    }
+    Some(index)
+}
+
 /// `chosen` is a folder of pictures or archives; the folder of a game is only searched where the pictures are.
 fn collect(root: &Path, chosen: bool) -> Index {
     let mut index = Index::new();
@@ -159,25 +179,40 @@ impl Thumbnails {
     /// The picture of a car, as soon as it is read.
     pub fn get(&mut self, ctx: &egui::Context, folder: Option<(PathBuf, bool)>, id: i64, media: &str) -> Option<egui::TextureHandle> {
         let (root, chosen) = folder?;
+        self.prepare(ctx, root, move |root| collect(root, chosen));
+        // A picture named like the model comes from a mod and goes first.
+        self.find(ctx, &[media.to_lowercase(), id.to_string()])
+    }
+
+    /// The photo the game took of a car in the garage. `folder` is its folder CacheThumbnails.
+    pub fn photo(&mut self, ctx: &egui::Context, folder: &Path, reference: &str) -> Option<egui::TextureHandle> {
+        let name = reference.get(..4).filter(|s| s.eq_ignore_ascii_case("CTN:")).map(|_| format!("{}_bigthumb.webp", reference[4..].to_lowercase()))?;
+        self.prepare(ctx, folder.to_owned(), |root| photos(root).unwrap_or_default());
+        self.find(ctx, &[name])
+    }
+
+    fn prepare(&mut self, ctx: &egui::Context, root: PathBuf, collect: impl FnOnce(&Path) -> Index + Send + 'static) {
         if self.root != root {
             *self = Self { root: root.clone(), ..Self::default() };
-            self.indexing = Some(Job::start(ctx, move || collect(&root, chosen)));
+            self.indexing = Some(Job::start(ctx, move || collect(&root)));
         }
         if let Some(done) = self.indexing.as_ref().and_then(Job::poll) {
             (self.index, self.indexing) = (Some(done.unwrap_or_default()), None);
         }
+    }
+
+    fn find(&mut self, ctx: &egui::Context, names: &[String]) -> Option<egui::TextureHandle> {
         if let Some(done) = self.loading.as_ref().and_then(|l| l.1.poll())
             && let Some((key, _)) = self.loading.take()
         {
-            if self.pictures.len() > 60 {
+            if self.pictures.len() > 120 {
                 self.pictures.clear();
             }
             let picture = done.ok().flatten().map(|p| ctx.load_texture(format!("car-{key}"), p, egui::TextureOptions::LINEAR));
             self.pictures.insert(key, picture);
         }
         let index = self.index.as_ref()?;
-        // A picture named like the model comes from a mod and goes first.
-        let (key, place) = [media.to_lowercase(), id.to_string()].into_iter().find_map(|k| Some((k.clone(), index.get(&k)?.clone())))?;
+        let (key, place) = names.iter().find_map(|k| Some((k.clone(), index.get(k)?.clone())))?;
         if let Some(picture) = self.pictures.get(&key) {
             return picture.clone();
         }
@@ -214,6 +249,16 @@ mod tests {
         assert_eq!(index["385"].entry.as_deref(), Some("0385_big.png"));
         assert_eq!(load(&index["385"]).unwrap().resolution(), [640, 360]);
         assert_eq!(collect(&folder, true)["385"].entry, None);
+        // Photos of the garage
+        let guid: Vec<u8> = (0..16).collect();
+        image::RgbaImage::from_pixel(32, 18, image::Rgba([1, 2, 3, 255])).save(folder.join("03020100-0504-0706-0809-0a0b0c0d0e0f.webp")).unwrap();
+        let name = b"12_ab_bigThumb.webp";
+        let list = [&2u32.to_le_bytes()[..], &1u32.to_le_bytes(), &(name.len() as u32).to_le_bytes(), name, &guid, b"more"].concat();
+        std::fs::write(folder.join(".manifest"), &list).unwrap();
+        let index = photos(&folder).unwrap();
+        assert_eq!(load(&index["12_ab_bigthumb.webp"]).unwrap().resolution(), [32, 18]);
+        std::fs::write(folder.join(".manifest"), &list[..30]).unwrap();
+        assert!(photos(&folder).is_none());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
