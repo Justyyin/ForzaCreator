@@ -21,24 +21,24 @@ ForzaCreator opens cars, models, textures, lights, liveries and car databases of
 
 | Start | Tools | Details |
 | :-- | :-- | :-- |
-| [New in 0.6.0](#new-in-060) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
+| [New in 0.7.0](#new-in-070) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
 | [Install](#install) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
 | [Your first mod](#your-first-mod) | [Light Editor](#light-editor) · [Lamps and paints](#lamps-displays-and-paints) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Shortcuts and command line](#shortcuts-and-command-line) |
 | [Questions](#questions) | [Assistant](#assistant) · [Car database](#car-database-and-saves) | [Known limits](#known-limits) |
 | [Credits and licenses](#credits-and-licenses) | [All tools](#all-tools) | [For developers](#for-developers) |
 
-## New in 0.6.0
+## New in 0.7.0
 
-Checked with a complete, real Forza Horizon 6 car mod: a Porsche 911 Turbo S with 103 models and 105 textures. Every model and texture that is read and written again without changes comes out byte for byte the same. All pictures of cars on this page show it.
+The new pages were checked with a real Forza Horizon 6 car mod, a Porsche 911 Turbo S: files are written and read back correctly. They have not been tried in the game yet.
 
 | | |
 | :-- | :-- |
-| **Real surfaces** | Carbon, forged carbon, leather, metal, tires, brake discs, logos and emblems, drawn with the roughness, relief and alpha textures of the car. |
-| **Carbon or forged carbon?** | Click a part, and the 3D Viewer says what it is made of and which textures it uses. |
-| **Xbox textures** | Cube maps, volumes and lists of pictures can be opened and replaced one by one. |
-| **Auto Carbin** | Never removes entries of a car, so paint values stay. |
-| **Animations** | The page says which bones a clip moves, and when no part hangs on them. |
-| **Tidier menu** | Update stands in the list. Help, Support and Change Logs are in the settings. |
+| **Lamps, plate, displays** | Three pages for the glass of the lamps, lights around the license plate and the colors of the displays. |
+| **Cabin and rims** | The cabin follows the paint of the hood or gets leather, Alcantara, carbon and more. The rims take every paint of the game. |
+| **Your own pictures** | Put any picture on the car and see it in 3D at once. For the game it is built from shapes. |
+| **Rims in 3D** | The Wheel Maker shows rims with their own materials, tire and brake, and names all rims of Forza Horizon 6. |
+| **3D Viewer** | Soft shadows, smooth edges, comparison of two models, and lights and bones that can be moved. |
+| **Garage** | The Save Editor shows pictures of the cars. |
 
 The full list is in the [change log](core/viewer/assets/docs/changelogs.md).
 
@@ -171,7 +171,7 @@ Cockpit lights, single lights and strips on a car, with colors, gradients and pa
 
 ## Lamps, displays and paints
 
-New after 0.6.0. Each page changes one thing of a car, shows it in 3D and saves it into the car. The files are written and read back correctly, but have not been tried in the game yet.
+New in 0.7.0. Each page changes one thing of a car, shows it in 3D and saves it into the car. The files are written and read back correctly, but have not been tried in the game yet.
 
 <table>
 <tr>
@@ -194,7 +194,7 @@ New after 0.6.0. Each page changes one thing of a car, shows it in 3D and saves 
 Opens and saves vinyl groups (`C_group`), liveries of whole cars (`C_livery`) and `.3so` projects.
 
 - **Draw:** shapes, pen, lines, curves, filled areas, pictures turned into shapes
-- **Your own pictures:** put any picture on the car, move it with a click in 3D. For the game it is built from shapes (new after 0.6.0)
+- **Your own pictures:** put any picture on the car, move it with a click in 3D. For the game it is built from shapes (new in 0.7.0)
 - **Arrange:** layers, groups, masks, align, distribute, snap, copy between sides
 - **See:** every change at once on a 3D car
 - **Export:** for the game, as SVG, or straight into saves of the Microsoft Store version (FH3, FH4, FH5, FM7) and of Azimuth (FH2, FH3, FM5, FM6)
@@ -207,7 +207,7 @@ Sides you do not change stay the same byte for byte. Before writing, the app rea
 
 Turns a wheel model from FBX, OBJ or GLB into a replacement for a stock Forza Horizon 6 rim. It finds the axis, splits the wheel into zones, adds finishes, logos, engravings and baked shadows, and composes the menu picture with your own text.
 
-The list names all 527 rims of Forza Horizon 6. With the game folders set, the rims of Forza Horizon 5 and 6 open in 3D, and one of Forza Horizon 5 can become a new rim for 6 (new after 0.6.0).
+The list names all 527 rims of Forza Horizon 6. With the game folders set, the rims of Forza Horizon 5 and 6 open in 3D, and one of Forza Horizon 5 can become a new rim for 6 (new in 0.7.0).
 
 ## Assistant
 

@@ -67,6 +67,11 @@ body:
         - Save Editor
         - Animation Swap
         - Light Editor
+        - Lamp Glass
+        - License Plate
+        - Display Lights
+        - Interior Paint
+        - Rim Paint
         - Livery
         - String Tables
         - Projects
@@ -108,7 +113,7 @@ body:
     attributes:
       label: ForzaCreator version
       description: It stands at the bottom left, next to Settings.
-      placeholder: 0.6.0
+      placeholder: 0.7.0
     validations:
       required: true
   - type: dropdown

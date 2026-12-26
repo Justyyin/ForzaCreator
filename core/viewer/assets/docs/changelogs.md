@@ -1,4 +1,4 @@
-## Next version
+## ForzaCreator 0.7.0
 
 - Lamp Glass: changes the glass and lamp color of headlights, reverse lights and taillights, in 3D.
 - License Plate: builds lights around the plate, with arrangement, colors and brightness.

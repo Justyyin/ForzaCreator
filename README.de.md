@@ -21,24 +21,24 @@ ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Da
 
 | Start | Werkzeuge | Details |
 | :-- | :-- | :-- |
-| [Neu in 0.6.0](#neu-in-060) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
+| [Neu in 0.7.0](#neu-in-070) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
 | [Installieren](#installieren) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
 | [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Lampen und Lacke](#lampen-displays-und-lacke) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
 | [Fragen](#fragen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) | [Bekannte Grenzen](#bekannte-grenzen) |
 | [Credits und Lizenzen](#credits-und-lizenzen) | [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) |
 
-## Neu in 0.6.0
+## Neu in 0.7.0
 
-Geprüft mit einem vollständigen, echten Auto-Mod für Forza Horizon 6: einem Porsche 911 Turbo S mit 103 Modellen und 105 Texturen. Jedes Modell und jede Textur, die ohne Änderung gelesen und wieder geschrieben wird, ist danach Byte für Byte gleich. Alle Autobilder auf dieser Seite zeigen ihn.
+Geprüft sind die neuen Seiten mit einem echten Auto-Mod für Forza Horizon 6, einem Porsche 911 Turbo S: Die Dateien werden richtig geschrieben und wieder gelesen. Im Spiel sind sie noch nicht ausprobiert.
 
 | | |
 | :-- | :-- |
-| **Echte Oberflächen** | Carbon, Forged Carbon, Leder, Metall, Reifen, Bremsscheiben, Logos und Embleme, gezeichnet mit den Texturen des Autos für Rauheit, Relief und Transparenz. |
-| **Carbon oder Forged Carbon?** | Klicke ein Teil an, und der 3D Viewer sagt, woraus es besteht und welche Texturen es benutzt. |
-| **Xbox-Texturen** | Cube-Maps, Volumen und Bilderlisten lassen sich öffnen und Bild für Bild ersetzen. |
-| **Auto Carbin** | Entfernt nie Einträge eines Autos, Lackwerte bleiben also erhalten. |
-| **Animationen** | Die Seite sagt, welche Knochen ein Clip bewegt und wann kein Teil daran hängt. |
-| **Aufgeräumtes Menü** | Update steht in der Liste. Hilfe, Support und Change Logs sind in den Einstellungen. |
+| **Lampen, Nummernschild, Displays** | Drei Seiten für das Glas der Lampen, Lichter ums Nummernschild und die Farben der Displays. |
+| **Innenraum und Felgen** | Der Innenraum folgt dem Lack der Haube oder bekommt Leder, Alcantara, Carbon und mehr. Die Felgen nehmen jeden Lack des Spiels an. |
+| **Eigene Bilder** | Setze jedes Bild aufs Auto und sieh es sofort in 3D. Fürs Spiel wird es aus Formen gebaut. |
+| **Felgen in 3D** | Der Wheel Maker zeigt Felgen mit ihren Materialien, Reifen und Bremse und nennt alle Felgen von Forza Horizon 6. |
+| **3D Viewer** | Weiche Schatten, glatte Kanten, Vergleich zweier Modelle sowie bewegliche Lichter und Knochen. |
+| **Garage** | Der Save Editor zeigt Bilder der Autos. |
 
 Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelogs.md) (Englisch).
 
@@ -171,7 +171,7 @@ Cockpit-Licht, einzelne Lichter und Streifen am Auto, mit Farben, Verläufen und
 
 ## Lampen, Displays und Lacke
 
-Neu nach 0.6.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speichert sie ins Auto. Die Dateien werden richtig geschrieben und wieder gelesen, im Spiel sind sie noch nicht ausprobiert.
+Neu in 0.7.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speichert sie ins Auto. Die Dateien werden richtig geschrieben und wieder gelesen, im Spiel sind sie noch nicht ausprobiert.
 
 <table>
 <tr>
@@ -194,7 +194,7 @@ Neu nach 0.6.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speic
 Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte.
 
 - **Zeichnen:** Formen, Stift, Linien, Kurven, gefüllte Flächen, Bilder als Formen
-- **Eigene Bilder:** jedes Bild aufs Auto setzen und in 3D mit einem Klick verschieben. Fürs Spiel wird es aus Formen gebaut (neu nach 0.6.0)
+- **Eigene Bilder:** jedes Bild aufs Auto setzen und in 3D mit einem Klick verschieben. Fürs Spiel wird es aus Formen gebaut (neu in 0.7.0)
 - **Anordnen:** Ebenen, Gruppen, Masken, Ausrichten, Verteilen, Einrasten, Kopieren zwischen den Seiten
 - **Ansehen:** jede Änderung sofort auf einem 3D-Auto
 - **Exportieren:** für das Spiel, als SVG oder direkt in Spielstände der Microsoft-Store-Version (FH3, FH4, FH5, FM7) und von Azimuth (FH2, FH3, FM5, FM6)
@@ -207,7 +207,7 @@ Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben 
 
 Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfelge aus Forza Horizon 6. Er findet die Achse, teilt die Felge in Zonen, ergänzt Oberflächen, Logos, Gravuren und gebackene Schatten und gestaltet das Menübild mit deinem eigenen Text.
 
-Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner eingestellt, öffnen sich die Felgen von Forza Horizon 5 und 6 in 3D, und aus einer von Forza Horizon 5 lässt sich eine neue Felge für 6 machen (neu nach 0.6.0).
+Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner eingestellt, öffnen sich die Felgen von Forza Horizon 5 und 6 in 3D, und aus einer von Forza Horizon 5 lässt sich eine neue Felge für 6 machen (neu in 0.7.0).
 
 ## Assistant
 
