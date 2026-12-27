@@ -20,7 +20,7 @@ use torqsmith_formats::{
     games::{self, check::Problem},
     gtaiv, gtav::{self, auto, fivem},
 };
-use std::{collections::BTreeSet, path::{Path, PathBuf}};
+use std::{collections::BTreeSet, path::{Path, PathBuf}, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Target {
@@ -45,6 +45,8 @@ struct Choice {
     title: String,
     order: Order,
     folder: PathBuf,
+    /// A car that is read and painted already
+    ready: Option<Arc<torqsmith_formats::car::Car>>,
 }
 
 #[derive(Default)]
@@ -111,9 +113,23 @@ fn made(c: &Choice, target: Target) -> Result<Report, String> {
     Ok(report)
 }
 
-fn converted(c: &Choice) -> Result<torqsmith_formats::car::Car, String> {
+/// Puts a car from the studio onto one of the game and gives the model of the finished mod.
+pub fn build(target: Target, car: torqsmith_formats::car::Car, base: &Path, name: &str, title: &str, folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let c = Choice { car: base.into(), base: Some(base.into()), name: name.into(), title: title.into(), order: Order::default(), folder: folder.into(), ready: Some(Arc::new(car)) };
+    let report = if target == Target::Five { five(&c, None)? } else { four(&c, None)? };
+    let mut out = files(&report.folder);
+    let model = report.model.ok_or("No model was made")?;
+    out.retain(|f| *f != model);
+    out.insert(0, model);
+    Ok(out)
+}
+
+fn converted(c: &Choice) -> Result<Arc<torqsmith_formats::car::Car>, String> {
+    if let Some(ready) = &c.ready {
+        return Ok(ready.clone());
+    }
     let loaded = loader::load(&c.car, &|_| {}).map_err(|e| e.to_string())?;
-    car_source::gather(&loaded, &c.order)
+    car_source::gather(&loaded, &c.order).map(Arc::new)
 }
 
 fn put(folder: &Path, name: &str, data: &[u8]) -> Result<(), String> {
@@ -125,6 +141,7 @@ fn put(folder: &Path, name: &str, data: &[u8]) -> Result<(), String> {
 fn five(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
     let mut report = Report { folder: c.folder.join(&c.name), ..Report::default() };
     let mut all: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut lights = None;
     if let Some(own) = &own {
         let list = if c.car.is_dir() { files(&c.car) } else {
             // Beside a single model there can be other cars, so only what carries its name comes along.
@@ -145,7 +162,7 @@ fn five(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
         }
         report.done.push(format!("{} files of the car sorted into the resource", all.len()));
     } else {
-        let base = c.base.as_ref().ok_or("Choose a car of GTA V as the base first: a .yft from a FiveM car, or one you saved with OpenIV or CodeWalker")?;
+        let base = c.base.as_ref().ok_or("Choose a car of GTA V as the base first: a .yft from a FiveM car, or one you saved from your own game")?;
         let car = converted(c)?;
         let mut file = gtav::rsc::Resource::read(&read(base)?).map_err(|e| e.to_string())?;
         let fitted = donor::fit(&mut file, &car, &c.name, 2048).map_err(|e| e.to_string())?;
@@ -157,6 +174,7 @@ fn five(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
         all.push((format!("{}.yft", c.name), data.clone()));
         all.push((format!("{}_hi.yft", c.name), data));
         all.push((format!("{}.ytd", c.name), textures));
+        lights = car.drive.as_ref().map(|d| d.lights.clone());
         all.extend(auto::metas(&c.name, &c.title, &games::guess(&car)));
         report.done.push(format!("{} triangles put onto {}", car.triangles(), kit::file_name(base)));
         report.done.push(format!("Size {:.0} % of the original, so that the wheels meet those of the base", fitted.scale * 100.0));
@@ -168,7 +186,13 @@ fn five(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
     let model = all.iter().map(|f| f.0.clone()).find(|n| n.to_lowercase().ends_with(".yft") && !n.to_lowercase().ends_with("_hi.yft")).ok_or("There is no car in these files")?;
     let spawn = model.rsplit_once('.').map_or(model.as_str(), |m| m.0).to_lowercase();
     let script = format!("-- /{0} puts the car next to you\nRegisterCommand('{0}', function()\n    local model = GetHashKey('{0}')\n    RequestModel(model)\n    while not HasModelLoaded(model) do Wait(0) end\n    local ped = PlayerPedId()\n    local place = GetOffsetFromEntityInWorldCoords(ped, 0.0, 4.0, 0.5)\n    local vehicle = CreateVehicle(model, place.x, place.y, place.z, GetEntityHeading(ped), true, false)\n    SetPedIntoVehicle(ped, vehicle, -1)\n    SetModelAsNoLongerNeeded(model)\nend, false)\n", spawn.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "_"));
-    let resource = fivem::Resource { name: c.name.clone(), author: String::new(), description: c.title.clone(), version: "1.0".into(), files: all, scripts: vec![("spawn".into(), false, script)] };
+    let mut scripts = vec![("spawn".to_owned(), false, script)];
+    if let Some(l) = lights {
+        let look = fivem::Look { headlights: Some(l.head), neon: l.neon.map(|n| (n, l.changing)), ..fivem::Look::default() };
+        scripts.push(("lights".into(), false, fivem::paint_script(&spawn, &look)));
+        report.done.push("Headlights and neon are set by lights.lua when a player gets in".into());
+    }
+    let resource = fivem::Resource { name: c.name.clone(), author: String::new(), description: c.title.clone(), version: "1.0".into(), files: all, scripts };
     let out = resource.build().map_err(|e| e.to_string())?;
     for (name, data) in &out {
         put(&report.folder, name, data)?;
@@ -203,7 +227,7 @@ fn four(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
         }
         report.done.push("Model and textures checked and copied under one name".into());
     } else {
-        let base = c.base.as_ref().ok_or("Choose a car of GTA IV as the base first: a .wft you saved with OpenIV, with its .wtd beside it")?;
+        let base = c.base.as_ref().ok_or("Choose a car of GTA IV as the base first: a .wft you saved from your own game, with its .wtd beside it")?;
         let car = converted(c)?;
         let mut file = gtaiv::rsc::Resource::read(&read(base)?).map_err(|e| e.to_string())?;
         let fitted = donor::fit(&mut file, &car, &c.name, 1024).map_err(|e| e.to_string())?;
@@ -216,7 +240,11 @@ fn four(c: &Choice, own: Option<PathBuf>) -> Result<Report, String> {
         report.done.push(format!("Size {:.0} % of the original, so that the wheels meet those of the base", fitted.scale * 100.0));
         report.problems.extend(notes(car.notes.iter().chain(&fitted.notes)));
     }
-    let text = format!("{0} for GTA IV\r\n\r\nTo replace a car of the game:\r\n1. Rename {1}.wft and {1}.wtd to the name of that car, for example infernus.\r\n2. Put both into pc/models/cdimages/vehicles.img with OpenIV, or into an open archive in the GTA 4 Archives page.\r\n\r\nAs a new car:\r\n1. Copy the line of a similar car in common/data/vehicles.ide and in handling.dat, and name the copies {1}. The page GTA 4 Handling & Data does this with one press.\r\n2. Copy its line in the section car4 of carcols.dat in the same way.\r\n3. Put the two files into vehicles.img.\r\n", c.title, c.name);
+    if let Some(line) = c.ready.as_ref().and_then(|r| r.drive.as_ref()).and_then(|d| games::drive::line_iv(&c.name, d)) {
+        put(&report.folder, "handling.txt", format!("{line}\r\n").as_bytes())?;
+        report.done.push("handling.txt has the line for common/data/handling.dat".into());
+    }
+    let text = format!("{0} for GTA IV\r\n\r\nTo replace a car of the game:\r\n1. Rename {1}.wft and {1}.wtd to the name of that car, for example infernus.\r\n2. Put both into pc/models/cdimages/vehicles.img, for example an open archive in the GTA 4 Archives page.\r\n\r\nAs a new car:\r\n1. Copy the line of a similar car in common/data/vehicles.ide and in handling.dat, and name the copies {1}. The page GTA 4 Handling & Data does this with one press.\r\n2. Copy its line in the section car4 of carcols.dat in the same way.\r\n3. Put the two files into vehicles.img.\r\n", c.title, c.name);
     put(&report.folder, "INSTALL.txt", text.as_bytes())?;
     report.done.push("INSTALL.txt says where the files go".into());
     report.model = Some(report.folder.join(format!("{}.wft", c.name)));
@@ -276,7 +304,7 @@ impl AutoCar {
                 if theme::sized_button(ui, icon::MAGIC_WAND, "Build the mod", Kind::Accent, vec2(wide.x, 36.0)).clicked()
                     && let Some(folder) = rfd::FileDialog::new().set_title("Where should the mod go?").pick_folder()
                 {
-                    let choice = Choice { car, base: self.base.clone(), name: self.name.clone(), title: if self.title.trim().is_empty() { self.name.clone() } else { self.title.clone() }, order: self.order.clone(), folder };
+                    let choice = Choice { car, base: self.base.clone(), name: self.name.clone(), title: if self.title.trim().is_empty() { self.name.clone() } else { self.title.clone() }, order: self.order.clone(), folder, ready: None };
                     self.report = None;
                     self.working = Some(Job::start(ui.ctx(), move || made(&choice, target)));
                 }
@@ -392,7 +420,7 @@ mod tests {
         std::fs::write(folder.join("base/base.yft"), include_bytes!("../../formats/tests/data/base.yft")).unwrap();
         std::fs::write(folder.join("base/base.wft"), include_bytes!("../../formats/tests/data/base.wft")).unwrap();
         for target in [Target::Five, Target::Four] {
-            let choice = Choice { car: car.clone(), base: Some(folder.join(format!("base/base.{}", target.end()))), name: "newcar".into(), title: "New Car".into(), order: Order::default(), folder: folder.join(target.end()) };
+            let choice = Choice { car: car.clone(), base: Some(folder.join(format!("base/base.{}", target.end()))), name: "newcar".into(), title: "New Car".into(), order: Order::default(), folder: folder.join(target.end()), ready: None };
             let report = made(&choice, target).unwrap();
             assert!(report.problems.iter().all(|p| !p.error), "{:?}", report.problems);
             let loaded = loader::load(report.model.as_ref().unwrap(), &|_| {}).unwrap();

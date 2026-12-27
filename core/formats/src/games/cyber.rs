@@ -39,7 +39,7 @@ pub fn glb(objects: &[(String, usize, Geometry)], car: &Car) -> Result<Vec<u8>> 
         images.push(json!({"name": t, "mimeType": "image/png", "bufferView": view(&car.pictures[*t].to_png()?, None)}));
     }
     let materials: Vec<Value> = car.paints.iter().map(|p| {
-        let (metal, rough) = match p.kind { Kind::Paint => (0.4, 0.3), Kind::Chrome => (1.0, 0.05), Kind::Metal => (0.9, 0.35), Kind::Glass | Kind::Lamp => (0.0, 0.05), _ => (0.0, 0.8) };
+        let (metal, rough) = match p.kind { Kind::Paint => (0.4, 0.3), Kind::Chrome => (1.0, 0.05), Kind::Metal => (0.9, 0.35), Kind::Glass | Kind::Lamp => (0.0, 0.05), Kind::Coat => (0.2, 0.25), _ => (0.0, 0.8) };
         let c = p.color.map(|c| (f64::from(c) / 255.0).powf(2.2));
         let picture = p.picture.as_ref().and_then(|t| used.iter().position(|u| *u == t));
         let mut pbr = json!({"metallicFactor": metal, "roughnessFactor": rough, "baseColorFactor": [c[0], c[1], c[2], f64::from(p.alpha) / 255.0]});
@@ -69,6 +69,26 @@ pub fn glb(objects: &[(String, usize, Geometry)], car: &Car) -> Result<Vec<u8>> 
     Ok(out)
 }
 
+/// Handling and gears as records. Speeds count in units of 3.865 km/h.
+fn records(id: &str, d: &super::drive::Drive) -> (String, String) {
+    const BASE: &str = "Vehicle.VehicleEngineData_4_SuperSport";
+    let (mut own, mut gears) = (String::new(), format!("  vehEngineData:\n    $base: {BASE}\n    gears:\n"));
+    // The base has seven gears after the one for driving back.
+    for i in 1..8 {
+        gears += &format!("      - !remove {BASE}_inline{i}\n");
+    }
+    let speeds = d.speeds();
+    for (i, top) in speeds.iter().enumerate() {
+        let low = if i == 0 { 0.0 } else { speeds[i - 1] * 0.85 };
+        own += &format!("Vehicle.{id}_gear_{0}:\n  $base: {BASE}_inline{1}\n  minSpeed: {2:.2}\n  maxSpeed: {3:.2}\n  minEngineRPM: {4:.0}\n  maxEngineRPM: {5:.0}\n\n", i + 1, (i + 1).min(7), low / 3.865, top / 3.865, if i == 0 { d.idle } else { d.redline * 0.5 }, d.redline);
+        gears += &format!("      - !append Vehicle.{id}_gear_{}\n", i + 1);
+    }
+    let grip = d.grip;
+    let preset = |name: &str, line: u8| format!("      {name}:\n        $base: Vehicle.v_sport1_rayfield_caliburn_inline{line}\n        frictionMulLateral: {grip:.2}\n        frictionMulLongitudinal: {grip:.2}\n");
+    let drive = format!("  vehDriveModelData:\n    $base: Vehicle.VehicleDriveModelData_TurboR_VTech\n    total_mass: {0:.0}\n    chassis_mass: {0:.0}\n    maxWheelTurnDeg: {1:.0}\n    wheelSetup:\n      $base: Vehicle.v_sport1_rayfield_caliburn_inline1\n{2}{3}", d.mass, d.steering, preset("backPreset", 3), preset("frontPreset", 2));
+    (own, drive + &gears)
+}
+
 pub fn car(car: &Car, info: &Info) -> Result<Made> {
     let mut made = Made::default();
     let id = &info.id;
@@ -88,12 +108,15 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     for (part, objects) in &groups {
         made.add(format!("{source}/raw/{id}/{part}.glb"), glb(objects, car)?);
     }
+    let d = super::guess(car).drive;
+    let (own, values) = records(id, &d);
     let author = info.author().to_lowercase().replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-    made.text(format!("{source}/resources/r6/tweaks/{id}/{id}.yaml"), format!("# {0}\nVehicle.{id}:\n  $base: Vehicle.v_sport2_quadra_type66\n  displayName: LocKey(\"{id}_name\")\n  entityTemplatePath: {author}\\{id}\\{id}.ent\n  appearanceName: {id}_default\n\nVehicle.vehicle_list.list:\n  - !append Vehicle.{id}\n", info.title));
+    made.text(format!("{source}/resources/r6/tweaks/{id}/{id}.yaml"), format!("# {0}\n{1}Vehicle.{id}:\n  $base: Vehicle.v_sport2_quadra_type66\n  displayName: LocKey(\"{id}_name\")\n  entityTemplatePath: {author}\\{id}\\{id}.ent\n  appearanceName: {id}_default\n{2}\nVehicle.vehicle_list.list:\n  - !append Vehicle.{id}\n", info.title, own, values));
     made.text(format!("{source}/raw/{id}/localization/en-us.json.txt"), serde_json::to_string_pretty(&json!([{"femaleVariant": info.title, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_name")}])).expect("plain values"));
     made.text(format!("{source}/resources/{id}.archive.xl"), format!("localization:\n  onscreens:\n    en-us: {author}\\{id}\\localization\\en-us.json\n"));
     made.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {0}\n\nThe game reads models from `.archive` files, which only WolvenKit writes.\n\n1. Install WolvenKit, TweakXL and ArchiveXL.\n2. Make a new project named `{id}` in WolvenKit and copy `source` into it.\n3. Add the `.ent`, `.app` and meshes of a car of the game (for example `v_sport2_quadra_type66`) to the project, move them to `{author}\\{id}` and rename them to `{id}`.\n4. Import each `.glb` in `raw/{id}` over the mesh of the same part. Every object is one submesh.\n5. Give the materials their textures. They are inside the `.glb`.\n6. Make `en-us.json` in WolvenKit with the text from `localization`.\n7. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.GetVehicleSystem():EnablePlayerVehicle('Vehicle.{id}', true, false)\n```\n", info.title));
-    made.note("The models still have to go through WolvenKit. NEXT STEPS.md inside the mod says how");
+    made.note("Weight, grip, steering, gears and speed are in the record. Damage, sound, smoke and moving parts come from the car of the game it is based on");
+    made.note("The models still have to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(made)
 }
 

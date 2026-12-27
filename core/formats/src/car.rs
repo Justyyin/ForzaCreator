@@ -17,6 +17,8 @@ pub enum Kind {
     Chrome,
     Metal,
     Rubber,
+    /// A picture under clear lacquer, such as a livery
+    Coat,
     #[default]
     Plain,
 }
@@ -55,6 +57,8 @@ pub struct Car {
     pub low: Vec3,
     pub high: Vec3,
     pub notes: Vec<String>,
+    /// How it drives; without it the values follow from the size.
+    pub drive: Option<crate::games::drive::Drive>,
 }
 
 pub fn bounds<'a>(points: impl Iterator<Item = &'a Vec3>) -> (Vec3, Vec3) {
@@ -105,6 +109,27 @@ pub fn split(g: &Geometry, most: usize) -> Vec<Geometry> {
         out.push(now);
     }
     out
+}
+
+/// How much a missing triangle shows: paint is large and smooth, and the spokes of rims are thin
+pub fn weight(kind: Kind, wheel: bool) -> f32 {
+    match kind {
+        Kind::Paint | Kind::Coat => 4.0,
+        Kind::Rubber => 1.0,
+        _ if wheel => 3.0,
+        _ => 1.0,
+    }
+}
+
+/// Share of its triangles each piece keeps, so that `most` are left. Pieces are given by triangles and weight.
+pub fn shares(pieces: &[(usize, f32)], most: usize) -> Vec<f32> {
+    let left = |s: f32| pieces.iter().map(|p| p.0 as f32 * (s * p.1).min(1.0)).sum::<f32>();
+    let (mut low, mut high) = (0.0f32, 1.0f32);
+    for _ in 0..24 {
+        let middle = (low + high) / 2.0;
+        if left(middle) > most as f32 { high = middle } else { low = middle }
+    }
+    pieces.iter().map(|p| (high * p.1).min(1.0)).collect()
 }
 
 impl Car {
@@ -326,8 +351,15 @@ pub mod tests {
             radius: 0.35,
             low: Vec3::new(-0.95, 0.0, -2.2),
             high: Vec3::new(0.95, 1.4, 2.2),
-            notes: Vec::new(),
+            notes: Vec::new(), drive: None,
         }
+    }
+
+    #[test]
+    fn paint_keeps_more_triangles() {
+        let s = shares(&[(1000, 3.0), (9000, 1.0)], 4000);
+        assert!((s[0] - 1.0).abs() < 1e-3 && (s[1] - 1.0 / 3.0).abs() < 0.01, "{s:?}");
+        assert_eq!(shares(&[(10, 1.0)], 100), [1.0]);
     }
 
     #[test]

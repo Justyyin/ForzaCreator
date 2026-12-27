@@ -161,19 +161,19 @@ pub fn of(game: Game) -> &'static [Template] {
             },
         },
         Game::Cyberpunk => templates! {
-            "Tweak", "Changes values of the game with TweakXL" => |i| {
+            "Tweak", "Changes values of the game" => |i| {
                 let mut m = Made::default();
                 m.text(format!("r6/tweaks/{0}/{0}.yaml", i.id), format!("# {}\n# A second Type-66 with a name of its own\nVehicle.{}:\n  $base: Vehicle.v_sport2_quadra_type66_player\n\nVehicle.vehicle_list.list:\n  - !append Vehicle.{1}\n", i.title, i.id));
-                m.note(format!("Needs TweakXL. In the console of Cyber Engine Tweaks: Game.GetVehicleSystem():EnablePlayerVehicle('Vehicle.{}', true, false)", i.id));
+                m.note(format!("Needs the loader for tweaks. In the console of the game: Game.GetVehicleSystem():EnablePlayerVehicle('Vehicle.{}', true, false)", i.id));
                 Ok(m)
             },
-            "Script", "Changes the game with redscript" => |i| {
+            "Script", "Changes the game with a script" => |i| {
                 let mut m = Made::default();
                 m.text(format!("r6/scripts/{0}/{0}.reds", i.id), format!("// {}\nmodule {}\n\n@wrapMethod(PlayerPuppet)\nprotected cb func OnGameAttached() -> Bool {{\n    let result: Bool = wrappedMethod();\n    FTLog(\"[{0}] loaded\");\n    return result;\n}}\n", i.title, i.class().replace('_', "")));
                 m.note("Needs redscript");
                 Ok(m)
             },
-            "Console mod", "A window and a key for Cyber Engine Tweaks, in Lua" => |i| {
+            "Console mod", "A window and a key, in Lua" => |i| {
                 let mut m = Made::default();
                 m.text(format!("bin/x64/plugins/cyber_engine_tweaks/mods/{}/init.lua", i.id), CONSOLE.replace("TITLE", &i.title).replace("ID", &i.id));
                 m.note("Needs Cyber Engine Tweaks. Bind the key in its settings");

@@ -1,6 +1,6 @@
 //! Addons for Garry's Mod: GMA archives, textures of the Source engine, and a car that needs no compiler.
 
-use super::{Files, Info, Made, Read, has_alpha, levels};
+use super::{Files, Info, Made, Read, drive::{Drive, Engine, spots}, has_alpha, levels};
 use crate::{Result, car::{Atlas, Car, Kind, WHEELS}, err, gtasa::to_game, texture::Image};
 use glam::Vec3;
 use std::fmt::Write;
@@ -158,8 +158,161 @@ pub(super) fn shape(car: &Car, info: &Info, made: &mut Made) -> Result<()> {
     file.extend(data);
     made.add(format!("data_static/{id}.dat"), file);
     made.text(format!("source/{id}.smd"), smd);
-    made.text(format!("source/{id}.qc"), format!("// For studiomdl, which comes with Garry's Mod on Windows (bin/studiomdl.exe)\n$modelname \"{id}/{id}.mdl\"\n$cdmaterials \"models/{id}\"\n$body body \"{id}.smd\"\n$surfaceprop \"metal\"\n$sequence idle \"{id}.smd\"\n$collisionmodel \"{id}.smd\" {{ $mass {:.0} $concave $maxconvexpieces 32 }}\n", super::guess(car).mass));
+    made.text(format!("source/{id}.qc"), format!("// For the model builder that comes with Garry's Mod on Windows (bin/studiomdl.exe)\n$modelname \"{id}/{id}.mdl\"\n$cdmaterials \"models/{id}\"\n$body body \"{id}.smd\"\n$surfaceprop \"metal\"\n$sequence idle \"{id}.smd\"\n$collisionmodel \"{id}.smd\" {{ $mass {:.0} $concave $maxconvexpieces 32 }}\n", super::guess(car).drive.mass));
     Ok(())
+}
+
+/// How the car drives, as a vehicle script of the engine
+fn vehicle(car: &Car, d: &Drive) -> String {
+    let mph = |v: f32| v / 1.609;
+    let gears: String = d.gears.iter().map(|g| format!("\t\t\"gear\"\t\"{g:.2}\"\n")).collect();
+    let axle = |radius: f32, torque: f32, brake: f32| format!("\t\"axle\"\n\t{{\n\t\t\"wheel\"\n\t\t{{\n\t\t\t\"radius\"\t\"{radius:.1}\"\n\t\t\t\"mass\"\t\"100\"\n\t\t\t\"damping\"\t\"0\"\n\t\t\t\"rotdamping\"\t\"0.0\"\n\t\t\t\"material\"\t\"jeeptire\"\n\t\t\t\"skidmaterial\"\t\"slidingrubbertire\"\n\t\t\t\"brakematerial\"\t\"brakingrubbertire\"\n\t\t}}\n\t\t\"suspension\"\n\t\t{{\n\t\t\t\"springConstant\"\t\"{:.1}\"\n\t\t\t\"springDamping\"\t\"0.9\"\n\t\t\t\"stabilizerConstant\"\t\"10\"\n\t\t\t\"springDampingCompression\"\t\"9\"\n\t\t\t\"maxBodyForce\"\t\"9\"\n\t\t}}\n\t\t\"torquefactor\"\t\"{torque:.2}\"\n\t\t\"brakefactor\"\t\"{brake:.2}\"\n\t}}\n", 40.0 * d.springs);
+    let radius = car.radius * SCALE;
+    // The engine takes about twice the power in hp, and its wheels are counted in inches.
+    let power = d.power() * 1.36 * 2.0;
+    format!(
+        "\"vehicle\"\n{{\n\t\"wheelsperaxle\"\t\"2\"\n\t\"body\"\n\t{{\n\t\t\"countertorquefactor\"\t\"0.9\"\n\t\t\"massCenterOverride\"\t\"0 0 8\"\n\t\t\"massoverride\"\t\"{:.0}\"\n\t\t\"addgravity\"\t\"{:.2}\"\n\t\t\"maxAngularVelocity\"\t\"720\"\n\t}}\n\t\"engine\"\n\t{{\n\t\t\"horsepower\"\t\"{power:.0}\"\n\t\t\"maxrpm\"\t\"{:.0}\"\n\t\t\"maxspeed\"\t\"{:.0}\"\n\t\t\"maxReverseSpeed\"\t\"25\"\n\t\t\"autobrakeSpeedGain\"\t\"1.1\"\n\t\t\"autobrakeSpeedFactor\"\t\"{:.1}\"\n\t\t\"autotransmission\"\t\"1\"\n\t\t\"axleratio\"\t\"{:.2}\"\n{gears}\t\t\"shiftuprpm\"\t\"{:.0}\"\n\t\t\"shiftdownrpm\"\t\"{:.0}\"\n\t}}\n\t\"steering\"\n\t{{\n\t\t\"degreesSlow\"\t\"{:.0}\"\n\t\t\"degreesFast\"\t\"{:.0}\"\n\t\t\"degreesBoost\"\t\"8\"\n\t\t\"steeringExponent\"\t\"1.4\"\n\t\t\"slowcarspeed\"\t\"15\"\n\t\t\"fastcarspeed\"\t\"60\"\n\t\t\"slowSteeringRate\"\t\"4.0\"\n\t\t\"fastSteeringRate\"\t\"2.0\"\n\t\t\"steeringRestRateSlow\"\t\"4.0\"\n\t\t\"steeringRestRateFast\"\t\"2.0\"\n\t\t\"turnThrottleReduceSlow\"\t\"0.01\"\n\t\t\"turnThrottleReduceFast\"\t\"2.0\"\n\t\t\"brakeSteeringRateFactor\"\t\"6\"\n\t\t\"throttleSteeringRestRateFactor\"\t\"2\"\n\t\t\"boostSteeringRestRateFactor\"\t\"1.7\"\n\t\t\"boostSteeringRateFactor\"\t\"1.7\"\n\t\t\"powerSlideAccel\"\t\"250\"\n\t\t\"skidallowed\"\t\"1\"\n\t\t\"dustcloud\"\t\"1\"\n\t}}\n{}{}}}\n\n\"vehicle_sounds\"\n{{\n\t\"crashsound\"\n\t{{\n\t\t\"min_speed\"\t\"350\"\n\t\t\"min_speed_change\"\t\"250\"\n\t\t\"sound\"\t\"ATV_impact_medium\"\n\t\t\"gear_limit\"\t\"1\"\n\t}}\n\t\"crashsound\"\n\t{{\n\t\t\"min_speed\"\t\"450\"\n\t\t\"min_speed_change\"\t\"350\"\n\t\t\"sound\"\t\"ATV_impact_heavy\"\n\t}}\n}}\n",
+        d.mass, 0.5 + 0.3 * (d.grip - 1.0).max(0.0), d.redline, mph(d.speed), 3.0 * d.brakes, d.last(car.radius), d.redline * 0.92, d.redline * 0.45, d.steering, (d.steering * 0.35).max(6.0),
+        axle(radius, d.front, 0.6), axle(radius, 1.0 - d.front, 0.4)
+    )
+}
+
+/// Damage: hits and crashes wear the car down until it smokes, stops and burns.
+fn server(d: &Drive) -> String {
+    let health = (300.0f32 / d.dents.max(0.05)).round();
+    format!(r#"    local HEALTH = {health}
+    local function Hurt(car, amount)
+        if car.TorqsmithDead then return end
+        car.TorqsmithHealth = math.max(0, (car.TorqsmithHealth or HEALTH) - amount)
+        car:SetNWFloat("TorqsmithHealth", car.TorqsmithHealth / HEALTH)
+        if car.TorqsmithHealth <= 0 then
+            car.TorqsmithDead = true
+            car:EnableEngine(false)
+            car:Ignite(15)
+        end
+    end
+    hook.Add("PlayerSpawnedVehicle", ID, function(_, car)
+        if car:GetVehicleClass() ~= ID then return end
+        car:SetNWFloat("TorqsmithHealth", 1)
+        car:AddCallback("PhysicsCollide", function(_, data)
+            local change = (data.OurOldVelocity - data.OurNewVelocity):Length()
+            if data.DeltaTime > 0.2 and change > 250 then Hurt(car, (change - 250) * {crash:.3}) end
+        end)
+    end)
+    hook.Add("EntityTakeDamage", ID, function(car, info)
+        if car:IsVehicle() and car:GetVehicleClass() == ID then Hurt(car, info:GetDamage() * {shots:.3}) end
+    end)
+"#, crash = 0.15 * d.parts, shots = d.wear)
+}
+
+/// Engine sound with its turns, smoke, headlights and neon
+fn client(car: &Car, d: &Drive) -> String {
+    let spots = spots(car);
+    let at = |v: Vec3| { let p = to_game(v) * SCALE; format!("Vector({:.1}, {:.1}, {:.1})", p.x, p.y, p.z) };
+    let color = |c: [u8; 3]| format!("Color({}, {}, {})", c[0], c[1], c[2]);
+    let speeds: Vec<String> = d.speeds().iter().map(|s| format!("{s:.0}")).collect();
+    let neon = match d.lights.neon {
+        Some(c) => format!(r#"
+        if car:GetNWBool("TorqsmithLights", true) then
+            local glow = DynamicLight(car:EntIndex())
+            if glow then
+                local c = {}
+                glow.pos = car:GetPos() + car:GetUp() * 4
+                glow.r, glow.g, glow.b = c.r, c.g, c.b
+                glow.brightness, glow.size, glow.decay = 3, 170, 1000
+                glow.dietime = CurTime() + 0.2
+            end
+        end"#, if d.lights.changing { "HSVToColor(CurTime() * 40 % 360, 1, 1)".into() } else { color(c) }),
+        None => String::new(),
+    };
+    let smoke = if d.smoke > 0.0 && d.engine != Engine::Electric { format!(r#"
+        if on and CurTime() > (car.TorqsmithSmoke or 0) then
+            car.TorqsmithSmoke = CurTime() + 0.08
+            local emitter = ParticleEmitter(car:GetPos())
+            for _, place in ipairs({{ {}, {} }}) do
+                local puff = emitter:Add("particle/smokesprites_0001", car:LocalToWorld(place))
+                if puff then
+                    puff:SetVelocity(car:GetVelocity() * 0.6 + VectorRand() * 6)
+                    puff:SetDieTime(0.7)
+                    puff:SetStartAlpha(math.min(200, {:.0} + gas * 30 + (1 - health) * 150))
+                    puff:SetEndAlpha(0)
+                    puff:SetStartSize(2)
+                    puff:SetEndSize(14 + (1 - health) * 30)
+                    local gray = 40 + health * 110
+                    puff:SetColor(gray, gray, gray)
+                end
+            end
+            emitter:Finish()
+        end"#, at(spots[2].place), at(spots[3].place), 25.0 * d.smoke) } else { String::new() };
+    format!(r#"local TOPS, IDLE, RED = {{ {tops} }}, {idle:.0}, {red:.0}
+
+-- Turns of the engine from the speed and the gear that fits it
+local function Turns(car)
+    local speed = car:GetVelocity():Length() * 0.06858
+    for i, top in ipairs(TOPS) do
+        if speed < top * 0.95 or i == #TOPS then
+            return math.Clamp(speed / top * RED, IDLE, RED), i, speed
+        end
+    end
+end
+
+local function Live(car)
+    local driver = car:GetDriver()
+    local health = car:GetNWFloat("TorqsmithHealth", 1)
+    local on = IsValid(driver) and health > 0
+    local turns, gear, speed = Turns(car)
+    local gas = on and driver == LocalPlayer() and driver:KeyDown(IN_FORWARD) and 1 or 0
+    car.TorqsmithTurns = Lerp(FrameTime() * 6, car.TorqsmithTurns or IDLE, math.min(RED, turns + gas * 600))
+    if on then
+        if not car.TorqsmithSound then
+            car.TorqsmithSound = CreateSound(car, ID .. "/engine.wav")
+            car.TorqsmithSound:PlayEx(0.6, 60)
+            car:CallOnRemove("TorqsmithSound", function() if car.TorqsmithSound then car.TorqsmithSound:Stop() end end)
+        end
+        car.TorqsmithSound:ChangePitch(math.Clamp(car.TorqsmithTurns / {made:.0} * 100, 25, 255), 0.05)
+        car.TorqsmithSound:ChangeVolume(0.55 + gas * 0.4, 0.1)
+    elseif car.TorqsmithSound then
+        car.TorqsmithSound:Stop()
+        car.TorqsmithSound = nil
+    end
+    -- Headlights: one lamp that throws light, switched with the flashlight key
+    if on and driver == LocalPlayer() and input.WasKeyPressed(KEY_F) then car.TorqsmithLamp = not car.TorqsmithLamp end
+    if on and car.TorqsmithLamp then
+        if not IsValid(car.TorqsmithBeam) then
+            car.TorqsmithBeam = ProjectedTexture()
+            car.TorqsmithBeam:SetTexture("effects/flashlight001")
+            car.TorqsmithBeam:SetFarZ(1400)
+            car.TorqsmithBeam:SetFOV(75)
+            car.TorqsmithBeam:SetColor({head})
+            car.TorqsmithBeam:SetBrightness({strength:.1})
+            car:CallOnRemove("TorqsmithBeam", function() if IsValid(car.TorqsmithBeam) then car.TorqsmithBeam:Remove() end end)
+        end
+        car.TorqsmithBeam:SetPos(car:LocalToWorld({lamp}))
+        car.TorqsmithBeam:SetAngles((car:GetRight() * -1):Angle())
+        car.TorqsmithBeam:Update()
+    elseif IsValid(car.TorqsmithBeam) then
+        car.TorqsmithBeam:Remove()
+    end
+{neon}{smoke}
+end
+
+hook.Add("Think", ID, function()
+    for _, car in ipairs(ents.FindByClass("prop_vehicle_jeep")) do
+        if car:GetVehicleClass() == ID and not car:IsDormant() then Live(car) end
+    end
+end)
+
+hook.Add("HUDPaint", ID, function()
+    local car = LocalPlayer():GetVehicle()
+    if not IsValid(car) or car:GetVehicleClass() ~= ID then return end
+    local turns = car.TorqsmithTurns or IDLE
+    local _, gear, speed = Turns(car)
+    local x, y = ScrW() - 260, ScrH() - 90
+    draw.RoundedBox(6, x, y, 220, 56, Color(0, 0, 0, 160))
+    draw.RoundedBox(3, x + 10, y + 38, 200 * turns / RED, 8, turns > RED * 0.92 and Color(230, 60, 50) or color_white)
+    draw.SimpleText(string.format("%d km/h   gear %d   %d rpm", speed, gear, math.Round(turns, -1)), "DermaDefaultBold", x + 10, y + 12, color_white)
+end)
+"#, tops = speeds.join(", "), idle = d.idle, red = d.redline, made = super::sound::RPM, head = color(d.lights.head), strength = 2.5 * d.lights.strength, lamp = at(Vec3::new(0.0, spots[0].place.y, spots[0].place.z + 0.1)))
 }
 
 pub fn car(car: &Car, info: &Info) -> Result<Made> {
@@ -167,8 +320,13 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     let id = &info.id;
     shape(car, info, &mut made)?;
     let (radius, title, author) = (car.radius * SCALE, &info.title, info.author());
+    let d = super::guess(car).drive;
+    let (steering, server, client) = (d.steering, server(&d), client(car, &d));
+    made.text(format!("scripts/vehicles/{id}.txt"), vehicle(car, &d));
+    made.add(format!("sound/{id}/engine.wav"), super::sound::engine(&d));
     made.text(format!("lua/autorun/{id}.lua"), format!(r#"-- {title} by {author}
--- Drives with the physics of the jeep and shows its own model.
+-- Weight, engine, gears and grip are in scripts/vehicles/{id}.txt. This file shows the model, the lights and the
+-- smoke, plays the engine and counts the damage.
 local ID = "{id}"
 
 list.Set("Vehicles", ID, {{
@@ -178,14 +336,15 @@ list.Set("Vehicles", ID, {{
     Author = "{author}",
     Information = "",
     Model = "models/buggy.mdl",
-    KeyValues = {{ vehiclescript = "scripts/vehicles/jeep_test.txt" }}
+    KeyValues = {{ vehiclescript = "scripts/vehicles/{id}.txt" }}
 }})
 
 if SERVER then
     AddCSLuaFile()
-    resource.AddFile("materials/" .. ID .. "/car.vmt")
+{server}    resource.AddFile("materials/" .. ID .. "/car.vmt")
     resource.AddFile("materials/" .. ID .. "/glass.vmt")
     resource.AddFile("data_static/" .. ID .. ".dat")
+    resource.AddFile("sound/" .. ID .. "/engine.wav")
     return
 end
 
@@ -227,7 +386,7 @@ local function Draw(car, glass)
             local place = Matrix(base)
             place:Translate(part.middle)
             if part.wheel > 0 then
-                if part.wheel < 3 then place:Rotate(Angle(0, -steer * 30, 0)) end
+                if part.wheel < 3 then place:Rotate(Angle(0, -steer * {steering:.0}, 0)) end
                 place:Rotate(Angle(0, 0, -math.deg(car.TorqsmithSpin)))
             end
             render.SetMaterial(materials[glass])
@@ -248,12 +407,13 @@ local function Cars(glass)
     end
 end
 
+{client}
 hook.Add("PostDrawOpaqueRenderables", ID, function(_, sky) if not sky then Cars(0) end end)
 hook.Add("PostDrawTranslucentRenderables", ID, function(_, sky) if not sky then Cars(1) end end)
 "#));
     made.text("addon.json", serde_json::to_string_pretty(&serde_json::json!({"title": info.title, "type": "vehicle", "tags": ["fun", "realism"], "ignore": ["source/*", "*.md"]})).expect("plain values"));
     made.note("In the spawn menu: Vehicles, Torqsmith. The car needs the buggy of Half-Life 2, which every Garry's Mod has");
-    made.note("Collision and grip are those of the jeep, so a much longer car can reach into walls");
+    made.note("The shape for collisions is that of the jeep, so a much longer car can reach into walls");
     Ok(made)
 }
 

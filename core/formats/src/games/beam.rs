@@ -1,7 +1,7 @@
 //! A car for BeamNG.drive: model as Collada, materials, and nodes and beams that carry wheels, engine and steering.
 //! In the game +X is left, +Y back and +Z up.
 
-use super::{Guess, Info, Made, dds_of, guess, plain};
+use super::{Guess, Info, Made, dds_of, drive::{Drive, Engine}, guess, plain};
 use crate::{Result, car::{Car, Kind, WHEELS}, geometry::Geometry};
 use glam::Vec3;
 use serde_json::{Value, json};
@@ -71,9 +71,30 @@ pub fn collada(objects: &BTreeMap<String, Vec<(String, Geometry)>>, title: &str)
     out + "</visual_scene></library_visual_scenes>\n<scene><instance_visual_scene url=\"#Scene\"/></scene>\n</COLLADA>\n"
 }
 
+/// Lights that shine: headlights, brake lights and neon. They hang on the nodes of the frame.
+fn props(car: &Car, d: &Drive) -> Vec<Value> {
+    let zero = json!({"x": 0, "y": 0, "z": 0});
+    let mut out = vec![json!(["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"])];
+    let mut light = |func: &str, kind: &str, node: [&str; 3], turned: Value, color: [u8; 3], strength: f32, wide: [f32; 2], range: f32| {
+        out.push(json!([func, kind, node[0], node[1], node[2], turned, zero, zero, 0, 0, 0, 1, {"lightInnerAngle": wide[0], "lightOuterAngle": wide[1], "lightBrightness": strength, "lightRange": range, "lightColor": {"r": color[0], "g": color[1], "b": color[2], "a": 255}, "lightAttenuation": {"x": 0, "y": 1, "z": 1}, "lightCastShadows": false}]));
+    };
+    for (node, side) in [("b01l", "b01m"), ("b01r", "b01m")] {
+        light("lowhighbeam", "SPOTLIGHT", [node, side, "b02m"], json!({"x": 0, "y": 0, "z": 0}), d.lights.head, 0.6 * d.lights.strength, [40.0, 80.0], 80.0);
+    }
+    for (node, side) in [("b51l", "b51m"), ("b51r", "b51m")] {
+        light("brakelights", "POINTLIGHT", [node, side, "b52m"], zero.clone(), [255, 20, 10], 0.25, [0.0, 180.0], 5.0);
+    }
+    if let Some(neon) = d.lights.neon.filter(|_| car.has_wheels || car.radius > 0.0) {
+        for node in [["b10m", "b10l", "b20m"], ["b20m", "b20l", "b30m"], ["b30m", "b30l", "b40m"]] {
+            light("lowhighbeam", "POINTLIGHT", node, zero.clone(), neon, 0.5, [0.0, 180.0], 2.5);
+        }
+    }
+    out
+}
+
 /// Nodes and beams. The frame is a grid; every wheel hangs on two arms, a rod and a spring.
 fn jbeam(car: &Car, info: &Info, g: &Guess, meshes: &[String]) -> Value {
-    let id = &info.id;
+    let (id, d) = (&info.id, &g.drive);
     let (low, high) = (car.low, car.high);
     let floor = (car.radius * 0.75).max(0.15);
     let mut nodes: Vec<(String, Vec3)> = Vec::new();
@@ -147,22 +168,27 @@ fn jbeam(car: &Car, info: &Info, g: &Guess, meshes: &[String]) -> Value {
         all.iter().map(|(n, p)| { let p = turn(*p); json!([n, r(p.x), r(p.y), r(p.z)]) }).collect()
     };
     let weight = |total: f32, count: usize| f64::from((total / count as f32 * 100.0).round() / 100.0);
-    let mut node_list = vec![json!(["id", "posX", "posY", "posZ"]), json!({"collision": true, "selfCollision": true, "frictionCoef": 0.5, "nodeMaterial": "|NM_METAL", "group": format!("{id}_body"), "nodeWeight": weight(g.mass * 0.72, frame)})];
+    let mut node_list = vec![json!(["id", "posX", "posY", "posZ"]), json!({"collision": true, "selfCollision": true, "frictionCoef": 0.5, "nodeMaterial": "|NM_METAL", "group": format!("{id}_body"), "nodeWeight": weight(g.drive.mass * 0.72, frame)})];
     node_list.extend(list(&nodes));
-    node_list.push(json!({"collision": false, "selfCollision": false, "group": "", "nodeWeight": weight(g.mass * 0.10, mounts.len())}));
+    node_list.push(json!({"collision": false, "selfCollision": false, "group": "", "nodeWeight": weight(g.drive.mass * 0.10, mounts.len())}));
     node_list.extend(list(&mounts));
-    node_list.push(json!({"nodeWeight": weight(g.mass * 0.09, uprights.len())}));
+    node_list.push(json!({"nodeWeight": weight(g.drive.mass * 0.09, uprights.len())}));
     node_list.extend(list(&uprights));
-    let spring = f64::from(g.mass * 9.81 / 4.0 / 0.09).round();
-    let mut beam_list = vec![json!(["id1:", "id2:"]), json!({"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1.0, "beamShortBound": 1.0, "beamSpring": 2_500_000, "beamDamp": 120, "beamDeform": (g.mass * 38.0).round(), "beamStrength": "FLT_MAX"})];
+    let spring = f64::from(g.drive.mass * 9.81 / 4.0 / 0.09 * d.springs).round();
+    let mut beam_list = vec![json!(["id1:", "id2:"]), json!({"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1.0, "beamShortBound": 1.0, "beamSpring": 2_500_000, "beamDamp": 120, "beamDeform": (g.drive.mass * 38.0 / d.dents.max(0.05)).round(), "beamStrength": "FLT_MAX"})];
     beam_list.extend(beams);
     beam_list.push(json!({"beamSpring": 6_000_000, "beamDamp": 150, "beamDeform": 160_000, "beamStrength": 900_000}));
     beam_list.extend(held);
-    beam_list.push(json!({"beamSpring": 8_000_000, "beamDamp": 200, "beamDeform": 90_000, "beamStrength": 500_000}));
+    beam_list.push(json!({"beamSpring": 8_000_000, "beamDamp": 200, "beamDeform": (90_000.0 / d.parts.max(0.05)).round(), "beamStrength": (500_000.0 / d.parts.max(0.05)).round()}));
     beam_list.extend(arms);
     beam_list.push(json!({"beamType": "|BOUNDED", "beamLongBound": 0.2, "beamShortBound": 0.2, "beamLimitSpring": spring * 20.0, "beamLimitDamp": 2500, "beamSpring": spring, "beamDamp": (spring * 0.09).round(), "beamPrecompression": 1.12, "beamDeform": 120_000, "beamStrength": 600_000}));
     beam_list.extend(springs);
     beam_list.push(json!({"beamType": "|NORMAL", "beamPrecompression": 1}));
+    // Smoke and flames come out between the last nodes of the exhaust.
+    if d.engine != Engine::Electric && d.smoke > 0.0 {
+        beam_list.push(json!(["b30m", "b40m", {"isExhaust": "mainEngine"}]));
+        beam_list.push(json!(["b40m", "b50m", {"isExhaust": "mainEngine"}]));
+    }
     // A skin of triangles for the air and for other cars
     let mut triangles = vec![json!(["id1:", "id2:", "id3:"]), json!({"groundModel": "metal", "dragCoef": 9})];
     for r in 0..rows.len() - 1 {
@@ -178,11 +204,11 @@ fn jbeam(car: &Car, info: &Info, g: &Guess, meshes: &[String]) -> Value {
         json!({"hasTire": true, "hubRadius": g.radius * 0.7, "radius": g.radius, "hubWidth": g.tire_width * 0.9, "tireWidth": g.tire_width, "wheelOffset": 0.0, "numRays": 16}),
         json!({"hubTreadBeamSpring": 901_000, "hubTreadBeamDamp": 6, "hubPeripheryBeamSpring": 901_000, "hubPeripheryBeamDamp": 6, "hubSideBeamSpring": 1_351_000, "hubSideBeamDamp": 6, "hubNodeWeight": 0.45, "hubNodeMaterial": "|NM_METAL", "hubFrictionCoef": 0.5, "hubBeamDeform": 60_000, "hubBeamStrength": 260_000}),
         json!({"enableTireLbeams": true, "enableTreadReinfBeams": true, "enableTirePeripheryReinfBeams": true, "wheelSideBeamSpring": 18_000, "wheelSideBeamDamp": 25, "wheelSideBeamSpringExpansion": 281_000, "wheelSideBeamDampExpansion": 30, "wheelTreadBeamSpring": 80_000, "wheelTreadBeamDamp": 60, "wheelTreadReinfBeamSpring": 140_000, "wheelTreadReinfBeamDamp": 50, "wheelPeripheryBeamSpring": 45_000, "wheelPeripheryBeamDamp": 25, "wheelPeripheryReinfBeamSpring": 110_000, "wheelPeripheryReinfBeamDamp": 25}),
-        json!({"nodeWeight": 0.16, "nodeMaterial": "|NM_RUBBER", "triangleCollision": false, "pressurePSI": 32, "dragCoef": 5, "frictionCoef": 1.0, "slidingFrictionCoef": 1.0, "treadCoef": 0.6, "noLoadCoef": 1.45, "loadSensitivitySlope": 0.000_17, "fullLoadCoef": 0.5, "softnessCoef": 0.7}),
+        json!({"nodeWeight": 0.16, "nodeMaterial": "|NM_RUBBER", "triangleCollision": false, "pressurePSI": 32, "dragCoef": 5, "frictionCoef": 1.0, "slidingFrictionCoef": 1.0, "treadCoef": 0.6, "noLoadCoef": 1.45 * d.grip, "loadSensitivitySlope": 0.000_17, "fullLoadCoef": 0.5 * d.grip, "softnessCoef": 0.7}),
         json!({"selfCollision": false, "collision": true}),
     ];
     for front in [true, false] {
-        wheel_list.push(json!({"brakeTorque": (g.mass * if front { 2.1 } else { 1.2 }).round(), "parkingTorque": if front { 0 } else { 1800 }, "enableABS": true, "propulsed": u8::from(!front)}));
+        wheel_list.push(json!({"brakeTorque": (g.drive.mass * d.brakes * if front { 2.1 } else { 1.2 }).round(), "parkingTorque": if front { 0 } else { 1800 }, "enableABS": true, "propulsed": u8::from(if front { d.front > 0.04 } else { d.front < 0.96 })}));
         wheel_list.extend(wheels.iter().filter(|w| w.0 == front).map(|w| w.1.clone()));
     }
     let mut flex = vec![json!(["mesh", "[group]:", "nonFlexMaterials"])];
@@ -190,9 +216,34 @@ fn jbeam(car: &Car, info: &Info, g: &Guess, meshes: &[String]) -> Value {
         let group = SHORT.iter().find(|s| mesh.ends_with(&format!("_wheel_{s}"))).map_or_else(|| json!([format!("{id}_body")]), |s| json!([format!("wheel_{s}"), format!("tire_{s}")]));
         flex.push(json!([mesh, group]));
     }
-    let t = g.torque;
-    let curve: Vec<Value> = std::iter::once(json!(["rpm", "torque"])).chain([(0, 0.0), (500, 0.4), (1000, 0.55), (2000, 0.8), (3000, 0.94), (4000, 1.0), (5000, 1.0), (6000, 0.94), (7000, 0.82), (8000, 0.55)].map(|(r, k)| json!([r, (t * k).round()]))).collect();
-    json!({ id: {
+    let curve: Vec<Value> = std::iter::once(json!(["rpm", "torque"])).chain(d.curve().into_iter().enumerate().map(|(i, (r, t))| json!([r, if i == 0 && d.engine != Engine::Electric { 0.0 } else { t }]))).collect();
+    let last = f64::from((d.last(g.radius) * 100.0).round() / 100.0);
+    let diff = |name: &str, input: &str, output: u8| json!(["differential", name, input, output, {"diffType": "lsd", "gearRatio": last, "lsdPreload": 60, "lsdLockCoef": 0.15, "lsdRevLockCoef": 0.08}]);
+    let shaft = |wheel: &str, input: &str, output: u8| json!(["shaft", format!("wheelaxle{wheel}"), input, output, {"connectedWheel": wheel}]);
+    let mut train = vec![json!(["type", "name", "inputName", "inputIndex"]), json!(["combustionEngine", "mainEngine", "dummy", 0]), json!(["frictionClutch", "clutch", "mainEngine", 1]), json!(["manualGearbox", "gearbox", "clutch", 1])];
+    let (mut rear_in, mut front_in) = (("gearbox", 1), ("gearbox", 1));
+    if d.driven() == "AWD" {
+        train.push(json!(["differential", "centerdiff", "gearbox", 1, {"diffType": "lsd", "gearRatio": 1.0, "diffTorqueSplit": 1.0 - d.front, "lsdPreload": 30, "lsdLockCoef": 0.1}]));
+        (rear_in, front_in) = (("centerdiff", 1), ("centerdiff", 2));
+    }
+    if d.front < 0.96 {
+        train.extend([diff("differential_R", rear_in.0, rear_in.1), shaft("RL", "differential_R", 1), shaft("RR", "differential_R", 2)]);
+    }
+    if d.front > 0.04 {
+        train.extend([diff("differential_F", front_in.0, front_in.1), shaft("FL", "differential_F", 1), shaft("FR", "differential_F", 2)]);
+    }
+    let gears: Vec<f64> = [-3.4, 0.0].into_iter().chain(d.gears.iter().map(|g| f64::from((g * 100.0).round() / 100.0))).collect();
+    let mut engine = json!({"torque": curve, "idleRPM": d.idle, "maxRPM": d.redline, "inertia": 0.15, "friction": 18, "dynamicFriction": 0.024, "engineBrakeTorque": 50, "requiredEnergyType": "gasoline", "energyStorage": "mainTank", "revLimiterType": "soft", "torqueReactionNodes:": ["b10l", "b10r", "b12m"], "waterDamage": {"[engineGroup]:": []}, "particulates": 0.04 * d.smoke,
+        "maxOverRevDamage": (1500.0 / d.wear.max(0.05)).round(), "maxTorqueRating": (d.torque * 1.6 / d.wear.max(0.3)).round(), "instantAfterFireCoef": 1.0, "sustainedAfterFireCoef": 0.75});
+    // Sounds of the game, by the engines they were recorded from
+    let sample = match d.engine.cylinders() { 0 => None, 1..=6 => Some(("i4p_01600cc_motorsport_02", 4)), _ => Some(("V8_cross", 8)) };
+    let mut sound = [Value::Null, Value::Null];
+    if let Some((name, cylinders)) = sample {
+        engine["soundConfig"] = json!("soundConfig");
+        engine["soundConfigExhaust"] = json!("soundConfigExhaust");
+        sound = [json!({"sampleName": format!("{name}_engine"), "intakeMuffling": 1, "mainGain": -8, "onLoadGain": 1, "offLoadGain": 0.6, "maxLoadMix": 0.75, "minLoadMix": 0, "fundamentalFrequencyCylinderCount": cylinders, "eqFundamentalGain": -2}), json!({"sampleName": format!("{name}_exhaust"), "mainGain": 2, "onLoadGain": 1, "offLoadGain": 0.6, "maxLoadMix": 0.75, "minLoadMix": 0, "fundamentalFrequencyCylinderCount": cylinders, "eqFundamentalGain": -3})];
+    }
+    let mut out = json!({ id: {
         "information": {"authors": info.author(), "name": info.title, "value": 25_000},
         "slotType": "main",
         "slots": [["type", "default", "description"], ["paint_design", "", "Paint Design"]],
@@ -204,14 +255,20 @@ fn jbeam(car: &Car, info: &Info, g: &Guess, meshes: &[String]) -> Value {
         "hydros": std::iter::once(json!(["id1:", "id2:"])).chain([json!({"beamSpring": 8_000_000, "beamDamp": 200, "beamDeform": 90_000, "beamStrength": 500_000})]).chain(hydros).collect::<Vec<_>>(),
         "pressureWheels": wheel_list,
         "controller": [["fileName"], ["vehicleController", {}]],
-        "vehicleController": {"automaticModes": "PRNDS", "clutchLaunchStartRPM": 1500, "clutchLaunchTargetRPM": 2800, "lowShiftDownRPM": 1500, "highShiftDownRPM": 3500, "lowShiftUpRPM": 3000, "highShiftUpRPM": 6800, "shiftLogicName": "manualGearbox"},
-        "powertrain": [["type", "name", "inputName", "inputIndex"], ["combustionEngine", "mainEngine", "dummy", 0], ["frictionClutch", "clutch", "mainEngine", 1], ["manualGearbox", "gearbox", "clutch", 1], ["differential", "differential_R", "gearbox", 1, {"diffType": "lsd", "gearRatio": 3.6, "lsdPreload": 60, "lsdLockCoef": 0.15, "lsdRevLockCoef": 0.08}], ["shaft", "wheelaxleRL", "differential_R", 1, {"connectedWheel": "RL"}], ["shaft", "wheelaxleRR", "differential_R", 2, {"connectedWheel": "RR"}]],
-        "mainEngine": {"torque": curve, "idleRPM": 850, "maxRPM": 7200, "inertia": 0.15, "friction": 18, "dynamicFriction": 0.024, "engineBrakeTorque": 50, "requiredEnergyType": "gasoline", "energyStorage": "mainTank", "revLimiterType": "soft", "torqueReactionNodes:": ["b10l", "b10r", "b12m"], "waterDamage": {"[engineGroup]:": []}, "particulates": 0.04},
+        "vehicleController": {"automaticModes": "PRNDS", "clutchLaunchStartRPM": 1500, "clutchLaunchTargetRPM": 2800, "lowShiftDownRPM": (d.redline * 0.2).round(), "highShiftDownRPM": (d.redline * 0.48).round(), "lowShiftUpRPM": (d.redline * 0.42).round(), "highShiftUpRPM": (d.redline * 0.95).round(), "shiftLogicName": "manualGearbox"},
+        "powertrain": train,
+        "mainEngine": engine,
         "clutch": {"clutchFreePlay": 0.125},
-        "gearbox": {"gearRatios": [-3.4, 0, 3.6, 2.2, 1.55, 1.2, 0.97, 0.8]},
+        "gearbox": {"gearRatios": gears},
         "energyStorage": [["type", "name"], ["fuelTank", "mainTank"]],
-        "mainTank": {"energyType": "gasoline", "fuelCapacity": 65, "startingFuelCapacity": 45}
-    }})
+        "mainTank": {"energyType": "gasoline", "fuelCapacity": d.tank, "startingFuelCapacity": (d.tank * 0.7).round()},
+        "props": props(car, d)
+    }});
+    if sample.is_some() {
+        let part = &mut out[id.as_str()];
+        [part["soundConfig"], part["soundConfigExhaust"]] = sound;
+    }
+    out
 }
 
 pub fn car(car: &Car, info: &Info) -> Result<Made> {
@@ -228,7 +285,7 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     made.text(format!("{folder}/{id}.dae"), collada(&objects, &info.title));
     let mut materials = serde_json::Map::new();
     for (number, p) in car.paints.iter().enumerate() {
-        let (metal, rough) = match p.kind { Kind::Paint => (0.4, 0.3), Kind::Chrome => (1.0, 0.05), Kind::Metal => (0.9, 0.35), Kind::Glass => (0.0, 0.02), Kind::Lamp => (0.0, 0.1), Kind::Rubber => (0.0, 0.9), Kind::Plain => (0.0, 0.7) };
+        let (metal, rough) = match p.kind { Kind::Paint | Kind::Coat => (0.4, 0.3), Kind::Chrome => (1.0, 0.05), Kind::Metal => (0.9, 0.35), Kind::Glass => (0.0, 0.02), Kind::Lamp => (0.0, 0.1), Kind::Rubber => (0.0, 0.9), Kind::Plain => (0.0, 0.7) };
         let mut stage = json!({"metallicFactor": metal, "roughnessFactor": rough, "baseColorFactor": [f32::from(p.color[0]) / 255.0, f32::from(p.color[1]) / 255.0, f32::from(p.color[2]) / 255.0, 1.0]});
         if let Some(t) = p.picture.as_ref().filter(|t| car.pictures.contains_key(*t)) {
             stage["baseColorMap"] = json!(format!("/{folder}/{t}.dds"));
@@ -259,7 +316,7 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     let [r, gr, b] = body.map(|c| f32::from(c) / 255.0);
     let paint = json!({"baseColor": [r, gr, b, 1.0], "metallic": 0.4, "roughness": 0.3, "clearcoat": 1.0, "clearcoatRoughness": 0.03});
     made.text(format!("{folder}/info.json"), pretty(&json!({"Name": info.title, "Brand": "", "Author": info.author(), "Country": "", "Description": info.about, "Type": "Car", "Body Style": "Coupe", "Years": {"min": 2020, "max": 2026}, "default_pc": "base", "defaultPaintName1": "Original", "paints": {"Original": paint}})));
-    made.text(format!("{folder}/info_base.json"), pretty(&json!({"Configuration": "Base", "Config Type": "Factory", "Description": info.about, "Drivetrain": "RWD", "Transmission": "Manual", "Fuel Type": "Gasoline", "Value": 25_000, "Weight": g.mass})));
+    made.text(format!("{folder}/info_base.json"), pretty(&json!({"Configuration": "Base", "Config Type": "Factory", "Description": info.about, "Drivetrain": g.drive.driven(), "Transmission": "Manual", "Fuel Type": "Gasoline", "Value": 25_000, "Weight": g.drive.mass})));
     made.text(format!("{folder}/base.pc"), pretty(&json!({"format": 2, "model": id, "mainPartName": id, "parts": {"paint_design": ""}, "vars": {}, "paints": [paint, paint, paint]})));
     for picture in ["default.png", "base.png"] {
         made.add(format!("{folder}/{picture}"), plain([body[0], body[1], body[2], 255], 256).to_png()?);

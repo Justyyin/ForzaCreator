@@ -7,6 +7,7 @@ pub mod arma;
 pub mod beam;
 pub mod check;
 pub mod cyber;
+pub mod drive;
 pub mod gmod;
 pub mod kinds;
 pub mod kn5;
@@ -15,6 +16,7 @@ pub mod minecraft;
 pub mod read;
 pub mod repair;
 pub mod scs;
+pub mod sound;
 pub mod templates;
 pub mod tools;
 
@@ -111,11 +113,11 @@ impl Game {
         match self {
             Self::AssettoCorsa => About {
                 title: "Assetto Corsa",
-                place: "Content Manager: drag the .zip into its window. By hand: unpack it into the folder assettocorsa.",
+                place: "Unpack it into the folder assettocorsa, or drag the .zip into the launcher you use.",
                 ending: "zip",
                 car: "A complete car: model (.kn5), collision, skins, menu entry and physics to start from.",
                 limits: "The physics are sensible values from the size of the car, not those of the real one. Engine sound needs FMOD Studio 1.08 or the sound of another car. Protected cars of others stay closed.",
-                links: &[("KN5 files", "https://sites.google.com/site/hagn99/assettocorsa/modding/kn5-files"), ("Blender tools for Assetto Corsa", "https://github.com/moppius/blender-assetto-corsa-tools")],
+                links: &[("Model files", "https://sites.google.com/site/hagn99/assettocorsa/modding/kn5-files")],
             },
             Self::AcRally => About {
                 title: "Assetto Corsa Rally",
@@ -129,9 +131,9 @@ impl Game {
                 title: "Assetto Corsa EVO",
                 place: "Saved Games/ACE/mods",
                 ending: "kspkg",
-                car: "The car as a mod for Assetto Corsa. The free LSP Converter for Windows, or the SDK of the game, turns it into one for EVO; both need the installed game.",
+                car: "The car as a mod for Assetto Corsa. The SDK of the game, or a car converter for Windows, turns it into one for EVO; both need the installed game.",
                 limits: "Packages are opened, changed and packed here. The step from an Assetto Corsa car to one of EVO copies parts from the installed game and is not done here.",
-                links: &[("LSP Converter", "https://github.com/La-Shush-Performance/lsp-converter"), ("ACEvo.Package by Nenkai", "https://github.com/Nenkai/ACEvo.Package"), ("The SDK of the game", "https://www.overtake.gg/news/assetto-corsa-evo-opens-the-gates-to-modding-with-new-sdk-toolset.4550/")],
+                links: &[("The SDK of the game", "https://www.overtake.gg/news/assetto-corsa-evo-opens-the-gates-to-modding-with-new-sdk-toolset.4550/")],
             },
             Self::BeamNg => About {
                 title: "BeamNG.drive",
@@ -161,8 +163,8 @@ impl Game {
                 title: "Garry's Mod",
                 place: "garrysmod/addons, as a folder or .gma",
                 ending: "gma",
-                car: "A car in the spawn menu that drives with the physics of the jeep and shows the model right away, without a compiler. The sources for studiomdl come with it.",
-                limits: "Real .mdl models with own collision are made by studiomdl of Valve, which comes with the game on Windows. Uploading to the Workshop needs gmpublish.",
+                car: "A car in the spawn menu that drives with the physics of the jeep and shows the model right away, without a compiler. The sources for the model builder of the game come with it.",
+                limits: "Real .mdl models with own collision are made by the model builder that comes with the game on Windows, as does the program for the Workshop.",
                 links: &[("Addon files", "https://developer.valvesoftware.com/wiki/GMA"), ("Textures", "https://developer.valvesoftware.com/wiki/VTF_(Valve_Texture_Format)")],
             },
             Self::Arma => About {
@@ -170,23 +172,23 @@ impl Game {
                 place: "The folder @name into the Arma 3 folder, then switch it on in the launcher",
                 ending: "zip",
                 car: "Model (.p3d) with view, geometry, memory points and wheels, textures (.paa), model.cfg and config.cpp, packed as .pbo.",
-                limits: "The model is the editable kind. The game loads it from an unbinarized .pbo; for a release, pack it with the free Arma 3 Tools of Bohemia, which also sign it. Driving needs tuning.",
-                links: &[("Model format", "https://community.bistudio.com/wiki/P3D_File_Format_-_MLOD"), ("Cars", "https://community.bistudio.com/wiki/Arma_3_Cars_Config_Guidlines"), ("Arma 3 Object Builder", "https://github.com/MrClock8163/Arma3ObjectBuilder")],
+                limits: "The model is the editable kind. The game loads it from an unbinarized .pbo; for a release, pack it with the free tools of the game, which also sign it. Driving needs tuning.",
+                links: &[("Model format", "https://community.bistudio.com/wiki/P3D_File_Format_-_MLOD"), ("Cars", "https://community.bistudio.com/wiki/Arma_3_Cars_Config_Guidlines")],
             },
             Self::DayZ => About {
                 title: "DayZ",
                 place: "The folder @name into the DayZ folder and on the server, started with -mod=@name",
                 ending: "zip",
                 car: "The car as a placeable object, with model, textures and config.",
-                limits: "A car you can drive needs a skeleton, animations and physics made with DayZ Tools of Bohemia. New looks and other engines for the cars of the game are made here.",
+                limits: "A car you can drive needs a skeleton, animations and physics made with the tools of the game. New looks and other engines for the cars of the game are made here.",
                 links: &[("Vehicle mods", "https://stardz-team.github.io/DayZ-Modding-Wiki/en/08-tutorials/10-vehicle-mod"), ("Vehicle settings", "https://community.bistudio.com/wiki/DayZ:Vehicle_Configuration")],
             },
             Self::Cyberpunk => About {
                 title: "Cyberpunk 2077",
                 place: "The folder of the game; the places inside the .zip are right already",
                 ending: "zip",
-                car: "The car as .glb in parts for WolvenKit, with the entry for the game (TweakXL), texts and a list of the next steps.",
-                limits: "Finished .archive files are written by the free WolvenKit. Tweaks, scripts and console mods are ready for the game; they need TweakXL, redscript or Cyber Engine Tweaks.",
+                car: "The car as .glb in parts, with the entry for the game, texts and a list of the next steps.",
+                limits: "Finished .archive files need a free archive editor. Tweaks, scripts and console mods are ready for the game; players need the usual script loaders.",
                 links: &[("Frameworks", "https://wiki.redmodding.org/cyberpunk-2077-modding/modding-know-how/frameworks"), ("A new car from A to Z", "https://wiki.redmodding.org/cyberpunk-2077-modding/modding-guides/vehicles/boe6s-guide-new-car-from-a-to-z/create-base-files")],
             },
         }
@@ -195,12 +197,15 @@ impl Game {
     /// A converted car as a mod
     pub fn car(self, car: &Car, info: &Info) -> Result<Made> {
         info.check()?;
+        if let Some(d) = &car.drive {
+            d.check()?;
+        }
         let mut made = match self {
             Self::AssettoCorsa => ac::car(car, info)?,
             Self::AcRally => return err("Assetto Corsa Rally takes liveries, but no new cars yet"),
             Self::AcEvo => {
                 let mut made = ac::car(car, info)?;
-                made.note("This is the car for Assetto Corsa. Open it in the LSP Converter to get the one for EVO");
+                made.note("This is the car for Assetto Corsa. Open it in a car converter or the SDK of the game to get the one for EVO");
                 made
             }
             Self::BeamNg => beam::car(car, info)?,
@@ -320,11 +325,9 @@ pub(crate) fn plain(color: [u8; 4], size: u32) -> Image {
     Image { width: size, height: size, rgba: color.repeat((size * size) as usize) }
 }
 
-/// Everything a car weighs and does, guessed from its size. Good enough to drive and to start tuning from.
+/// Sizes of a car and how it drives. What the user did not set is guessed from the size.
 pub struct Guess {
-    pub mass: f32,
-    /// Newton meters
-    pub torque: f32,
+    pub drive: drive::Drive,
     pub length: f32,
     pub width: f32,
     pub height: f32,
@@ -335,13 +338,18 @@ pub struct Guess {
     pub tire_width: f32,
 }
 
+/// Weight of a car of this size
+pub fn weight(car: &Car) -> f32 {
+    let size = car.high - car.low;
+    (size.x * size.y * size.z * 135.0).clamp(600.0, 3500.0).round()
+}
+
 pub fn guess(car: &Car) -> Guess {
     let size = car.high - car.low;
     let tire = car.pieces.iter().filter(|p| p.part == "wheel" && p.wheel == 1).map(|p| crate::car::bounds(p.geometry.positions.iter())).map(|b| b.1.x - b.0.x).fold(0.0, f32::max);
     let p = &car.places;
     Guess {
-        mass: (size.x * size.y * size.z * 135.0).clamp(600.0, 3500.0).round(),
-        torque: 400.0,
+        drive: car.drive.clone().unwrap_or_else(|| drive::Drive { mass: weight(car), ..drive::Drive::default() }),
         length: size.z,
         width: size.x,
         height: size.y,
@@ -398,6 +406,39 @@ impl<'a> Read<'a> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_game_gets_physics_damage_sound_and_lights() {
+        let mut car = crate::car::tests::sample();
+        car.drive = Some(drive::Drive { mass: 1234.0, redline: 8123.0, gears: vec![3.0, 2.0, 1.25], front: 0.4, dents: 2.0, lights: drive::Lights { neon: Some([10, 200, 250]), ..Default::default() }, ..Default::default() });
+        let info = Info { id: "box_car".into(), ..Info::default() };
+        for (game, wanted) in [
+            (Game::AssettoCorsa, &["TOTALMASS=1309", "LIMITER=8123", "TYPE=AWD", "COUNT=3", "LIGHT_EXTRA_2", "[FLAME_1]", "RPM_DAMAGE_K=1"][..]),
+            (Game::BeamNg, &["\"maxRPM\": 8123", "centerdiff", "isExhaust", "soundConfigExhaust", "POINTLIGHT", "maxOverRevDamage"]),
+            (Game::GarrysMod, &["\"massoverride\"\t\"1234\"", "PhysicsCollide", "ChangePitch", "smokesprites", "DynamicLight", "ProjectedTexture"]),
+            (Game::Arma, &["redRpm = 8123", "class HitEngine", "class Exhausts", "sound\\engine", "lights.sqf", "all_limited", "armor = 16;"]),
+            (Game::Minecraft, &["engine.wav", "query.ground_speed", "\"max\": 20", "exhaust_l"]),
+            (Game::Cyberpunk, &["total_mass: 1234", "maxEngineRPM: 8123", "gear_3"]),
+        ] {
+            let made = game.car(&car, &info).unwrap();
+            let all: String = made.files.iter().filter(|f| f.1.len() < 400_000).map(|f| format!("{}\n{}", f.0, String::from_utf8_lossy(&f.1))).collect();
+            for w in wanted {
+                assert!(all.contains(w), "{game:?}: {w}");
+            }
+            for (name, data) in made.files.iter().filter(|f| f.0.ends_with(".json")) {
+                assert!(serde_json::from_slice::<serde_json::Value>(data).is_ok(), "{name}");
+            }
+            let problems: Vec<_> = check::check(game, &made.files).into_iter().filter(|p| p.error).map(|p| p.title).collect();
+            assert!(problems.is_empty(), "{game:?} {problems:?}");
+            if game != Game::Cyberpunk {
+                // Braces of configs and scripts
+                for (name, data) in made.files.iter().filter(|f| [".cpp", ".lua", ".cfg", ".sqf"].iter().any(|e| f.0.ends_with(e)) || f.0.starts_with("scripts/")) {
+                    let t = String::from_utf8_lossy(data);
+                    assert_eq!(t.matches('{').count(), t.matches('}').count(), "{name}");
+                }
+            }
+        }
+    }
+
     use super::*;
 
     #[test]

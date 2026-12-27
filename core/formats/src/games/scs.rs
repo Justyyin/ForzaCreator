@@ -125,7 +125,7 @@ fn model(car: &Car, info: &Info, folder: &str) -> (String, String) {
     let _ = write!(trait_, "Global {{\n    LookCount: 1\n    VariantCount: 1\n    PartCount: {}\n    MaterialCount: {}\n}}\nLook {{\n    Name: \"default\"\n", parts.len(), car.paints.len());
     for (i, p) in car.paints.iter().enumerate() {
         let c = if p.picture.is_some() { [1.0; 3] } else { p.color.map(|c| (f32::from(c) / 255.0).powf(2.2)) };
-        let (specular, shine, mirror) = match p.kind { Kind::Paint => (0.5, 120.0, 0.35), Kind::Chrome => (0.9, 200.0, 0.9), Kind::Metal => (0.5, 80.0, 0.3), Kind::Lamp | Kind::Glass => (0.6, 200.0, 0.4), Kind::Rubber => (0.03, 10.0, 0.0), Kind::Plain => (0.1, 25.0, 0.0) };
+        let (specular, shine, mirror) = match p.kind { Kind::Paint | Kind::Coat => (0.5, 120.0, 0.35), Kind::Chrome => (0.9, 200.0, 0.9), Kind::Metal => (0.5, 80.0, 0.3), Kind::Lamp | Kind::Glass => (0.6, 200.0, 0.4), Kind::Rubber => (0.03, 10.0, 0.0), Kind::Plain => (0.1, 25.0, 0.0) };
         let picture = p.picture.as_ref().filter(|t| car.pictures.contains_key(*t)).map_or_else(|| "white".into(), |t| clean(t));
         let mut attributes = vec![("FLOAT3", "diffuse", format!("{:.4} {:.4} {:.4}", c[0], c[1], c[2])), ("FLOAT3", "specular", format!("{specular:.2} {specular:.2} {specular:.2}")), ("FLOAT", "shininess", format!("{shine:.1}")), ("FLOAT", "add_ambient", "0.0".into())];
         let mut textures = vec![("texture_base", format!("/{folder}/{picture}"))];
@@ -167,7 +167,7 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     for (t, image) in &car.pictures {
         picture(&t.replace(|c: char| !c.is_ascii_alphanumeric(), "_").to_lowercase(), image)?;
     }
-    made.note("Copy the folder into conversion_tools/base of the SCS Conversion Tools and start convert.cmd. The game files are in rsrc/base/@cache afterwards");
+    made.note("Copy the folder into conversion_tools/base of the conversion tools of the game and start convert.cmd. The game files are in rsrc/base/@cache afterwards");
     made.note("To show the car in the game, give the converted model a definition, for example as cargo or as an accessory");
     Ok(made)
 }

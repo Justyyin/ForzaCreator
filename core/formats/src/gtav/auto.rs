@@ -1,7 +1,7 @@
 //! Makes a car of GTA V ready for a FiveM server: finds what is missing, writes the data files and repairs names.
 
 use super::{fivem::STREAMED, joaat, model::Model, rsc::Resource, textures};
-use crate::games::{Guess, check::Problem};
+use crate::games::{Guess, check::Problem, drive};
 use std::collections::BTreeSet;
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -12,7 +12,8 @@ pub fn metas(model: &str, title: &str, g: &Guess) -> Files {
     let xyz = |tag: &str, v: [f32; 3]| format!("      <{tag} x=\"{:.3}\" y=\"{:.3}\" z=\"{:.3}\" />\n", v[0], v[1], v[2]);
     let value = |tag: &str, v: f32| format!("      <{tag} value=\"{v:.6}\" />\n");
     let mut h = format!("{head}<CHandlingDataMgr>\n  <HandlingData>\n    <Item type=\"CHandlingData\">\n      <handlingName>{}</handlingName>\n", model.to_uppercase());
-    h += &value("fMass", g.mass);
+    h += &value("fMass", g.drive.mass);
+    let set = drive::values(&g.drive);
     h += &value("fInitialDragCoeff", 9.0);
     h += &value("fPercentSubmerged", 85.0);
     h += &xyz("vecCentreOfMassOffset", [0.0, 0.0, 0.0]);
@@ -23,9 +24,15 @@ pub fn metas(model: &str, title: &str, g: &Guess) -> Files {
         ("fSuspensionForce", 2.4), ("fSuspensionCompDamp", 1.4), ("fSuspensionReboundDamp", 2.3), ("fSuspensionUpperLimit", 0.09), ("fSuspensionLowerLimit", -0.11), ("fSuspensionRaise", 0.0), ("fSuspensionBiasFront", 0.49), ("fAntiRollBarForce", 0.8), ("fAntiRollBarBiasFront", 0.55), ("fRollCentreHeightFront", 0.35), ("fRollCentreHeightRear", 0.35),
         ("fCollisionDamageMult", 1.0), ("fWeaponDamageMult", 1.0), ("fDeformationDamageMult", 0.8), ("fEngineDamageMult", 1.5), ("fPetrolTankVolume", 65.0), ("fOilVolume", 5.0), ("fSeatOffsetDistX", 0.0), ("fSeatOffsetDistY", 0.0), ("fSeatOffsetDistZ", 0.0), ("nMonetaryValue", 80_000.0),
     ] {
+        let v = set.iter().find(|s| s.0 == tag).map_or(v, |s| s.1);
         h += &if tag.starts_with('n') { format!("      <{tag} value=\"{v:.0}\" />\n") } else { value(tag, v) };
     }
     h += "      <strModelFlags>440010</strModelFlags>\n      <strHandlingFlags>0</strHandlingFlags>\n      <strDamageFlags>0</strDamageFlags>\n      <AIHandling>SPORTS_CAR</AIHandling>\n      <SubHandlingData>\n        <Item type=\"NULL\" />\n        <Item type=\"NULL\" />\n        <Item type=\"NULL\" />\n      </SubHandlingData>\n    </Item>\n  </HandlingData>\n</CHandlingDataMgr>\n";
+    // An entry of the game keeps everything that has no value here.
+    if let Some(own) = g.drive.own.iter().find(|f| f.0 == "handling.meta") {
+        let item = drive::meta_with(&String::from_utf8_lossy(&own.1), &model.to_uppercase(), &g.drive);
+        h = format!("{head}<CHandlingDataMgr>\n  <HandlingData>\n    {item}\n  </HandlingData>\n</CHandlingDataMgr>\n");
+    }
     let name: String = title.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ').take(24).collect();
     let v = format!(r#"{head}<CVehicleModelInfo__InitDataList>
   <residentTxd>vehshare</residentTxd>
@@ -43,7 +50,7 @@ pub fn metas(model: &str, title: &str, g: &Guess) -> Files {
       <animConvRoofName>null</animConvRoofName>
       <animConvRoofWindowsAffected />
       <ptfxAssetName>null</ptfxAssetName>
-      <audioNameHash>banshee2</audioNameHash>
+      <audioNameHash>{}</audioNameHash>
       <layout>LAYOUT_LOW</layout>
       <coverBoundOffsets>BANSHEE_COVER_OFFSET_INFO</coverBoundOffsets>
       <explosionInfo>EXPLOSION_INFO_DEFAULT</explosionInfo>
@@ -132,7 +139,7 @@ pub fn metas(model: &str, title: &str, g: &Guess) -> Files {
     </Item>
   </txdRelationships>
 </CVehicleModelInfo__InitDataList>
-"#, model.to_uppercase(), g.radius * 0.7, g.radius * 0.7);
+"#, model.to_uppercase(), drive::sound_v(g.drive.engine), g.radius * 0.7, g.radius * 0.7);
     let colors: String = [[0, 0], [111, 111], [27, 27], [64, 64], [4, 4]].iter().map(|c| format!("        <Item>\n          <indices content=\"char_array\">\n            {}\n            {}\n            0\n            156\n            0\n            0\n          </indices>\n          <liveries />\n        </Item>\n", c[0], c[1])).collect();
     let c = format!("{head}<CVehicleModelInfoVariation>\n  <variationData>\n    <Item>\n      <modelName>{model}</modelName>\n      <colors>\n{colors}      </colors>\n      <kits>\n        <Item>0_default_modkit</Item>\n      </kits>\n      <windowsWithExposedEdges />\n      <plateProbabilities>\n        <Probabilities>\n          <Item>\n            <Name>Standard White</Name>\n            <Value value=\"100\" />\n          </Item>\n        </Probabilities>\n      </plateProbabilities>\n      <lightSettings value=\"1\" />\n      <sirenSettings value=\"0\" />\n    </Item>\n  </variationData>\n</CVehicleModelInfoVariation>\n");
     vec![("handling.meta".into(), h.into_bytes()), ("vehicles.meta".into(), v.into_bytes()), ("carvariations.meta".into(), c.into_bytes())]
@@ -171,7 +178,7 @@ pub fn repair(files: &mut Files) -> (Vec<String>, Vec<Problem>) {
         let data = &files.iter().find(|f| lower(&f.0) == file).expect("listed").1;
         let read = Resource::read(data).and_then(|r| { let own = textures::all(&r).unwrap_or_default(); Model::read(&r).map(|m| (m, own)) });
         match read {
-            Err(e) => add(true, "Model cannot be read", &file, e.to_string(), "Export it again from OpenIV, CodeWalker or ZModeler"),
+            Err(e) => add(true, "Model cannot be read", &file, e.to_string(), "Export it again"),
             Ok((m, own)) => {
                 let own: BTreeSet<String> = own.into_iter().map(|e| lower(&e.name)).collect();
                 let missing: BTreeSet<String> = m.shaders.iter().filter_map(|s| s.diffuse.as_deref()).map(lower).filter(|t| !t.is_empty() && t != "none" && !own.contains(t) && !known.contains(t) && !t.starts_with("vehicle_generic") && !t.contains("plate")).collect();
@@ -201,7 +208,7 @@ pub fn repair(files: &mut Files) -> (Vec<String>, Vec<Problem>) {
         let at = files.iter().position(|f| lower(&f.0).ends_with(".meta") && lower(&f.0).contains(kind));
         let Some(at) = at else {
             for model in &models {
-                let g = Guess { mass: 1500.0, torque: 400.0, length: 4.5, width: 1.9, height: 1.3, wheelbase: 2.6, track_front: 1.6, track_rear: 1.6, radius, tire_width: 0.25 };
+                let g = Guess { drive: drive::Drive::default(), length: 4.5, width: 1.9, height: 1.3, wheelbase: 2.6, track_front: 1.6, track_rear: 1.6, radius, tire_width: 0.25 };
                 let (name, data) = metas(model, model, &g).into_iter().find(|m| m.0.starts_with(kind)).expect("all three");
                 files.push((if models.len() > 1 { format!("{model}_{name}") } else { name }, data));
             }
@@ -272,7 +279,7 @@ mod tests {
             crate::gtav::meta::Meta::read(std::str::from_utf8(&f.1).unwrap()).unwrap();
         }
         // Data files of another car are turned to this one.
-        let mut files: Files = metas("other", "Other", &Guess { mass: 1.0, torque: 1.0, length: 1.0, width: 1.0, height: 1.0, wheelbase: 1.0, track_front: 1.0, track_rear: 1.0, radius: 0.3, tire_width: 0.2 });
+        let mut files: Files = metas("other", "Other", &Guess { drive: drive::Drive::default(), length: 1.0, width: 1.0, height: 1.0, wheelbase: 1.0, track_front: 1.0, track_rear: 1.0, radius: 0.3, tire_width: 0.2 });
         files.push(("mycar.yft".into(), yft));
         let (done, problems) = repair(&mut files);
         assert!(done.len() == 2 && problems.iter().all(|p| !p.error), "{done:?} {problems:?}");

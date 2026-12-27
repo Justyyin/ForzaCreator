@@ -241,6 +241,33 @@ pub fn write(car: &Car, design: &Design, folder: &Path) -> Result<Vec<PathBuf>, 
     Ok(out)
 }
 
+/// Handling for the game, and a resource for MTA with sound and lights
+fn drive(car: &Car, design: &Design, folder: &Path, made: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    use torqsmith_formats::games::{drive::line_sa, sound};
+    let d = &design.drive;
+    d.check().map_err(|e| e.to_string())?;
+    let stem = car.path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    // The number the car has in the game, or that of the Infernus
+    let model = torqsmith_formats::gtasa::data::vehicle_id(&stem).unwrap_or(411);
+    let (client, server) = torqsmith_formats::gtasa::mta::car_scripts(model, d);
+    let find = |end: &str| made.iter().find(|p| kit::has_extension(p, end)).map(|p| kit::file_name(p));
+    let (dff, txd) = (find("dff").unwrap_or_default(), find("txd"));
+    let load = format!("local MODEL = {model}\naddEventHandler('onClientResourceStart', resourceRoot, function()\n{}    local dff = engineLoadDFF('car.dff')\n    if dff then engineReplaceModel(dff, MODEL) end\nend)\n\n", if txd.is_some() { "    local txd = engineLoadTXD('car.txd')\n    if txd then engineImportTXD(txd, MODEL) end\n" } else { "" });
+    let meta = format!("<meta>\n    <info author=\"\" name=\"{stem}\" version=\"1.0.0\" type=\"script\" />\n    <script src=\"server.lua\" type=\"server\" />\n    <script src=\"load.lua\" type=\"client\" />\n    <script src=\"client.lua\" type=\"client\" />\n    <file src=\"car.dff\" />\n{}    <file src=\"engine.wav\" />\n</meta>\n", if txd.is_some() { "    <file src=\"car.txd\" />\n" } else { "" });
+    let place = folder.join("mta").join(&stem);
+    std::fs::create_dir_all(&place).map_err(|e| e.to_string())?;
+    let copy = |name: &str| std::fs::read(folder.join(name)).map_err(|e| e.to_string());
+    let mut all = vec![(folder.join(format!("{stem}_handling.txt")), format!("; Put this line in the place of the old one in data/handling.cfg\r\n{}\r\n", line_sa(&stem, d)).into_bytes())];
+    all.extend([("meta.xml", meta.into_bytes()), ("server.lua", server.into_bytes()), ("load.lua", load.into_bytes()), ("client.lua", client.into_bytes()), ("engine.wav", sound::engine(d)), ("car.dff", copy(&dff)?)].map(|(n, data)| (place.join(n), data)));
+    if let Some(txd) = txd {
+        all.push((place.join("car.txd"), copy(&txd)?));
+    }
+    for (path, data) in &all {
+        kit::write_file(path, data)?;
+    }
+    Ok(all.into_iter().map(|f| f.0).collect())
+}
+
 impl Game for SanAndreas {
     fn title(&self) -> &'static str {
         "GTA San Andreas & MTA"
@@ -254,11 +281,18 @@ impl Game for SanAndreas {
     fn can_reshape(&self) -> bool {
         true
     }
+    fn drives(&self) -> &'static str {
+        "The game gets a line for handling.cfg. MTA gets a resource in the folder mta with handling, the engine sound with its turns, headlights and neon. Dents and smoke are made by the game; plain San Andreas has no neon."
+    }
     fn read(&self, path: &Path, extra: &[PathBuf]) -> Result<Car, String> {
         read(path, extra)
     }
     fn write(&self, car: &Car, design: &Design, _extra: &[PathBuf], folder: &Path) -> Result<Vec<PathBuf>, String> {
-        write(car, design, folder)
+        let mut out = write(car, design, folder)?;
+        if design.drive != Default::default() {
+            out.extend(drive(car, design, folder, &out)?);
+        }
+        Ok(out)
     }
 }
 

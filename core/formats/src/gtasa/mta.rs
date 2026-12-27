@@ -220,6 +220,84 @@ addEventHandler("onResourceStop", resourceRoot, function()
 end)
 "#;
 
+/// Scripts for one car model: how it drives, its engine sound, headlights and neon. Client, then server.
+pub fn car_scripts(model: u32, d: &crate::games::drive::Drive) -> (String, String) {
+    let l = &d.lights;
+    let handling: String = handling(&crate::games::drive::line_sa("car", d).split_whitespace().map(str::to_owned).collect::<Vec<_>>()).iter().map(|(n, v)| format!("    {{'{n}', {v}}},\n")).collect();
+    let server = format!("-- Values of driving and damage for model {model}\nlocal MODEL = {model}\nlocal VALUES = {{\n{handling}}}\nlocal function set()\n    for _, value in ipairs(VALUES) do setModelHandling(MODEL, value[1], value[2]) end\nend\naddEventHandler('onResourceStart', resourceRoot, set)\naddEventHandler('onResourceStop', resourceRoot, function() setModelHandling(MODEL) end)\n");
+    let speeds = d.speeds().iter().map(|s| format!("{s:.0}")).collect::<Vec<_>>().join(", ");
+    let neon = l.neon.map_or_else(|| "nil".to_owned(), |c| format!("{{{}, {}, {}}}", c[0], c[1], c[2]));
+    let client = format!(r#"-- Engine sound with its turns, headlights and neon for model {model}
+local MODEL, TOPS, IDLE, RED = {model}, {{{speeds}}}, {idle:.0}, {red:.0}
+local NEON, CHANGING = {neon}, {changing}
+local cars = {{}}
+
+local function remove(car)
+    local own = cars[car]
+    if not own then return end
+    if isElement(own.sound) then destroyElement(own.sound) end
+    for _, light in ipairs(own.lights) do if isElement(light) then destroyElement(light) end end
+    cars[car] = nil
+end
+
+local function add(car)
+    if cars[car] or getElementModel(car) ~= MODEL then return end
+    local own = {{lights = {{}}, turns = IDLE}}
+    local x, y, z = getElementPosition(car)
+    own.sound = playSound3D('engine.wav', x, y, z, true)
+    if own.sound then
+        setSoundMaxDistance(own.sound, 80)
+        attachElements(own.sound, car)
+    end
+    setVehicleHeadLightColor(car, {head})
+    if NEON then
+        for _, place in ipairs({{1.3, 0, -1.3}}) do
+            local light = createLight(0, x, y, z, 2.5, NEON[1], NEON[2], NEON[3])
+            attachElements(light, car, 0, place, -0.6)
+            own.lights[#own.lights + 1] = light
+        end
+    end
+    cars[car] = own
+end
+
+addEventHandler('onClientResourceStart', resourceRoot, function()
+    for _, car in ipairs(getElementsByType('vehicle', root, true)) do add(car) end
+end)
+addEventHandler('onClientElementStreamIn', root, function() if getElementType(source) == 'vehicle' then add(source) end end)
+addEventHandler('onClientElementStreamOut', root, function() remove(source) end)
+addEventHandler('onClientElementDestroy', root, function() remove(source) end)
+
+addEventHandler('onClientPreRender', root, function(passed)
+    for car, own in pairs(cars) do
+        if isElement(car) then
+            local x, y, z = getElementVelocity(car)
+            local speed = (x * x + y * y + z * z) ^ 0.5 * 180
+            local turns = RED
+            for i, top in ipairs(TOPS) do
+                if speed < top * 0.95 or i == #TOPS then turns = math.max(IDLE, math.min(RED, speed / top * RED)) break end
+            end
+            own.turns = own.turns + (turns - own.turns) * math.min(1, passed / 150)
+            if isElement(own.sound) then
+                setSoundSpeed(own.sound, own.turns / {made:.0})
+                setSoundVolume(own.sound, getVehicleEngineState(car) and 0.8 or 0)
+            end
+            if NEON and CHANGING then
+                local t = getTickCount() / 1000
+                for _, light in ipairs(own.lights) do
+                    setLightColor(light, 127 + 127 * math.sin(t), 127 + 127 * math.sin(t + 2.1), 127 + 127 * math.sin(t + 4.2))
+                end
+            end
+        end
+    end
+end)
+-- The game plays its own engine as well; this turns it off while a car of this model is near.
+local function quiet() setWorldSoundEnabled(7, next(cars) == nil) setWorldSoundEnabled(8, next(cars) == nil) end
+setTimer(quiet, 500, 0)
+addEventHandler('onClientResourceStop', resourceRoot, function() setWorldSoundEnabled(7, true) setWorldSoundEnabled(8, true) end)
+"#, idle = d.idle, red = d.redline, changing = l.changing, head = format!("{}, {}, {}", l.head[0], l.head[1], l.head[2]), made = crate::games::sound::RPM);
+    (client, server)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

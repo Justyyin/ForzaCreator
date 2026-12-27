@@ -1,6 +1,6 @@
 //! Turns an opened model into a [`Car`], the form all converters start from.
 
-use crate::loader::Loaded;
+use crate::{loader::Loaded, studio::patterns::{Finish as Pattern, tinted}};
 use torqsmith_formats::{
     car::{Car, Kind, Paint, Piece, bounds},
     geometry::Geometry,
@@ -107,16 +107,25 @@ pub fn gather(loaded: &Loaded, order: &Order) -> Result<Car, String> {
                 Finish::Rubber | Finish::Tire => Kind::Rubber,
                 _ => Kind::Plain,
             };
+            // Carbon is drawn by the game; other games need it as a picture.
+            let carbon = match look.finish { Finish::Carbon => Some(Pattern::Carbon), Finish::Forged => Some(Pattern::ForgedCarbon), _ => None }.filter(|_| !look.car_paint && !look.transparent);
             let texture = look.diffuse_texture.as_ref().map(|t| t.to_lowercase()).filter(|t| loaded.textures.contains_key(t));
             let color = look.color.or(look.fallback).unwrap_or(if texture.is_some() { Vec3::ONE } else { Vec3::splat(0.55) });
             let color = [0, 1, 2].map(|i| (color[i].clamp(0.0, 1.0) * 255.0) as u8);
             let alpha = if look.transparent { (look.alpha.clamp(0.15, 0.9) * 255.0) as u8 } else { 255 };
+            let color = if carbon.is_some() { [255; 3] } else { color };
+            let texture = if let Some(name) = carbon.and_then(Pattern::picture_name) { Some(name) } else { texture };
             let key = (texture.clone().unwrap_or_default(), kind, [color[0], color[1], color[2], alpha]);
             let paint = keys.iter().position(|x| *x == key).unwrap_or_else(|| {
                 keys.push(key);
                 let picture = texture.as_ref().map(|t| {
                     names.entry(t.clone()).or_insert_with(|| {
                         let name = name_of(t, "texture", &|n| car.pictures.contains_key(n));
+                        if let Some(p) = carbon.and_then(Pattern::picture) {
+                            // Not every game multiplies a color with a picture, so it is in the picture.
+                            car.pictures.insert(name.clone(), tinted(&p, [72, 72, 76]));
+                            return name;
+                        }
                         let levels = &loaded.textures[t];
                         let level = levels.iter().find(|l| l.width.max(l.height) <= order.texture).unwrap_or(&levels[levels.len() - 1]);
                         let plain = Image { width: level.width, height: level.height, rgba: level.rgba.clone() };
@@ -132,13 +141,21 @@ pub fn gather(loaded: &Loaded, order: &Order) -> Result<Car, String> {
             if mirrored {
                 indices.as_chunks_mut::<3>().0.iter_mut().for_each(|t| t.swap(1, 2));
             }
-            let geometry = Geometry {
+            let mut geometry = Geometry {
                 positions: mesh.positions.iter().map(|p| turn * instance.transform.transform_point3(*p) * order.scale).collect(),
                 normals: mesh.normals.iter().map(|n| (turn * (normal * *n)).normalize_or_zero()).collect(),
                 uvs: mesh.uvs.iter().take(1).map(|uv| uv.iter().map(|p| Vec2::new(p.x, 1.0 - p.y)).collect()).collect(),
                 indices,
                 ..Geometry::default()
             };
+            if carbon.is_some() {
+                // The weave has one size on every part: 25 centimeters for one picture, laid on from the side each point faces.
+                let at = |i: usize| {
+                    let (p, n) = (geometry.positions[i] * 4.0, geometry.normals.get(i).copied().unwrap_or(Vec3::Y).abs());
+                    if n.y >= n.x && n.y >= n.z { Vec2::new(p.x, p.z) } else if n.x >= n.z { Vec2::new(p.z, p.y) } else { Vec2::new(p.x, p.y) }
+                };
+                geometry.uvs = vec![(0..geometry.positions.len()).map(at).collect()];
+            }
             let file = model.path.replace('\\', "/");
             let file = file.rsplit('/').next().unwrap_or("");
             let of_wheel = instance.wheel.is_some() || role(file) == Some("wheel") || role(&mesh.name) == Some("wheel");
@@ -153,6 +170,18 @@ pub fn gather(loaded: &Loaded, order: &Order) -> Result<Car, String> {
         return Err("The model has no triangles".into());
     }
     lighter(&mut car, order.most);
+    settle(&mut car, wheels);
+    Ok(car)
+}
+
+/// Triangles a game can take
+pub fn most(game: torqsmith_formats::games::Game) -> usize {
+    use torqsmith_formats::games::Game;
+    match game { Game::Minecraft => 40_000, Game::DayZ | Game::Arma => 90_000, Game::GarrysMod => 100_000, _ => 150_000 }
+}
+
+/// Puts the car on the ground, finds the places of its wheels and gives each part of a wheel its number.
+pub fn settle(car: &mut Car, mut wheels: Vec<(Vec3, Vec3)>) {
     let all = bounds(car.pieces.iter().flat_map(|p| &p.geometry.positions));
     let shift = Vec3::new(-(all.0.x + all.1.x) / 2.0, -all.0.y, -(all.0.z + all.1.z) / 2.0);
     car.pieces.iter_mut().for_each(|p| p.geometry.positions.iter_mut().for_each(|v| *v += shift));
@@ -175,7 +204,6 @@ pub fn gather(loaded: &Loaded, order: &Order) -> Result<Car, String> {
         let middle = (low + high) / 2.0;
         p.wheel = (0..4).min_by(|a, b| car.places[*a].distance(middle).total_cmp(&car.places[*b].distance(middle))).unwrap_or(0);
     }
-    Ok(car)
 }
 
 /// Takes triangles away until the car has `most` of them. Small meshes stay as they are.
@@ -184,15 +212,16 @@ fn lighter(car: &mut Car, most: usize) {
     if before <= most {
         return;
     }
-    let share = most as f32 / before as f32;
-    let mut large: Vec<&mut Geometry> = car.pieces.iter_mut().map(|p| &mut p.geometry).filter(|g| g.indices.len() > 300).collect();
-    large.sort_by_key(|g| std::cmp::Reverse(g.indices.len()));
+    let list: Vec<(usize, f32)> = car.pieces.iter().map(|p| (p.geometry.indices.len() / 3, torqsmith_formats::car::weight(car.paints[p.paint].kind, p.part == "wheel"))).collect();
+    let share = torqsmith_formats::car::shares(&list, most);
+    let mut large: Vec<(&mut Geometry, f32)> = car.pieces.iter_mut().zip(share).map(|(p, s)| (&mut p.geometry, s)).filter(|g| g.0.indices.len() > 300).collect();
+    large.sort_by_key(|g| std::cmp::Reverse(g.0.indices.len()));
     let threads = std::thread::available_parallelism().map_or(4, usize::from).min(8);
-    let mut work: Vec<Vec<&mut Geometry>> = (0..threads).map(|_| Vec::new()).collect();
+    let mut work: Vec<Vec<(&mut Geometry, f32)>> = (0..threads).map(|_| Vec::new()).collect();
     large.into_iter().enumerate().for_each(|(i, g)| work[i % threads].push(g));
     std::thread::scope(|scope| {
         for list in work {
-            scope.spawn(move || list.into_iter().for_each(|g| *g = simplify::simplify(g, share)));
+            scope.spawn(move || list.into_iter().for_each(|(g, s)| *g = simplify::simplify(g, s)));
         }
     });
     car.pieces.retain(|p| !p.geometry.indices.is_empty());

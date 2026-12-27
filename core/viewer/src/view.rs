@@ -276,6 +276,8 @@ pub struct View {
     pub neon: Vec<Neon>,
     /// Lights the user adds to lamp models
     pub lamp_sets: Vec<lamps::Set>,
+    /// Lamps of a page of its own
+    pub more_lamps: Vec<Lamp>,
     /// Hides all placed lights.
     pub quiet: bool,
     /// Shows a single placed model.
@@ -315,7 +317,7 @@ impl View {
             reshaped: false,
             own_colors: Default::default(),
             neon: Vec::new(),
-            lamp_sets: Vec::new(),
+            lamp_sets: Vec::new(), more_lamps: Vec::new(),
             quiet: false,
             only: None,
             marks: Vec::new(),
@@ -676,7 +678,7 @@ impl View {
                 bundle: if set.rear { 0.0 } else { 0.6 },
             })
         });
-        each.chain(new).collect()
+        each.chain(new).chain(self.more_lamps.iter().copied()).collect()
     }
 
     /// Place of a point of the view on the model, with the direction the surface faces.

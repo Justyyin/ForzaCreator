@@ -31,7 +31,7 @@ impl MetaPage {
     fn read(&mut self, path: PathBuf) -> Result<(), String> {
         let data = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if data.starts_with(b"PSIN") || data.starts_with(b"RSC7") || data.starts_with(b"RBF0") {
-            return Err("This file is stored in the form of the game. Export it as XML first, for example with CodeWalker or OpenIV.".into());
+            return Err("This file is stored in the form of the game. Export it as XML first.".into());
         }
         let text = String::from_utf8(data).map_err(|_| "This is not a text file")?;
         let meta = Meta::read(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;

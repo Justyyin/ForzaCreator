@@ -199,7 +199,7 @@ impl GamePage {
         let mut stage = Stage::default();
         stage.options.single_color = false;
         stage.options.choose_scene(SCENES.iter().position(|s| s.0 == "Studio").unwrap_or(0));
-        let most = match game { Game::Minecraft => 40_000, Game::BeamNg | Game::DayZ | Game::GarrysMod => 80_000, Game::Truck | Game::Arma => 100_000, _ => 150_000 };
+        let most = car_source::most(game);
         Self {
             game, tab: Tab::Start, info: Info::default(), files: Vec::new(), saved: BTreeMap::new(), root: None, notes: Vec::new(), past: Vec::new(), chosen: None, search: String::new(), rename: None, preview: Preview::None, problems: None,
             car: None, loaded: None, order: Order { most, ..Order::default() }, stage, reading: None, working: None, auto: None, done: Vec::new(),

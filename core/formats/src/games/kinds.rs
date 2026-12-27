@@ -104,8 +104,8 @@ pub fn of(game: Game) -> &'static [Kind] {
             Item "Look of an item", "A backpack, tent or tool with your picture", picture, "Item" ["TaloonBag_ColorBase", "MountainBag_ColorBase", "SeaChest"] => |i| dayz_item(i, "DZ_Data", 3);
         },
         Game::Cyberpunk => kinds! {
-            Model "Object", "A model prepared for WolvenKit", model => cyber_object;
-            Character "Clothes", "A piece of clothing: records, factory and models for WolvenKit", model, "Kind" ["Items.GenericInnerChestClothing", "Items.GenericOuterChestClothing", "Items.GenericHeadClothing", "Items.GenericFaceClothing", "Items.GenericLegClothing", "Items.GenericFootClothing"] => cyber_clothes;
+            Model "Object", "A model prepared for the game", model => cyber_object;
+            Character "Clothes", "A piece of clothing: records, factory and models", model, "Kind" ["Items.GenericInnerChestClothing", "Items.GenericOuterChestClothing", "Items.GenericHeadClothing", "Items.GenericFaceClothing", "Items.GenericLegClothing", "Items.GenericFootClothing"] => cyber_clothes;
             Item "Version of a weapon", "A weapon of the game under a name of its own, to change its values", nothing, "Weapon" ["Items.Preset_Lexington_Default", "Items.Preset_Unity_Default", "Items.Preset_Katana_Default"] => cyber_weapon;
         },
     }
@@ -201,7 +201,7 @@ fn ac_track(i: &Input) -> Result<Made> {
     m.add(format!("{folder}/ui/outline.png"), plain([255, 255, 255, 40], 256).to_png()?);
     m.add(format!("{folder}/map.png"), plain([255, 255, 255, 40], 256).to_png()?);
     m.note("Cars start on the largest flat piece of the model. For exact places move AC_START, AC_PIT and AC_TIME in a 3D program");
-    m.note("Opponents need a line to drive. Drive a lap in the game with the AI line recorder of Content Manager or the app AI Line Helper");
+    m.note("Opponents need a line to drive. Drive a lap in the game with a recorder for AI lines");
     if length < 100.0 {
         m.note(format!("The model is only {length:.0} meters long. Make it larger if the track should be"));
     }
@@ -518,7 +518,7 @@ fn gmod_object(i: &Input, figure: bool) -> Result<Made> {
     m.text(format!("lua/entities/{id}.lua"), format!("AddCSLuaFile()\n\nENT.Type = \"anim\"\nENT.Base = \"base_anim\"\nENT.PrintName = \"{}\"\nENT.Author = \"{}\"\nENT.Category = \"Torqsmith\"\nENT.Spawnable = true\n\nlocal MIN, MAX = {min}, {max}\n\nif SERVER then\n{}\n    function ENT:Initialize()\n        self:SetModel(\"models/hunter/blocks/cube025x025x025.mdl\")\n        self:PhysicsInitBox(MIN, MAX)\n        self:SetCollisionBounds(MIN, MAX)\n        self:SetSolid(SOLID_VPHYSICS)\n        local body = self:GetPhysicsObject()\n        if IsValid(body) then body:SetMass({mass:.0}) end\n        {body}\n    end\n{think}    return\nend\n\n{}\nfunction ENT:Initialize()\n    self:SetRenderBounds(MIN, MAX)\nend\n\nfunction ENT:Draw()\n    DrawParts(self:GetWorldTransformMatrix())\nend\n", info.title, info.author(), send(id), LOADER.replace("ID", id)));
     m.note("In the spawn menu: Entities, Torqsmith. The collision is a box around the model");
     if figure {
-        m.note("A player model with moving arms and legs needs a skeleton. Rig the model in Blender with the bones of ValveBiped and build it with studiomdl; the sources are in the folder source");
+        m.note("A player model with moving arms and legs needs a skeleton. Rig the model in Blender with the bones of ValveBiped and build it with the model builder of the game; the sources are in the folder source");
     }
     Ok(m)
 }
@@ -630,7 +630,7 @@ fn cyber_object(i: &Input) -> Result<Made> {
     let (mut m, _) = raw_model(i)?;
     let id = &i.info.id;
     m.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {}\n\n1. Make a project named `{id}` in WolvenKit and copy `source` into it.\n2. Add a mesh of a similar object of the game, move it to `{id}` and rename it to `{id}.mesh`.\n3. Import `raw/{id}/{id}.glb` over it. Every object is one submesh.\n4. Give the materials their textures. They are inside the `.glb`.\n5. Pack and install. Place the object with Object Spawner or Appearance Menu Mod.\n", i.info.title));
-    m.note("The model still has to go through WolvenKit. NEXT STEPS.md inside the mod says how");
+    m.note("The model still has to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(m)
 }
 
@@ -642,14 +642,14 @@ fn cyber_clothes(i: &Input) -> Result<Made> {
     m.text(format!("{source}/raw/{id}/factory.csv.txt"), format!("{id};{id}\\{id}_root.ent;true\n"));
     m.text(format!("{source}/raw/{id}/localization/en-us.json.txt"), pretty(&json!([{"femaleVariant": title, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_name")}, {"femaleVariant": i.info.about, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_text")}])));
     m.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {title}\n\nNeeds WolvenKit, TweakXL and ArchiveXL.\n\n1. Make a project named `{id}` in WolvenKit and copy `source` into it.\n2. Add a piece of clothing of the game that sits in the same place: mesh, `.app` and `.ent`. Move them to `{id}`; the root entity is `{id}_root.ent` with an appearance named `{id}_`.\n3. Import `raw/{id}/{id}.glb` over the mesh. Weights for the skeleton come from the piece of the game: transfer them in Blender first, or the clothing does not move with the body.\n4. Make `factory.csv` and `en-us.json` in WolvenKit with the texts beside the model.\n5. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.AddToInventory('Items.{id}', 1)\n```\n"));
-    m.note("The model still has to go through Blender and WolvenKit. NEXT STEPS.md inside the mod says how");
+    m.note("The model still needs a skeleton and has to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(m)
 }
 
 fn cyber_weapon(i: &Input) -> Result<Made> {
     let (id, mut m) = (&i.info.id, Made::default());
     m.text(format!("r6/tweaks/{id}/{id}.yaml"), format!("# {}\nItems.{id}:\n  $base: {}\n  quality: Quality.Legendary\n  statModifiers:\n    - !append\n      $type: ConstantStatModifier\n      statType: BaseStats.CritChance\n      modifierType: Additive\n      value: 15\n", i.info.title, i.base));
-    m.note(format!("Needs TweakXL. In the console of Cyber Engine Tweaks: Game.AddToInventory('Items.{id}', 1)"));
+    m.note(format!("Needs the loader for tweaks. In the console of the game: Game.AddToInventory('Items.{id}', 1)"));
     Ok(m)
 }
 

@@ -145,6 +145,14 @@ fn section<'a>(text: &'a Text, name: &'a str) -> impl Iterator<Item = (usize, &'
     })
 }
 
+/// Files of the vehicles from number 400 on
+const VEHICLES: &str = "landstal bravura buffalo linerun peren sentinel dumper firetruk trash stretch manana infernus voodoo pony mule cheetah ambulan leviathn moonbeam esperant taxi washing bobcat mrwhoop bfinject hunter premier enforcer securica banshee predator bus rhino barracks hotknife artict1 previon coach cabbie stallion rumpo rcbandit romero packer monster admiral squalo seaspar pizzaboy tram artict2 turismo speeder reefer tropic flatbed yankee caddy solair topfun skimmer pcj600 faggio freeway rcbaron rcraider glendale oceanic sanchez sparrow patriot quad coastg dinghy hermes sabre rustler zr350 walton regina comet bmx burrito camper marquis baggage dozer maverick vcnmav rancher fbiranch virgo greenwoo jetmax hotring sandking blistac polmav boxville benson mesa rcgoblin hotrina hotrinb bloodra rnchlure supergt elegant journey bike mtbike beagle cropdust stunt petro rdtrain nebula majestic buccanee shamal hydra fcr900 nrg500 copbike cement towtruck fortune cadrona fbitruck willard forklift tractor combine feltzer remingtn slamvan blade freight streak vortex vincent bullet clover sadler firela hustler intruder primo cargobob tampa sunrise merit utility nevada yosemite windsor monstera monsterb uranus jester sultan stratum elegy raindanc rctiger flash tahoma savanna bandito freiflat streakc kart mower duneride sweeper broadway tornado at400 dft30 huntley stafford bf400 newsvan tug petrotr emperor wayfarer euros hotdog club freibox artict3 androm dodo rccam launch copcarla copcarsf copcarvg copcarru picador swatvan alpha phoenix glenshit sadlshit bagboxa bagboxb tugstair boxburg farmtr1 utiltr1";
+
+/// Number of a vehicle of the game by the name of its file
+pub fn vehicle_id(name: &str) -> Option<u32> {
+    VEHICLES.split(' ').position(|v| v.eq_ignore_ascii_case(name)).map(|i| i as u32 + 400)
+}
+
 pub fn vehicles(text: &Text) -> Vec<Vehicle> {
     section(text, "cars")
         .filter_map(|(line, l)| {
@@ -207,6 +215,11 @@ mod tests {
     use super::*;
 
     const LINE: &str = "LANDSTAL 1700.0 5008.3 2.5 0.0 0.0 -0.3 85 0.75 0.85 0.5 5 160.0 25.0 20.0 4 D 6.2 0.60 0 35.0 2.4 0.08 0.0 0.28 -0.14 0.5 0.25 0.27 0.23 25000 20 500002 0 1 0";
+
+    #[test]
+    fn vehicles_have_their_numbers() {
+        assert_eq!(["landstal", "Infernus", "sultan", "utiltr1", "p911"].map(vehicle_id), [Some(400), Some(411), Some(560), Some(611), None]);
+    }
 
     #[test]
     fn only_changed_lines_change() {

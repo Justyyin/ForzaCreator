@@ -244,7 +244,7 @@ pub fn check(game: Game, files: &Files) -> Vec<Problem> {
                 }
             }
             if files.iter().any(|f| f.0.starts_with("wolvenkit/")) {
-                l.warn("The model needs one more step", "wolvenkit", "The game reads .archive files, which only WolvenKit writes", "Follow NEXT STEPS.md in this folder");
+                l.warn("The model needs one more step", "wolvenkit", "The game reads .archive files, which need an archive editor", "Follow NEXT STEPS.md in this folder");
             }
         }
     }
@@ -516,7 +516,7 @@ fn truck(l: &mut List, files: &Files, texts: &BTreeMap<&str, String>, has: &dyn 
         }
     }
     if files.iter().any(|f| ending(&f.0) == "pim") {
-        l.warn("The model needs one more step", "", "The game does not read .pim and .pit", "Run the free SCS Conversion Tools on this folder and use what comes out");
+        l.warn("The model needs one more step", "", "The game does not read .pim and .pit", "Run the free conversion tools of the game on this folder and use what comes out");
     }
 }
 

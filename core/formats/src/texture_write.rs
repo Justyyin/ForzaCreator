@@ -142,8 +142,14 @@ fn nearest(point: Vec4, palette: &[Vec4]) -> usize {
 fn bc1(block: &[[u8; 4]; 16]) -> [u8; 8] {
     let points = block.map(|p| Vec4::new(p[0].into(), p[1].into(), p[2].into(), 0.0));
     let (a, b) = line(&points);
+    // Green has one bit more, which turns dark gray into green. Gray stays gray without it.
+    let gray = block.iter().all(|p| p[0].abs_diff(p[1]) < 4 && p[1].abs_diff(p[2]) < 4);
     let pack = |c: Vec4| {
         let part = |v: f32, max: f32| (v / 255.0 * max).round().clamp(0.0, max) as u16;
+        if gray {
+            let v = part((c.x + c.y + c.z) / 3.0, 31.0);
+            return v << 11 | (v << 1 | v >> 4) << 5 | v;
+        }
         part(c.x, 31.0) << 11 | part(c.y, 63.0) << 5 | part(c.z, 31.0)
     };
     let (mut high, mut low) = (pack(b), pack(a));

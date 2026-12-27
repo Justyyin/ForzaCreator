@@ -1,6 +1,6 @@
 //! A car for Assetto Corsa: model, collision, data files, skins and the entry in the menu.
 
-use super::{Guess, Info, Made, dds, dds_of, guess, kn5::{Kn5, Material, Node, Property}, plain};
+use super::{Guess, Info, Made, dds, dds_of, drive::{Drive, Engine, spots}, guess, kn5::{Kn5, Material, Node, Property}, plain};
 use crate::{Result, car::{Car, Kind, Paint, bounds, split}, geometry::Geometry, texture::Image};
 use glam::{Vec2, Vec3};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,7 +16,7 @@ pub(super) fn material(p: &Paint) -> Material {
     };
     let value = |name: &str, value: f32| Property { name: name.into(), value, more: [0.0; 9] };
     let (diffuse, specular, power, reflection) = match p.kind {
-        Kind::Paint => (0.35, 0.6, 180.0, Some((0.05, 5.0, 0.5))),
+        Kind::Paint | Kind::Coat => (0.35, 0.6, 180.0, Some((0.05, 5.0, 0.5))),
         Kind::Chrome => (0.15, 1.0, 250.0, Some((0.6, 1.0, 0.9))),
         Kind::Metal => (0.3, 0.6, 80.0, Some((0.1, 3.0, 0.3))),
         Kind::Glass => (0.1, 1.0, 250.0, Some((0.05, 5.0, 0.6))),
@@ -118,18 +118,21 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
         out.push((name.into(), text));
     };
     macro_rules! list { ($($k:ident = $v:expr),* $(,)?) => { &[$((stringify!($k), $v.to_string())),*][..] } }
+    let d = &g.drive;
+    let (limit, last) = (d.redline.round(), d.last(g.radius));
+    let (up, down) = ((limit * 0.96).round(), (limit * 0.56).round());
     let (cg, front) = (g.height * 0.38, 0.48);
     let f3 = |v: f32| format!("{v:.3}");
     let half = g.width / 2.0;
     ini("car.ini", &[
         ("HEADER", list! { VERSION = 2 }),
         ("INFO", list! { SCREEN_NAME = title, SHORT_NAME = title.chars().take(18).collect::<String>() }),
-        ("BASIC", list! { GRAPHICS_OFFSET = format!("0.0,{:.3},{:.3}", -cg, -(0.5 - front) * g.wheelbase), GRAPHICS_PITCH_ROTATION = 0.0, TOTALMASS = g.mass + 75.0, INERTIA = format!("{:.3},{:.3},{:.3}", g.width * 0.9, g.height * 1.1, g.length * 0.95) }),
+        ("BASIC", list! { GRAPHICS_OFFSET = format!("0.0,{:.3},{:.3}", -cg, -(0.5 - front) * g.wheelbase), GRAPHICS_PITCH_ROTATION = 0.0, TOTALMASS = g.drive.mass + 75.0, INERTIA = format!("{:.3},{:.3},{:.3}", g.width * 0.9, g.height * 1.1, g.length * 0.95) }),
         ("GRAPHICS", list! {
             DRIVEREYES = format!("0.36,{:.3},-0.10", g.height * 0.82 - cg), ONBOARD_EXPOSURE = 28, OUTBOARD_EXPOSURE = 33, ON_BOARD_PITCH_ANGLE = -5.0, MIRROR_POSITION = format!("0.0,{:.3},0.45", g.height * 0.85 - cg), VIRTUAL_MIRROR_ENABLED = 1, USE_ANIMATED_SUSPENSIONS = 0, SHAKE_MUL = 1.0,
             FUEL_LIGHT_MIN_LITERS = 8, BUMPER_CAMERA_POS = format!("0.0,{:.3},{:.3}", 0.1, g.length * 0.45), BUMPER_CAMERA_PITCH = 0, BONNET_CAMERA_POS = format!("0.0,{:.3},0.5", g.height * 0.8 - cg), BONNET_CAMERA_PITCH = -3, CHASE_CAMERA_PITCH = 0 }),
-        ("CONTROLS", list! { FFMULT = 2.0, STEER_ASSIST = 1.0, STEER_LOCK = 450, STEER_RATIO = 15.0, LINEAR_STEER_ROD_RATIO = 0.003 }),
-        ("FUEL", list! { CONSUMPTION = 0.003, FUEL = 30, MAX_FUEL = 65 }),
+        ("CONTROLS", list! { FFMULT = 2.0, STEER_ASSIST = 1.0, STEER_LOCK = 450, STEER_RATIO = format!("{:.2}", 450.0 / d.steering.clamp(15.0, 70.0)), LINEAR_STEER_ROD_RATIO = 0.003 }),
+        ("FUEL", list! { CONSUMPTION = 0.003, FUEL = format!("{:.0}", (d.tank * 0.5).max(1.0)), MAX_FUEL = format!("{:.0}", d.tank) }),
         ("FUELTANK", list! { POSITION = "0,-0.1,-1.2" }),
         ("RIDE", list! { PICKUP_FRONT_HEIGHT = f3(-cg + 0.12), PICKUP_REAR_HEIGHT = f3(-cg + 0.12) }),
         ("PIT_STOP", list! { TYRE_CHANGE_TIME_SEC = 10, FUEL_LITER_TIME_SEC = 0.6, BODY_REPAIR_TIME_SEC = 20, ENGINE_REPAIR_TIME_SEC = 2, SUSP_REPAIR_TIME_SEC = 30 }),
@@ -137,22 +140,27 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
     ]);
     ini("engine.ini", &[
         ("HEADER", list! { VERSION = 1, POWER_CURVE = "power.lut", COAST_CURVE = "FROM_COAST_REF" }),
-        ("ENGINE_DATA", list! { ALTITUDE_SENSITIVITY = 0.1, INERTIA = 0.14, LIMITER = 7200, LIMITER_HZ = 30, MINIMUM = 900 }),
-        ("COAST_REF", list! { RPM = 7000, TORQUE = 80, NON_LINEARITY = 0 }),
-        ("DAMAGE", list! { TURBO_BOOST_THRESHOLD = 2.0, TURBO_DAMAGE_K = 5, RPM_THRESHOLD = 7600, RPM_DAMAGE_K = 1 }),
+        ("ENGINE_DATA", list! { ALTITUDE_SENSITIVITY = 0.1, INERTIA = 0.14, LIMITER = limit, LIMITER_HZ = 30, MINIMUM = d.idle.round() }),
+        ("COAST_REF", list! { RPM = limit, TORQUE = 80, NON_LINEARITY = 0 }),
+        ("DAMAGE", list! { TURBO_BOOST_THRESHOLD = 2.0, TURBO_DAMAGE_K = 5, RPM_THRESHOLD = (limit * 1.05).round(), RPM_DAMAGE_K = d.wear }),
     ]);
+    let numbers: Vec<String> = (1..=d.gears.len()).map(|i| format!("GEAR_{i}")).collect();
+    let mut gears = vec![("COUNT", d.gears.len().to_string()), ("GEAR_R", "-3.4".into())];
+    gears.extend(numbers.iter().zip(&d.gears).map(|(n, g)| (n.as_str(), g.to_string())));
+    gears.push(("FINAL", format!("{last:.3}")));
     ini("drivetrain.ini", &[
         ("HEADER", list! { VERSION = 3 }),
-        ("TRACTION", list! { TYPE = "RWD" }),
-        ("GEARS", list! { COUNT = 6, GEAR_R = -3.4, GEAR_1 = 3.6, GEAR_2 = 2.2, GEAR_3 = 1.55, GEAR_4 = 1.2, GEAR_5 = 0.97, GEAR_6 = 0.8, FINAL = 3.5 }),
+        ("TRACTION", list! { TYPE = d.driven() }),
+        ("GEARS", &gears),
         ("DIFFERENTIAL", list! { POWER = 0.35, COAST = 0.25, PRELOAD = 20 }),
         ("GEARBOX", list! { CHANGE_UP_TIME = 120, CHANGE_DN_TIME = 180, AUTO_CUTOFF_TIME = 150, SUPPORTS_SHIFTER = 1, VALID_SHIFT_RPM_WINDOW = 800, CONTROLS_WINDOW_GAIN = 0.4, INERTIA = 0.02 }),
-        ("CLUTCH", list! { MAX_TORQUE = 900 }),
+        ("AWD", list! { FRONT_SHARE = (d.front * 100.0).round(), FRONT_DIFF_POWER = 0.05, FRONT_DIFF_COAST = 0, FRONT_DIFF_PRELOAD = 0, CENTRE_DIFF_POWER = 0.1, CENTRE_DIFF_COAST = 0.1, CENTRE_DIFF_PRELOAD = 10, REAR_DIFF_POWER = 0.3, REAR_DIFF_COAST = 0.2, REAR_DIFF_PRELOAD = 20 }),
+        ("CLUTCH", list! { MAX_TORQUE = (d.torque * 2.2).round() }),
         ("AUTOCLUTCH", list! { UPSHIFT_PROFILE = "NONE", DOWNSHIFT_PROFILE = "DOWNSHIFT_PROFILE", USE_ON_CHANGES = 1, MIN_RPM = 1300, MAX_RPM = 2500, FORCED_ON = 0 }),
         ("DOWNSHIFT_PROFILE", list! { POINT_0 = 50, POINT_1 = 200, POINT_2 = 300 }),
         ("AUTOBLIP", list! { ELECTRONIC = 1, POINT_0 = 50, POINT_1 = 150, POINT_2 = 200, LEVEL = 0.7 }),
-        ("DAMAGE", list! { RPM_WINDOW_K = 100 }),
-        ("AUTO_SHIFTER", list! { UP = 6900, DOWN = 4000, SLIP_THRESHOLD = 0.95, GAS_CUTOFF_TIME = 0.2 }),
+        ("DAMAGE", list! { RPM_WINDOW_K = 100.0 * d.wear }),
+        ("AUTO_SHIFTER", list! { UP = up, DOWN = down, SLIP_THRESHOLD = 0.95, GAS_CUTOFF_TIME = 0.2 }),
     ]);
     // Double wishbones that keep the wheel nearly upright, measured from the middle of the wheel
     let r = g.radius;
@@ -161,8 +169,8 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
         let steer = if front { 0.11 } else { 0.10 };
         let l = [
             ("TYPE", "DWB".to_owned()), ("BASEY", f3(base)), ("TRACK", f3(track)), ("ROD_LENGTH", "0.06".into()), ("HUB_MASS", "36".into()), ("RIM_OFFSET", "0".into()), ("TOE_OUT", if front { "0.0001" } else { "-0.0004" }.into()), ("STATIC_CAMBER", if front { "-1.2" } else { "-1.5" }.into()),
-            ("SPRING_RATE", format!("{:.0}", g.mass * if front { 28.0 } else { 32.0 })), ("PROGRESSIVE_SPRING_RATE", "0".into()), ("BUMP_STOP_RATE", "80000".into()), ("BUMPSTOP_UP", "0.06".into()), ("BUMPSTOP_DN", "0.08".into()), ("PACKER_RANGE", "0.14".into()),
-            ("DAMP_BUMP", format!("{:.0}", g.mass * 2.0)), ("DAMP_FAST_BUMP", format!("{:.0}", g.mass * 1.2)), ("DAMP_FAST_BUMPTHRESHOLD", "0.12".into()), ("DAMP_REBOUND", format!("{:.0}", g.mass * 3.6)), ("DAMP_FAST_REBOUND", format!("{:.0}", g.mass * 2.2)), ("DAMP_FAST_REBOUNDTHRESHOLD", "0.12".into()),
+            ("SPRING_RATE", format!("{:.0}", g.drive.mass * d.springs * if front { 28.0 } else { 32.0 })), ("PROGRESSIVE_SPRING_RATE", "0".into()), ("BUMP_STOP_RATE", "80000".into()), ("BUMPSTOP_UP", "0.06".into()), ("BUMPSTOP_DN", "0.08".into()), ("PACKER_RANGE", "0.14".into()),
+            ("DAMP_BUMP", format!("{:.0}", g.drive.mass * 2.0)), ("DAMP_FAST_BUMP", format!("{:.0}", g.drive.mass * 1.2)), ("DAMP_FAST_BUMPTHRESHOLD", "0.12".into()), ("DAMP_REBOUND", format!("{:.0}", g.drive.mass * 3.6)), ("DAMP_FAST_REBOUND", format!("{:.0}", g.drive.mass * 2.2)), ("DAMP_FAST_REBOUNDTHRESHOLD", "0.12".into()),
             ("WBCAR_TOP_FRONT", "0.38,0.13,0.10".into()), ("WBCAR_TOP_REAR", "0.38,0.12,-0.16".into()), ("WBCAR_BOTTOM_FRONT", "0.44,-0.11,0.15".into()), ("WBCAR_BOTTOM_REAR", "0.44,-0.11,-0.17".into()),
             ("WBTYRE_TOP", "0.10,0.14,-0.02".into()), ("WBTYRE_BOTTOM", "0.07,-0.12,0.01".into()), ("WBCAR_STEER", format!("0.42,-0.05,{steer}")), ("WBTYRE_STEER", format!("0.08,-0.05,{steer}")),
         ];
@@ -172,11 +180,11 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
     ini("suspensions.ini", &[
         ("HEADER", list! { VERSION = 2 }),
         ("BASIC", list! { WHEELBASE = f3(g.wheelbase), CG_LOCATION = front }),
-        ("ARB", list! { FRONT = format!("{:.0}", g.mass * 18.0), REAR = format!("{:.0}", g.mass * 9.0) }),
+        ("ARB", list! { FRONT = format!("{:.0}", g.drive.mass * 18.0), REAR = format!("{:.0}", g.drive.mass * 9.0) }),
         ("FRONT", &fa),
         ("REAR", &ra),
         ("GRAPHICS_OFFSETS", list! { WHEEL_LF = 0, SUSP_LF = 0, WHEEL_RF = 0, SUSP_RF = 0, WHEEL_LR = 0, SUSP_LR = 0, WHEEL_RR = 0, SUSP_RR = 0 }),
-        ("DAMAGE", list! { MIN_VELOCITY = 15, GAIN = 0.0004, MAX_DAMAGE = 0.05, DEBUG_LOG = 0 }),
+        ("DAMAGE", list! { MIN_VELOCITY = 15, GAIN = 0.0004 * d.parts, MAX_DAMAGE = (0.05 * d.parts).min(0.2), DEBUG_LOG = 0 }),
     ]);
     let tire = |name: &str, short: &str, grip: f32, rear: bool| -> Vec<(&'static str, String)> {
         let grip = if rear { grip + 0.01 } else { grip };
@@ -184,16 +192,16 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
             ("NAME", name.into()), ("SHORT_NAME", short.into()), ("WIDTH", f3(g.tire_width)), ("RADIUS", format!("{r:.4}")), ("RIM_RADIUS", format!("{:.4}", r * 0.72)), ("ANGULAR_INERTIA", "1.6".into()), ("DAMP", "500".into()), ("RATE", "290000".into()), ("DY0", f3(grip)), ("DY1", "-0.05".into()), ("DX0", f3(grip + 0.02)), ("DX1", "-0.05".into()),
             ("WEAR_CURVE", "tyre_wear.lut".into()), ("SPEED_SENSITIVITY", "0.0035".into()), ("RELAXATION_LENGTH", "0.09".into()), ("ROLLING_RESISTANCE_0", "10".into()), ("ROLLING_RESISTANCE_1", "0.0006".into()), ("ROLLING_RESISTANCE_SLIP", "4000".into()), ("FLEX", "0.0011".into()), ("CAMBER_GAIN", "0.12".into()),
             ("DCAMBER_0", "1.1".into()), ("DCAMBER_1", "-13".into()), ("FRICTION_LIMIT_ANGLE", "8.5".into()), ("XMU", "0.28".into()), ("PRESSURE_STATIC", "27".into()), ("PRESSURE_SPRING_GAIN", "8000".into()), ("PRESSURE_FLEX_GAIN", "0.55".into()), ("PRESSURE_RR_GAIN", "0.55".into()), ("PRESSURE_D_GAIN", "0.004".into()), ("PRESSURE_IDEAL", "32".into()),
-            ("FZ0", format!("{:.0}", g.mass * 9.81 / 4.0)), ("LS_EXPY", "0.83".into()), ("LS_EXPX", "0.88".into()), ("DX_REF", f3(grip + 0.02)), ("DY_REF", f3(grip)), ("FLEX_GAIN", "0.03".into()), ("FALLOFF_LEVEL", "0.85".into()), ("FALLOFF_SPEED", "2".into()), ("CX_MULT", "1.03".into()), ("RADIUS_ANGULAR_K", "0.01".into()), ("BRAKE_DX_MOD", "0.05".into()),
+            ("FZ0", format!("{:.0}", g.drive.mass * 9.81 / 4.0)), ("LS_EXPY", "0.83".into()), ("LS_EXPX", "0.88".into()), ("DX_REF", f3(grip + 0.02)), ("DY_REF", f3(grip)), ("FLEX_GAIN", "0.03".into()), ("FALLOFF_LEVEL", "0.85".into()), ("FALLOFF_SPEED", "2".into()), ("CX_MULT", "1.03".into()), ("RADIUS_ANGULAR_K", "0.01".into()), ("BRAKE_DX_MOD", "0.05".into()),
         ]
     };
     let heat = |name: &str| vec![("SURFACE_TRANSFER", "0.014".to_owned()), ("PATCH_TRANSFER", "0.00027".into()), ("CORE_TRANSFER", "0.00015".into()), ("INTERNAL_CORE_TRANSFER", "0.0022".into()), ("FRICTION_K", "0.04".into()), ("ROLLING_K", "0.18".into()), ("PERFORMANCE_CURVE", name.to_owned()), ("GRAIN_GAMMA", "1".into()), ("GRAIN_GAIN", "0.2".into()), ("BLISTER_GAMMA", "1".into()), ("BLISTER_GAIN", "0.2".into()), ("COOL_FACTOR", "1.6".into()), ("SURFACE_ROLLING_K", "0.9".into())];
-    let (f0, r0, f1, r1, h) = (tire("Street", "ST", 1.22, false), tire("Street", "ST", 1.22, true), tire("Semislicks", "SM", 1.36, false), tire("Semislicks", "SM", 1.36, true), heat("tyre_temp.lut"));
+    let (f0, r0, f1, r1, h) = (tire("Street", "ST", 1.22 * d.grip, false), tire("Street", "ST", 1.22 * d.grip, true), tire("Semislicks", "SM", 1.36 * d.grip, false), tire("Semislicks", "SM", 1.36 * d.grip, true), heat("tyre_temp.lut"));
     ini("tyres.ini", &[
         ("HEADER", list! { VERSION = 10 }), ("COMPOUND_DEFAULT", list! { INDEX = 0 }), ("VIRTUALKM", list! { USE_LOAD = 1 }), ("ADDITIONAL1", list! { BLANKETS_TEMP = 80, PRESSURE_TEMPERATURE_GAIN = 0.16, CAMBER_TEMP_SPREAD_K = 1.4 }), ("EXPLOSION", list! { TEMPERATURE = 350 }),
         ("FRONT", &f0), ("REAR", &r0), ("THERMAL_FRONT", &h), ("THERMAL_REAR", &h), ("FRONT_1", &f1), ("REAR_1", &r1), ("THERMAL_FRONT_1", &h), ("THERMAL_REAR_1", &h),
     ]);
-    ini("brakes.ini", &[("HEADER", list! { VERSION = 1 }), ("DATA", list! { MAX_TORQUE = format!("{:.0}", g.mass * 1.45), FRONT_SHARE = 0.65, HANDBRAKE_TORQUE = 1600, COCKPIT_ADJUSTABLE = 0, ADJUST_STEP = 0.5 })]);
+    ini("brakes.ini", &[("HEADER", list! { VERSION = 1 }), ("DATA", list! { MAX_TORQUE = format!("{:.0}", g.drive.mass * 1.45 * d.brakes), FRONT_SHARE = 0.65, HANDBRAKE_TORQUE = 1600, COCKPIT_ADJUSTABLE = 0, ADJUST_STEP = 0.5 })]);
     let area = g.width * g.height * 0.85;
     ini("aero.ini", &[
         ("HEADER", list! { VERSION = 2 }),
@@ -212,11 +220,11 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
     ini("dash_cam.ini", &[("DASH_CAM", list! { POS = format!("0,{:.3},0.2", g.height * 0.8 - cg), EXP = 28 })]);
     ini("driver3d.ini", &[("MODEL", list! { NAME = "driver", POSITION = "0,0,0" }), ("STEER_ANIMATION", list! { NAME = "steer.ksanim", LOCK = 360 }), ("HIDE_OBJECT_0", list! { NAME = "STEER_HR" })]);
     ini("lights.ini", &[("HEADER", list! { VERSION = 3 }), ("BRAKE_DISC_GRAPHICS", list! { DISC_LF = "", DISC_RF = "" })]);
-    ini("sounds.ini", &[("BACKFIRE", list! { MAXGAS = 0.4, MINRPM = 3500, MAXRPM = 15000, TRIGGERGAS = 0.8 }), ("SKIDS", list! { ENTRY_POINT = 0.7, PITCH_BASE = 0.8, PITCH_GAIN = 0.6 }), ("ENGINE", list! { POSITION = "FRONT" })]);
+    ini("sounds.ini", &[("BACKFIRE", list! { MAXGAS = 0.4, MINRPM = (limit * 0.48).round(), MAXRPM = 15000, TRIGGERGAS = 0.8 }), ("SKIDS", list! { ENTRY_POINT = 0.7, PITCH_BASE = 0.8, PITCH_GAIN = 0.6 }), ("ENGINE", list! { POSITION = "FRONT" })]);
     ini("mirrors.ini", &[("MIRROR_0", list! { NAME = "" })]);
     ini("damage.ini", &[("HEADER", list! { VERSION = 1 }), ("DAMAGE", list! { INITIAL_LEVEL = 0 })]);
     ini("ai.ini", &[
-        ("HEADER", list! { VERSION = 3 }), ("GEARS", list! { UP = 6900, DOWN = 4300, SLIP_THRESHOLD = 0.9, GAS_CUTOFF_TIME = 0.3 }), ("PEDALS", list! { GASGAIN = 1.8, BRAKE_HINT = 0.95, TRAIL_HINT = 0.5 }),
+        ("HEADER", list! { VERSION = 3 }), ("GEARS", list! { UP = up, DOWN = down, SLIP_THRESHOLD = 0.9, GAS_CUTOFF_TIME = 0.3 }), ("PEDALS", list! { GASGAIN = 1.8, BRAKE_HINT = 0.95, TRAIL_HINT = 0.5 }),
         ("STEER", list! { STEER_GAIN = 1.5 }), ("LOOKAHEAD", list! { BASE = 12, GAS_BRAKE_LOOKAHEAD = 10 }), ("ULTRA_GRIP", list! { VALUE = 1.2 }),
     ]);
     ini("setup.ini", &[
@@ -228,8 +236,7 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
         ("FUEL", list! { SHOW_CLICKS = 0, TAB = "GENERIC", NAME = "Fuel", MIN = 1, MAX = 65, STEP = 1, POS_X = 0.5, POS_Y = 0, HELP = "HELP_FUEL" }),
     ]);
     let lut = |points: &[(f32, f32)]| points.iter().map(|(a, b)| format!("{a}|{b}\r\n")).collect::<String>();
-    let t = g.torque;
-    out.push(("power.lut".into(), lut(&[(0.0, t * 0.35), (1000.0, t * 0.5), (2000.0, t * 0.78), (3000.0, t * 0.93), (4000.0, t), (5000.0, t * 0.99), (6000.0, t * 0.93), (7000.0, t * 0.8), (7500.0, t * 0.6)].map(|(a, b)| (a, b.round())))));
+    out.push(("power.lut".into(), lut(&d.curve())));
     out.push(("tyre_wear.lut".into(), lut(&[(0.0, 100.0), (100.0, 98.0), (400.0, 95.0), (1000.0, 88.0)])));
     out.push(("tyre_temp.lut".into(), lut(&[(0.0, 0.85), (40.0, 0.93), (70.0, 0.99), (80.0, 1.0), (100.0, 1.0), (120.0, 0.97), (160.0, 0.88)])));
     out.push(("wing_body_CL.lut".into(), lut(&[(-15.0, 0.0), (0.0, 0.0), (15.0, 0.0)])));
@@ -237,16 +244,41 @@ pub fn data(g: &Guess, title: &str, id: &str) -> Vec<(String, String)> {
     out
 }
 
+/// Light in color, neon and smoke for the graphics extension of the game
+fn extension(car: &Car, d: &Drive) -> String {
+    let spots = spots(car);
+    let color = |c: [u8; 3], strength: f32| format!("{:.3}, {:.3}, {:.3}, {strength:.1}", f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0);
+    let head = &spots[0].place;
+    let mut t = format!("[LIGHT_EXTRA_1]\r\n; headlights, left and right\r\nPOSITION = {:.3}, {:.3}, {:.3}\r\nMIRROR = {:.3}\r\nDIRECTION = 0, -0.05, 1\r\nCOLOR = {}\r\nSPOT = 60\r\nSPOT_SHARPNESS = 0.4\r\nRANGE = 45\r\nBIND_TO_HEADLIGHTS = 1\r\n\r\n", 0.0, head.y, head.z, head.x, color(d.lights.head, 12.0 * d.lights.strength));
+    if let Some(neon) = d.lights.neon {
+        for (i, z) in [car.high.z * 0.45, 0.0, car.low.z * 0.45].iter().enumerate() {
+            t += &format!("[LIGHT_EXTRA_{}]\r\n; neon\r\nPOSITION = 0, 0.15, {z:.3}\r\nMIRROR = {:.3}\r\nDIRECTION = 0, -1, 0\r\nCOLOR = {}\r\nSPOT = 170\r\nSPOT_SHARPNESS = 0.1\r\nRANGE = 1.6\r\nBIND_TO_HEADLIGHTS = 1\r\nAFFECTS_TRACK = 1\r\n\r\n", i + 2, car.high.x * 0.55, color(neon, 8.0));
+        }
+    }
+    t
+}
+
+/// Flames of the exhaust when the gas is let go
+fn flames(car: &Car, g: &Guess) -> String {
+    let cg = g.height * 0.38;
+    let middle = (car.places[0].z + car.places[2].z) / 2.0;
+    let mut t = "[HEADER]\r\nEDIT_BIG=0\r\nEDIT_STATE=4\r\nBURN_FUEL_MULT=10\r\nFLASH_THRESHOLD=7\r\n\r\n".to_owned();
+    for (i, s) in spots(car)[2..].iter().enumerate() {
+        t += &format!("[FLAME_{i}]\r\nPOSITION={:.3},{:.3},{:.3}\r\nDIRECTION=0,0,-1\r\nVSCALE_START=0.2\r\nVSCALE_GAIN=0.1\r\nSIZE_START=0.04\r\nSIZE_END=0.12\r\nGROUP=0\r\n\r\n", s.place.x, s.place.y - cg, s.place.z - middle);
+    }
+    t
+}
+
 pub fn ui(info: &Info, g: &Guess) -> String {
-    let t = g.torque;
-    let curve = [(1000, 0.5), (2000, 0.78), (3000, 0.93), (4000, 1.0), (5000, 0.99), (6000, 0.93), (7000, 0.8)];
-    let kw = |r: i32, k: f64| f64::from(t) * k * f64::from(r) / 9549.0;
-    let most = curve.iter().map(|c| kw(c.0, c.1) * 1.36).fold(0.0, f64::max);
+    let t = g.drive.torque;
+    let curve = g.drive.curve();
+    let hp = |c: &(f32, f32)| f64::from(c.0 * c.1 / 9549.0 * 1.36);
+    let most = curve.iter().map(hp).fold(1.0, f64::max);
     let value = serde_json::json!({
-        "name": info.title, "brand": info.title.split_whitespace().next().unwrap_or("Mod"), "description": info.about, "tags": ["street", "rwd", "manual"], "class": "street",
-        "specs": {"bhp": format!("{most:.0}bhp"), "torque": format!("{t:.0}Nm"), "weight": format!("{:.0}kg", g.mass), "topspeed": "-", "acceleration": "-", "pwratio": format!("{:.2}kg/hp", f64::from(g.mass) / most), "range": 0},
-        "torqueCurve": curve.iter().map(|c| vec![c.0.to_string(), format!("{:.0}", f64::from(t) * c.1)]).collect::<Vec<_>>(),
-        "powerCurve": curve.iter().map(|c| vec![c.0.to_string(), format!("{:.0}", kw(c.0, c.1) * 1.36)]).collect::<Vec<_>>(),
+        "name": info.title, "brand": info.title.split_whitespace().next().unwrap_or("Mod"), "description": info.about, "tags": ["street", g.drive.driven().to_lowercase(), "manual"], "class": "street",
+        "specs": {"bhp": format!("{most:.0}bhp"), "torque": format!("{t:.0}Nm"), "weight": format!("{:.0}kg", g.drive.mass), "topspeed": format!("{:.0}km/h", g.drive.speed), "acceleration": "-", "pwratio": format!("{:.2}kg/hp", f64::from(g.drive.mass) / most), "range": 0},
+        "torqueCurve": curve.iter().map(|c| vec![format!("{:.0}", c.0), format!("{:.0}", c.1)]).collect::<Vec<_>>(),
+        "powerCurve": curve.iter().map(|c| vec![format!("{:.0}", c.0), format!("{:.0}", hp(c))]).collect::<Vec<_>>(),
         "author": info.author(), "version": info.version, "year": 2024
     });
     serde_json::to_string_pretty(&value).expect("plain values")
@@ -266,8 +298,25 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     let (g, folder) = (guess(car), format!("content/cars/{}", info.id));
     made.add(format!("{folder}/{}.kn5", info.id), model(car, info)?.write()?);
     made.add(format!("{folder}/collider.kn5"), collider(car)?);
+    let own = |name: &str| g.drive.own.iter().any(|f| f.0 == name);
     for (name, text) in data(&g, &info.title, &info.id) {
-        made.text(format!("{folder}/data/{name}"), text);
+        // Engine, gearbox and the rest of a real car come unchanged.
+        if !own(&format!("data/{name}")) {
+            made.text(format!("{folder}/data/{name}"), text);
+        }
+    }
+    let old = g.drive.own.iter().find_map(|f| f.0.strip_prefix("sfx/")?.strip_suffix(".bank").map(str::to_owned));
+    for (name, data) in g.drive.own.iter().filter(|f| f.0.starts_with("data/") || f.0.starts_with("sfx/")) {
+        match &old {
+            // The list of sounds names the car they belong to, and the bank carries its name.
+            Some(old) if name.eq_ignore_ascii_case("sfx/GUIDs.txt") => made.text(format!("{folder}/{name}"), String::from_utf8_lossy(data).replace(&format!("cars/{old}/"), &format!("cars/{}/", info.id)).replace(&format!("bank:/{old}"), &format!("bank:/{}", info.id))),
+            Some(old) if *name == format!("sfx/{old}.bank") => made.add(format!("{folder}/sfx/{}.bank", info.id), data.clone()),
+            _ => made.add(format!("{folder}/{name}"), data.clone()),
+        }
+    }
+    made.text(format!("{folder}/extension/ext_config.ini"), extension(car, &g.drive));
+    if !own("data/flames.ini") && g.drive.smoke > 0.0 && g.drive.engine != Engine::Electric {
+        made.text(format!("{folder}/data/flames.ini"), flames(car, &g));
     }
     made.text(format!("{folder}/ui/ui_car.json"), ui(info, &g));
     let body = car.paints.iter().find(|p| p.kind == Kind::Paint).map_or([180, 20, 20], |p| p.color);
@@ -282,8 +331,15 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     if (high - low).length() > 20.0 {
         made.note("The car is longer than 20 meters. Check the size before converting");
     }
-    made.note("Physics are values to start from. Change weight, engine, gears and tires in the files under data");
-    made.note("The car is silent until it has an engine sound: a sound bank under sfx, made with FMOD Studio or taken from a car of your own");
+    if car.drive.is_none() {
+        made.note("Physics are values to start from. Set them under Physics & sound, or take them from a car of the game");
+    }
+    if old.is_none() {
+        made.note("The car is silent until it has an engine sound: the game plays packed sound banks only. Take a car of the game under Physics & sound, and its sound comes with it");
+    } else {
+        made.note("The engine sound comes from the car you chose. Do not pass it on without the permission of its maker");
+    }
+    made.note("Headlights in color, neon and smoke need the graphics extension most players have; without it the car shows no neon");
     Ok(made)
 }
 

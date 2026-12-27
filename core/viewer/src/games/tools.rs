@@ -1,4 +1,4 @@
-//! The well-known tools of every game, with what is built in here, and a button to start the ones the user has.
+//! The tools for every game by what they do, with what is built in here, and a button to start programs the user has.
 
 use crate::{app::Shared, kit::{self, ToolPage}, theme::{self, palette, strong}};
 use eframe::egui::{self, RichText, ScrollArea, Ui};
@@ -36,13 +36,13 @@ pub fn list(ui: &mut Ui, shared: &mut Shared, all: &[Tool], file: Option<&Path>)
         ui.label(strong(t.name, 14.0));
         ui.label(RichText::new(t.about).size(12.0).color(secondary));
         if t.here.is_empty() {
-            ui.label(RichText::new(format!("{}  Still needed for this work", icon::ARROW_SQUARE_OUT)).size(12.0));
+            ui.label(RichText::new(format!("{}  Needs another program", icon::ARROW_SQUARE_OUT)).size(12.0));
         } else {
             ui.label(RichText::new(format!("{}  Built in: {}", icon::CHECK, t.here)).size(12.0));
         }
         let known = shared.settings.tools.get(t.name).map(PathBuf::from);
         ui.horizontal(|ui| {
-            if !t.url.is_empty() && theme::link(ui, "Website", 12.0).clicked() {
+            if !t.url.is_empty() && theme::link(ui, "Get it", 12.0).clicked() {
                 shared.open_url(t.url);
             }
             if theme::link(ui, if known.is_some() { "Choose another program" } else { "Choose the program" }, 12.0).on_hover_text("If it is on this computer").clicked()
@@ -70,7 +70,7 @@ impl ToolPage for ToolsPage {
 
     fn show(&mut self, ui: &mut Ui, shared: &mut Shared) {
         egui::Frame::new().inner_margin(16).show(ui, |ui| {
-            theme::page_header(ui, "Modding Tools", "The known tools for every game: what is built in here, and which ones you still need.", |_| {});
+            theme::page_header(ui, "Modding Tools", "Every kind of work for every game: what is built in here, and what still needs another program.", |_| {});
             kit::columns(ui, &[0.3, 0.7], |ui, column| {
                 ScrollArea::vertical().id_salt(column).auto_shrink(false).show(ui, |ui| {
                     if column == 0 {

@@ -1,6 +1,7 @@
 //! Cars of GTA V as FiveM uses them: a YFT with its YTDs. Pictures are changed in the files; paints, which the game keeps
 //! per car and not in the model, become a script.
 
+use torqsmith_formats::{games::{self, drive::{Drive, Lights}}, gtav::auto};
 use super::{Area, Car, Design, Game, Part, Surface, patterns::{Finish, tinted}};
 use crate::kit;
 use torqsmith_formats::{
@@ -169,7 +170,8 @@ pub fn game_look(car: &Car, design: &Design) -> fivem::Look {
         rims: changed("Rim color").map(|s| s.color),
         trim: changed("Trim color").map(|s| s.color),
         dashboard: changed("Dashboard color").map(|s| s.color),
-        headlights: lamp,
+        headlights: lamp.or_else(|| (design.drive.lights.head != Lights::default().head).then_some(design.drive.lights.head)),
+        neon: design.drive.lights.neon.map(|n| (n, design.drive.lights.changing)),
         windows: glass.map(|g| match g.alpha { 0..=130 => 0, 131..=180 => 3, 181..=225 => 2, _ => 1 }),
         plate: None,
     }
@@ -215,6 +217,15 @@ pub fn write(car: &Car, design: &Design, extra: &[PathBuf], folder: &Path) -> Re
         kit::write_file(&target, fivem::paint_script(name.strip_suffix("_hi").unwrap_or(&name), &look).as_bytes())?;
         out.push(target);
     }
+    if design.drive != Drive::default() {
+        let model = stem(&car.path).trim_end_matches("_hi").to_owned();
+        let guess = games::Guess { drive: design.drive.clone(), ..games::guess(&torqsmith_formats::car::Car { radius: 0.35, ..Default::default() }) };
+        if let Some((name, data)) = auto::metas(&model, &model, &guess).into_iter().find(|f| f.0.ends_with("handling.meta")) {
+            let target = folder.join(kit::file_name(Path::new(&name)));
+            kit::write_file(&target, &data)?;
+            out.push(target);
+        }
+    }
     if !wanted.is_empty() {
         let names = wanted.keys().take(6).cloned().collect::<Vec<_>>().join(", ");
         return Err(format!("The car was saved, but these textures are shared with other cars and were left as they are: {names}"));
@@ -234,6 +245,9 @@ impl Game for FiveM {
     }
     fn can_reshape(&self) -> bool {
         false
+    }
+    fn drives(&self) -> &'static str {
+        "Headlights and neon are set by the script beside the car, and handling.meta gets the values. The sound of the engine is chosen in vehicles.meta."
     }
     fn read(&self, path: &Path, extra: &[PathBuf]) -> Result<Car, String> {
         read(path, extra)

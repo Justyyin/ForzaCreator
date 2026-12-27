@@ -1,4 +1,4 @@
-//! The well-known tools for each game: what they are for, and which of their work is done here already.
+//! The work each game needs, and which of it is done here already.
 
 pub struct Tool {
     pub name: &'static str,
@@ -12,84 +12,78 @@ const fn tool(name: &'static str, about: &'static str, here: &'static str, url: 
     Tool { name, about, here, url }
 }
 
-const BLENDER: Tool = tool("Blender", "Models, skeletons and animations", "Opens .glb, .fbx and .obj from it", "https://www.blender.org");
+const MODELING: Tool = tool("3D modeling", "Models, skeletons and animations", "Opens .glb, .fbx and .obj from every 3D program", "");
 
-/// Name of the game and its tools
+/// Name of the game and what is needed to make mods for it. Tools are called by what they do.
 pub const ALL: [(&str, &[Tool]); 13] = [
     ("GTA 6", &[
-        tool("Vice City Studio", "Vehicles, characters, archives and scripts", "All pages of the menu GTA 6", ""),
-        BLENDER,
+        tool("Vehicles, characters and archives", "Cars, people, textures and scripts", "All pages of the menu GTA 6", ""),
+        MODELING,
     ]),
     ("GTA 5 and FiveM", &[
-        tool("OpenIV", "Archives, textures and models", "Textures, models and data files; encrypted archives stay closed", "https://openiv.com"),
-        tool("CodeWalker", "Map, archives and every kind of file", "3D viewer, textures and data files", "https://github.com/dexyfex/CodeWalker"),
-        tool("Sollumz", "Models of the game in Blender", "Cars with another car as the base", "https://github.com/Sollumz/Sollumz"),
-        tool("ZModeler 3", "Models with skeleton and damage", "", "https://www.zmodeler3.com"),
-        BLENDER,
+        tool("Archives", "Opens .rpf", "Open archives and folders of mods; encrypted ones stay closed", ""),
+        tool("Textures and models", "Every .ytd, .yft, .ydr and .ydd", "3D viewer, studio and texture editor", ""),
+        tool("Data files", "Handling, colors and variations", "Every value with its meaning", ""),
+        tool("Car conversion", "Any car on the skeleton of another", "Auto Car, with damage, sound and exhaust", ""),
+        MODELING,
     ]),
     ("GTA 4", &[
-        tool("OpenIV", "Archives, textures and models", "Open archives, textures and models", "https://openiv.com"),
-        tool("SparkIV", "Archives and textures", "Open archives and textures", "https://github.com/ahmed605/SparkIV"),
-        BLENDER,
+        tool("Archives", "Opens .img", "Open archives and folders of mods; encrypted ones stay closed", ""),
+        tool("Textures and models", "Every .wtd, .wft and .wdr", "3D viewer, studio and texture editor", ""),
+        tool("Data files", "Handling, vehicles and colors", "Every value with its meaning", ""),
+        MODELING,
     ]),
     ("GTA San Andreas and MTA", &[
-        tool("Magic.TXD", "Textures", "Everything on the page TXD Textures", "https://github.com/FrannDzs/Magic.TXD"),
-        tool("DragonFF", "Models and collision in Blender", "Models, textures and collision are written completely", "https://github.com/Parik27/DragonFF"),
-        tool("IMG tools", "Archives", "Open, change and rebuild archives", "https://gtamods.com/wiki/IMG_archive"),
-        BLENDER,
+        tool("Textures", "Every .txd", "Everything on the page TXD Textures", ""),
+        tool("Models and collision", "Every .dff and .col", "Written completely, with dented parts", ""),
+        tool("Archives", "Every .img", "Open, change and rebuild", ""),
+        MODELING,
     ]),
     ("Assetto Corsa", &[
-        tool("Content Manager", "Installs mods, edits skins and shows cars", "3D viewer, skins, data files and packing", "https://acstuff.club/app/"),
-        tool("Custom Shaders Patch", "Weather, light and effects in the game", "", "https://acstuff.club/patch/"),
-        tool("ksEditor", "Writes .kn5; part of the SDK in the folder of the game", "Writes and reads .kn5 with materials and textures", ""),
-        tool("Blender tools for Assetto Corsa", "Exports .kn5 from Blender", "Opens .glb, .fbx and .obj instead", "https://github.com/moppius/blender-assetto-corsa-tools"),
-        BLENDER,
+        tool("Models", "Every .kn5", "Writes and reads .kn5 with materials and textures", ""),
+        tool("Skins and data", "Paint, physics, damage and instruments", "3D viewer, studio, editor and packing", ""),
+        tool("Engine sound bank", "Packs sounds into the .bank the game plays", "", "https://www.fmod.com/download"),
+        MODELING,
     ]),
     ("Assetto Corsa Rally", &[
-        tool("ACR Livery Tool", "Liveries on the model of the car", "Makes the whole livery folder", "https://github.com/agastal/AcrLiveryTool-Release"),
-        tool("ACR Launcher", "Starts the game and sorts mods", "", "https://github.com/VictorLab75/AssettoCorsaRally-Launcher"),
+        tool("Liveries", "Paint and stickers for the cars", "Makes the whole livery folder", ""),
     ]),
     ("Assetto Corsa EVO", &[
-        tool("ACEvo.Package", "Opens and packs .kspkg", "Opens, changes and packs .kspkg", "https://github.com/Nenkai/ACEvo.Package"),
-        tool("LSP Converter", "Turns cars of Assetto Corsa into ones for EVO", "Makes the car it starts from", "https://github.com/La-Shush-Performance/lsp-converter"),
+        tool("Packages", "Every .kspkg", "Opens, changes and packs .kspkg", ""),
+        tool("Car conversion", "Turns a car of Assetto Corsa into one for EVO, with parts of the installed game", "", "https://www.overtake.gg/news/assetto-corsa-evo-opens-the-gates-to-modding-with-new-sdk-toolset.4550/"),
     ]),
     ("BeamNG.drive", &[
-        tool("JBeam Editor for Blender", "Nodes and beams in 3D", "Writes a working body for cars, props and figures", "https://github.com/BeamNG/Blender-JBeam-Editor"),
-        tool("World Editor", "Maps; F11 in the game", "Objects with materials for it", ""),
-        BLENDER,
+        tool("Nodes and beams", "What holds a car together and bends", "Writes a working body for cars, props and figures", ""),
+        tool("Map editor", "F11 in the game", "Objects with materials for it", ""),
+        MODELING,
     ]),
     ("ETS 2 and ATS", &[
-        tool("SCS Conversion Tools", "Makes .pmd from .pim", "Writes the .pim, .pit and textures they read", "https://modding.scssoft.com/wiki/Documentation/Tools/Conversion_Tools"),
-        tool("SCS Blender Tools", "Models of the game in Blender", "Writes and shows .pim without Blender", "https://github.com/SCSSoftware/BlenderTools"),
-        BLENDER,
+        tool("Models", "Every .pim and .pit", "Writes and shows them", ""),
+        tool("Model conversion", "Turns .pim into the .pmd the game loads; free, from the maker of the game", "", "https://modding.scssoft.com/wiki/Documentation/Tools/Conversion_Tools"),
+        MODELING,
     ]),
     ("Minecraft", &[
-        tool("Blockbench", "Models of cubes, skins and animations", "Makes items, creatures and buildings from any model", "https://www.blockbench.net"),
-        tool("MCreator", "Mods with blocks, items and own code", "Data packs, resource packs and add-ons", "https://mcreator.net"),
-        tool("Data pack generators of Misode", "Forms for every file of a data pack", "Templates and checks", "https://misode.github.io"),
-        tool("bridge.", "Editor for Bedrock add-ons", "Add-ons with items, creatures and skins", "https://bridge-core.app"),
+        tool("Models of cubes", "Items, creatures, skins and buildings", "Makes them from any model", ""),
+        tool("Data and resource packs", "Recipes, looks, functions", "Templates, editor and checks", ""),
+        tool("Bedrock add-ons", "Items, creatures and skins", "Written and packed as .mcaddon", ""),
     ]),
     ("Garry's Mod", &[
-        tool("Crowbar", "Reads and builds .mdl", "Makes .smd and .qc for it", "https://developer.valvesoftware.com/wiki/Crowbar"),
-        tool("VTFEdit Reloaded", "Textures", "Reads and writes .vtf", "https://github.com/Sky-rym/VTFEdit-Reloaded"),
-        tool("Blender Source Tools", "Models of the engine in Blender", "Writes and shows .smd", "https://developer.valvesoftware.com/wiki/Blender_Source_Tools"),
-        tool("Hammer++", "Maps", "", "https://developer.valvesoftware.com/wiki/Hammer%2B%2B"),
-        tool("gmad and gmpublish", "Pack and upload addons; part of the game", "Opens and packs .gma", "https://wiki.facepunch.com/gmod/Workshop_Addon_Creation"),
+        tool("Textures", "Every .vtf", "Reads and writes .vtf", ""),
+        tool("Model sources", "Every .smd and .qc", "Writes and shows them", ""),
+        tool("Model building", "Turns .qc into .mdl; comes with the game on Windows (bin/studiomdl.exe)", "", ""),
+        tool("Addons", "Every .gma", "Opens and packs .gma", ""),
+        tool("Map editor", "Comes with the game on Windows", "", ""),
     ]),
     ("Arma 3 and DayZ", &[
-        tool("Arma 3 Tools", "Object Builder, Addon Builder and signing", "Writes and shows .p3d, .paa and .pbo", "https://community.bistudio.com/wiki/Arma_3_Tools"),
-        tool("DayZ Tools", "The same for DayZ, with Workbench", "Objects, clothes, looks and scripts", "https://store.steampowered.com/app/830640/DayZ_Tools/"),
-        tool("Arma 3 Object Builder", "Models of the engine in Blender", "Objects and cars from any model", "https://github.com/MrClock8163/Arma3ObjectBuilder"),
-        tool("HEMTT", "Builds and checks addons", "Packs .pbo and checks configs", "https://github.com/BrettMayson/HEMTT"),
-        BLENDER,
+        tool("Models, textures and addons", "Every .p3d, .paa and .pbo", "Writes, shows and packs them", ""),
+        tool("Binarizing and signing", "The last step before a release; free on Steam, from the maker of the game", "", "https://community.bistudio.com/wiki/Arma_3_Tools"),
+        MODELING,
     ]),
     ("Cyberpunk 2077", &[
-        tool("WolvenKit", "Opens and packs .archive", "Prepares the project with .glb and records", "https://github.com/WolvenKit/WolvenKit"),
-        tool("TweakXL", "Changes records of the game", "Writes the .yaml it reads", "https://github.com/psiberx/cp2077-tweak-xl"),
-        tool("ArchiveXL", "Adds clothes, texts and more", "Writes the .xl it reads", "https://github.com/psiberx/cp2077-archive-xl"),
-        tool("redscript", "Scripts", "Templates and editor", "https://github.com/jac3km4/redscript"),
-        tool("Cyber Engine Tweaks", "Console and Lua mods", "Templates and editor", "https://github.com/maximegmd/CyberEngineTweaks"),
-        BLENDER,
+        tool("Records and texts", "Every .yaml and .xl", "Writes them with handling, engine and sound", ""),
+        tool("Scripts", "Every .reds and .lua", "Templates and editor", ""),
+        tool("Archives", "Writes the .archive with the models", "Prepares the project with .glb and records", "https://wiki.redmodding.org/wolvenkit/getting-started/download"),
+        MODELING,
     ]),
 ];
 

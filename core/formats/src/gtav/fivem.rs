@@ -133,6 +133,8 @@ pub struct Look {
     pub headlights: Option<[u8; 3]>,
     /// 0 none, 1 black, 2 dark smoke, 3 light smoke
     pub windows: Option<u8>,
+    /// Light under the car, and whether it goes through all colors
+    pub neon: Option<([u8; 3], bool)>,
     pub plate: Option<String>,
 }
 
@@ -177,6 +179,10 @@ pub fn paint_script(model: &str, look: &Look) -> String {
         add("ToggleVehicleMod(vehicle, 22, true)".into());
         add(format!("SetVehicleXenonLightsCustomColor(vehicle, {})", rgb(color)));
     }
+    if let Some((color, _)) = look.neon {
+        add("for side = 0, 3 do SetVehicleNeonLightEnabled(vehicle, side, true) end".into());
+        add(format!("SetVehicleNeonLightsColour(vehicle, {})", rgb(color)));
+    }
     if let Some(tint) = look.windows {
         add(format!("SetVehicleWindowTint(vehicle, {tint})"));
     }
@@ -184,10 +190,14 @@ pub fn paint_script(model: &str, look: &Look) -> String {
         let plate: String = plate.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ').take(8).collect();
         add(format!("SetVehicleNumberPlateText(vehicle, '{}')", plate.to_uppercase()));
     }
-    format!(
+    let mut out = format!(
         "-- Look of {model}. Rims, trim and dashboard take the nearest color of the game.\n\nlocal model = GetHashKey('{}')\nlocal painted = {{}}\n\nlocal function paint(vehicle)\n{lines}end\n\nCreateThread(function()\n    while true do\n        local vehicle = GetVehiclePedIsIn(PlayerPedId(), false)\n        if vehicle ~= 0 and not painted[vehicle] and GetEntityModel(vehicle) == model then\n            painted[vehicle] = true\n            paint(vehicle)\n        end\n        Wait(500)\n    end\nend)\n\nRegisterCommand('paintjob', function()\n    local vehicle = GetVehiclePedIsIn(PlayerPedId(), false)\n    if vehicle ~= 0 and GetEntityModel(vehicle) == model then\n        paint(vehicle)\n    end\nend, false)\n",
         quoted(model)
-    )
+    );
+    if look.neon.is_some_and(|n| n.1) {
+        out += &format!("\n-- The light under the car goes through all colors.\nCreateThread(function()\n    while true do\n        local wait, vehicle = 500, GetVehiclePedIsIn(PlayerPedId(), false)\n        if vehicle ~= 0 and GetEntityModel(vehicle) == GetHashKey('{}') then\n            local t = GetGameTimer() / 1000\n            local function part(shift) return math.floor(127 + 127 * math.sin(t + shift)) end\n            SetVehicleNeonLightsColour(vehicle, part(0), part(2.1), part(4.2))\n            wait = 50\n        end\n        Wait(wait)\n    end\nend)\n", quoted(model));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -210,9 +220,9 @@ mod tests {
 
     #[test]
     fn a_look_becomes_a_script() {
-        let look = Look { first: Some(([1, 2, 3], PaintKind::Matte)), rims: Some([250, 200, 30]), plate: Some("ab-12'34 567".into()), ..Look::default() };
+        let look = Look { first: Some(([1, 2, 3], PaintKind::Matte)), rims: Some([250, 200, 30]), plate: Some("ab-12'34 567".into()), neon: Some(([9, 8, 7], true)), ..Look::default() };
         let text = paint_script("mycar", &look);
-        assert!(text.contains("SetVehicleModColor_1(vehicle, 3, 0, 0)") && text.contains("Colour(vehicle, 1, 2, 3)") && text.contains("pearl, 88)") && text.contains("'AB1234 5'"), "{text}");
+        assert!(text.contains("SetVehicleModColor_1(vehicle, 3, 0, 0)") && text.contains("Colour(vehicle, 1, 2, 3)") && text.contains("pearl, 88)") && text.contains("'AB1234 5'") && text.contains("LightsColour(vehicle, 9, 8, 7)") && text.contains("part(2.1)"), "{text}");
         assert!(!text.contains("Secondary"));
     }
 }

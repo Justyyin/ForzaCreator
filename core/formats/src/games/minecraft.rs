@@ -145,19 +145,42 @@ pub(super) fn bedrock(car: &Car, info: &Info, made: &mut Made) -> Result<()> {
     }).collect();
     let pretty = |v: serde_json::Value| serde_json::to_string_pretty(&v).expect("plain values");
     let (rp, bp) = (format!("{id}_rp"), format!("{id}_bp"));
-    made.text(format!("{rp}/models/entity/{id}.geo.json"), serde_json::to_string(&json!({"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": format!("geometry.{id}"), "texture_width": side, "texture_height": side, "visible_bounds_width": length.ceil() + 2.0, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]}, "bones": [{"name": "body", "pivot": [0, 0, 0], "cubes": cubes}]}]})).expect("plain values"));
+    let g = super::guess(car);
+    // Engine and smoke: standing, driving and fast, chosen by the speed of the car
+    let electric = g.drive.engine == super::drive::Engine::Electric;
+    let turns = [("idle", g.drive.idle.max(900.0)), ("drive", g.drive.redline * 0.45), ("fast", g.drive.redline * 0.85)];
+    made.add(format!("{rp}/sounds/{id}/engine.wav"), super::sound::engine(&g.drive));
+    let sounds: serde_json::Map<String, serde_json::Value> = turns.iter().map(|(n, r)| (format!("{id}.engine.{n}"), json!({"category": "neutral", "max_distance": 48.0, "sounds": [{"name": format!("sounds/{id}/engine"), "volume": if *n == "idle" { 0.5 } else { 0.9 }, "pitch": round((r / super::sound::RPM).clamp(0.3, 3.0))}]}))).collect();
+    made.text(format!("{rp}/sounds/sound_definitions.json"), pretty(json!({"format_version": "1.14.0", "sound_definitions": sounds})));
+    let animations: serde_json::Map<String, serde_json::Value> = turns.iter().map(|(n, r)| {
+        let mut a = json!({"animation_length": round((super::sound::RPM / r).clamp(0.34, 3.3)), "loop": true, "sound_effects": {"0.0": {"effect": n}}});
+        if g.drive.smoke > 0.0 && !electric {
+            a["particle_effects"] = json!({"0.0": [{"effect": "smoke", "locator": "exhaust_l"}, {"effect": "smoke", "locator": "exhaust_r"}]});
+        }
+        (format!("animation.{id}.{n}"), a)
+    }).collect();
+    made.text(format!("{rp}/animations/{id}.animation.json"), pretty(json!({"format_version": "1.8.0", "animations": animations})));
+    made.text(format!("{rp}/animation_controllers/{id}.animation_controllers.json"), pretty(json!({"format_version": "1.10.0", "animation_controllers": {format!("controller.animation.{id}.engine"): {"initial_state": "off", "states": {
+        "off": {"transitions": [{"idle": "query.has_rider"}]},
+        "idle": {"animations": ["idle"], "transitions": [{"off": "!query.has_rider"}, {"drive": "query.ground_speed > 1.0"}]},
+        "drive": {"animations": ["drive"], "transitions": [{"off": "!query.has_rider"}, {"idle": "query.ground_speed < 0.5"}, {"fast": "query.ground_speed > 9.0"}]},
+        "fast": {"animations": ["fast"], "transitions": [{"off": "!query.has_rider"}, {"drive": "query.ground_speed < 7.0"}]}
+    }}}})));
+    let spots = super::drive::spots(car);
+    let locator = |p: glam::Vec3| json!([round(-p.x * 16.0), round(p.y * 16.0), round(-p.z * 16.0)]);
+    made.text(format!("{rp}/models/entity/{id}.geo.json"), serde_json::to_string(&json!({"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": format!("geometry.{id}"), "texture_width": side, "texture_height": side, "visible_bounds_width": length.ceil() + 2.0, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]}, "bones": [{"name": "body", "pivot": [0, 0, 0], "locators": {"exhaust_l": locator(spots[2].place), "exhaust_r": locator(spots[3].place)}, "cubes": cubes}]}]})).expect("plain values"));
     made.add(format!("{rp}/textures/entity/{id}.png"), picture.to_png()?);
-    made.text(format!("{rp}/entity/{id}.entity.json"), pretty(json!({"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": name, "materials": {"default": "entity_alphablend"}, "textures": {"default": format!("textures/entity/{id}")}, "geometry": {"default": format!("geometry.{id}")}, "render_controllers": [format!("controller.render.{id}")], "spawn_egg": {"base_color": "#505860", "overlay_color": "#C8CCD2"}}}})));
+    made.text(format!("{rp}/entity/{id}.entity.json"), pretty(json!({"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": name, "materials": {"default": "entity_alphablend"}, "textures": {"default": format!("textures/entity/{id}")}, "geometry": {"default": format!("geometry.{id}")}, "render_controllers": [format!("controller.render.{id}")], "animations": {"idle": format!("animation.{id}.idle"), "drive": format!("animation.{id}.drive"), "fast": format!("animation.{id}.fast"), "engine": format!("controller.animation.{id}.engine")}, "scripts": {"animate": ["engine"]}, "particle_effects": {"smoke": "minecraft:basic_smoke_particle"}, "sound_effects": {"idle": format!("{id}.engine.idle"), "drive": format!("{id}.engine.drive"), "fast": format!("{id}.engine.fast")}, "spawn_egg": {"base_color": "#505860", "overlay_color": "#C8CCD2"}}}})));
     made.text(format!("{rp}/render_controllers/{id}.json"), pretty(json!({"format_version": "1.8.0", "render_controllers": {format!("controller.render.{id}"): {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})));
     made.text(format!("{rp}/texts/en_US.lang"), format!("entity.{name}.name={0}\nitem.spawn_egg.entity.{name}.name={0}\n", info.title));
-    let g = super::guess(car);
+    let health = (40.0 / g.drive.dents.max(0.05)).round().clamp(1.0, 1000.0) as i32;
     made.text(format!("{bp}/entities/{id}.json"), pretty(json!({"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": name, "is_spawnable": true, "is_summonable": true},
         "components": {
             "minecraft:type_family": {"family": ["vehicle", "inanimate"]},
             "minecraft:collision_box": {"width": round(g.width), "height": round(g.height)},
-            "minecraft:health": {"value": 40, "max": 40},
-            "minecraft:movement": {"value": 0.7},
+            "minecraft:health": {"value": health, "max": health},
+            "minecraft:movement": {"value": round((g.drive.speed / 260.0 * 0.7).clamp(0.1, 2.0))},
             "minecraft:movement.basic": {},
             "minecraft:navigation.walk": {},
             "minecraft:input_ground_controlled": {},

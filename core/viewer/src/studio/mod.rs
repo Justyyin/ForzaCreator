@@ -1,6 +1,8 @@
 //! The studio for cars of other games: paint, rims, cabin, glass, lamps, pictures and wheels in one place.
 //! What a game can store differs; each game has its own reader and writer.
 
+pub mod any;
+pub mod drive_ui;
 pub mod livery;
 pub mod page;
 pub mod patterns;
@@ -18,6 +20,7 @@ use torqsmith_formats::{
     geometry::Geometry,
     glam::{Mat4, Vec3},
     material::{self, Look, Maps},
+    games::{Info, drive::Drive},
     scene::Scene,
     texture::Image,
 };
@@ -82,6 +85,8 @@ pub struct Car {
     pub surfaces: Vec<Surface>,
     pub pictures: BTreeMap<String, Arc<Image>>,
     pub notes: Vec<String>,
+    /// What each surface is made of, if another program said so
+    pub kinds: Vec<torqsmith_formats::car::Kind>,
 }
 
 /// Everything that can be changed, for undo
@@ -92,6 +97,17 @@ pub struct Design {
     pub pictures: BTreeMap<String, Arc<Image>>,
     pub layers: Vec<Layer>,
     pub wheel: Option<Arc<wheel::Wheel>>,
+    /// Physics, damage, sound and lights
+    pub drive: Drive,
+    /// Name for files and for players
+    pub info: Info,
+}
+
+/// Files a studio takes in addition
+pub struct Extra {
+    pub name: &'static str,
+    pub hint: &'static str,
+    pub ends: &'static [&'static str],
 }
 
 /// Which files a studio reads and writes
@@ -101,6 +117,22 @@ pub trait Game {
     fn extensions(&self) -> &'static [&'static str];
     /// Whether pictures can be laid on the body, and other wheels put on
     fn can_reshape(&self) -> bool;
+    fn extra(&self) -> Extra {
+        let ends: &[&str] = match self.extensions()[0] { "dff" => &["txd"], "yft" => &["ytd"], "wft" => &["wtd"], _ => &[] };
+        Extra { name: "Add textures", hint: "Another file with textures, such as the one all cars share", ends }
+    }
+    /// Makes a whole mod with a name, not only the painted files
+    fn makes_mods(&self) -> bool {
+        false
+    }
+    /// What becomes of the values for driving and lights; empty when the game cannot take them here.
+    fn drives(&self) -> &'static str {
+        ""
+    }
+    /// The values have a use, not only the text above
+    fn moves(&self) -> bool {
+        !self.drives().is_empty()
+    }
     /// `extra` are files the user added, such as shared textures.
     fn read(&self, path: &Path, extra: &[PathBuf]) -> Result<Car, String>;
     /// Writes the car into a folder and gives the files.

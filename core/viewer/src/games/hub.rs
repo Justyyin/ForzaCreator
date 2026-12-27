@@ -20,14 +20,14 @@ const TARGETS: [(Page, &str, &str); 13] = [
     (Page::IvAuto, "GTA 4", "Model and textures for the PC version. Needs a .wft as the base"),
     (Page::SaConvert, "GTA San Andreas and MTA", "Model, textures and collision, complete"),
     (Page::AcMods, "Assetto Corsa", "A complete car with physics to start from"),
-    (Page::AcEvo, "Assetto Corsa EVO", "The car for the LSP Converter or the SDK of the game"),
+    (Page::AcEvo, "Assetto Corsa EVO", "The car for the SDK of the game"),
     (Page::BeamMods, "BeamNG.drive", "A car that drives and bends"),
     (Page::TruckMods, "ETS 2 and ATS", "The model for the conversion tools of SCS"),
     (Page::MinecraftMods, "Minecraft", "A car to ride for Bedrock, a building for Java"),
     (Page::GmodMods, "Garry's Mod", "A car in the spawn menu"),
     (Page::ArmaMods, "Arma 3", "A car as an addon"),
     (Page::DayzMods, "DayZ", "The car as an object to place"),
-    (Page::CyberMods, "Cyberpunk 2077", "The car prepared for WolvenKit"),
+    (Page::CyberMods, "Cyberpunk 2077", "The car as parts, records and next steps"),
 ];
 
 pub struct Hub {

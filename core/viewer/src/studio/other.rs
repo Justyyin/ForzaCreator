@@ -66,13 +66,20 @@ pub fn read(path: &Path) -> Result<Car, String> {
         for file in files.iter().filter(|f| kit::file_name(f).to_lowercase().ends_with("materials.json")) {
             shown.looks.extend(read::beam_materials(&std::fs::read_to_string(file).unwrap_or_default()));
         }
+        // The first color of a configuration
+        let paint = files.iter().filter(|f| kit::has_extension(f, "pc")).find_map(|f| {
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(f).ok()?).ok()?;
+            let c = v["paints"][0]["baseColor"].as_array()?.iter().map(|c| c.as_f64().unwrap_or(1.0) as f32).collect::<Vec<_>>();
+            (c.len() >= 3).then(|| [c[0], c[1], c[2], 1.0])
+        });
+        shown.looks.values_mut().filter(|l| l.paint).for_each(|l| l.color = paint.or(l.color));
     }
     let mut car = Car { title: kit::file_name(path), path: path.into(), notes: std::mem::take(&mut shown.notes), ..Car::default() };
     let mut numbers: BTreeMap<String, usize> = BTreeMap::new();
     let mut missing = 0;
     for (name, material, geometry) in shown.parts {
         let number = *numbers.entry(material.clone()).or_insert_with(|| {
-            let look = shown.looks.get(&material).cloned().unwrap_or_else(|| Look { color: None, texture: Some(material.clone()) });
+            let look = shown.looks.get(&material).cloned().unwrap_or_else(|| Look { color: None, texture: Some(material.clone()), paint: false });
             let texture = look.texture.as_ref().map(|t| stem(t)).and_then(|want| {
                 if car.pictures.contains_key(&want) {
                     return Some(want);
@@ -99,9 +106,6 @@ pub fn read(path: &Path) -> Result<Car, String> {
 pub fn load(path: &Path) -> Result<crate::loader::Loaded, String> {
     let car = read(path)?;
     let mut loaded = car.design().preview(&car, None);
-    for (look, part) in loaded.looks[0].iter_mut().zip(&car.parts) {
-        look.car_paint = car.surfaces[part.surface].name.to_lowercase().contains("paint");
-    }
     loaded.warnings = car.notes;
     Ok(loaded)
 }

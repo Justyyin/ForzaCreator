@@ -2,7 +2,7 @@
 
 use crate::journal;
 use super::{
-    AREAS, Area, Car, Design, Game,
+    AREAS, Area, Car, Design, Game, any, drive_ui,
     livery::{Layer, SIDES},
     patterns::{FINISHES, Finish},
     wheel::Wheel,
@@ -13,13 +13,14 @@ use crate::{
     data::Page,
     kit::{self, History, Job, ToolPage},
     loader,
+    render::Lamp,
     stage::Stage,
     theme::{self, Kind, palette, strong},
     view::SCENES,
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
-use torqsmith_formats::{paints, texture::Image};
+use torqsmith_formats::{games::drive, glam::Vec3, paints, texture::Image};
 use std::{path::{Path, PathBuf}, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -28,12 +29,18 @@ enum Mode {
     Livery,
     Wheels,
     Textures,
+    Drive,
+    Lights,
+    Mod,
 }
 
 pub struct StudioPage {
     page: Page,
     viewer: Page,
     game: &'static (dyn Game + Sync),
+    /// The two ways of a game: paint a car it has, or make a new one
+    games: Vec<&'static (dyn Game + Sync)>,
+    found: drive_ui::Found,
     path: Option<PathBuf>,
     /// Texture files the user added
     extra: Vec<PathBuf>,
@@ -85,6 +92,12 @@ fn changes(car: &Car, design: &Design) -> Vec<String> {
     if design.wheel.is_some() {
         out.push("  - Other rims".into());
     }
+    let d = &design.drive;
+    if *d != Default::default() {
+        out.push(format!("  - Driving: {:.0} kg, {:.0} Nm, {:.0} rpm, {:.0} km/h, {}, {} gears", d.mass, d.torque, d.redline, d.speed, d.driven(), d.gears.len()));
+        out.push(format!("  - Damage: dents {:.2}, parts {:.2}, engine {:.2}", d.dents, d.parts, d.wear));
+        out.push(format!("  - Headlights {}{}", hex(d.lights.head), d.lights.neon.map(|n| format!(", neon {}", hex(n))).unwrap_or_default()));
+    }
     out
 }
 
@@ -94,9 +107,67 @@ impl StudioPage {
         stage.options.single_color = false;
         stage.options.choose_scene(SCENES.iter().position(|s| s.0 == "Studio").unwrap_or(0));
         Self {
-            page, viewer, game, path: None, extra: Vec::new(), car: None, design: Design::default(), history: None, mode: Mode::Paint, area: Area::Body, chosen: None, together: true,
+            page, viewer, game, games: vec![game], found: Default::default(), path: None, extra: Vec::new(), car: None, design: Design::default(), history: None, mode: Mode::Paint, area: Area::Body, chosen: None, together: true,
             layer: None, texture: None, search: String::new(), stage, reading: None, wheel: None, writing: None, show_after: false, pictures: Default::default(), fresh: false,
         }
+    }
+
+    /// Also makes new cars for the game.
+    pub fn or(mut self, other: &'static (dyn Game + Sync)) -> Self {
+        self.games.push(other);
+        self
+    }
+
+    fn choose(&mut self, number: usize) {
+        self.game = self.games[number];
+        self.extra.clear();
+        if !self.modes().iter().any(|m| m.0 == self.mode) {
+            self.mode = Mode::Paint;
+        }
+    }
+
+    fn modes(&self) -> Vec<(Mode, &'static str)> {
+        let mut out = vec![(Mode::Paint, "Paint"), (Mode::Livery, "Livery"), (Mode::Wheels, "Wheels"), (Mode::Textures, "Textures")];
+        if !self.game.drives().is_empty() {
+            out.push((Mode::Drive, "Physics & sound"));
+        }
+        if self.game.moves() {
+            out.push((Mode::Lights, "Lights"));
+        }
+        if self.game.makes_mods() {
+            out.push((Mode::Mod, "Mod"));
+        }
+        out
+    }
+
+    /// Headlights and neon as lamps of the view
+    fn lamps(&self, car: &Car) -> Vec<Lamp> {
+        let l = &self.design.drive.lights;
+        if !self.game.moves() {
+            return Vec::new();
+        }
+        let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+        for part in car.parts.iter().filter(|p| !p.hidden) {
+            for p in &part.geometry.positions {
+                let p = part.place.transform_point3(*p);
+                (low, high) = (low.min(p), high.max(p));
+            }
+        }
+        if low.x > high.x {
+            return Vec::new();
+        }
+        let color = |c: [u8; 3]| c.map(|v| (f32::from(v) / 255.0).powf(2.2));
+        let plain = torqsmith_formats::car::Car { low, high, radius: (high.y - low.y) * 0.24, ..Default::default() };
+        // The sizes of San Andreas and the other games lie around the middle, not on the ground.
+        let mut out: Vec<Lamp> = drive::spots(&plain)[..2].iter().map(|s| Lamp { place: [s.place.x, low.y + (high.y - low.y) * 0.5, high.z + 0.05], reach: 7.0, color: color(l.head), strength: l.strength, direction: [0.0, -0.12, 1.0], bundle: 0.75 }).collect();
+        if let Some(neon) = l.neon {
+            for z in [-0.32, 0.0, 0.32] {
+                for x in [-0.3, 0.3] {
+                    out.push(Lamp { place: [(low.x + high.x) / 2.0 + (high.x - low.x) * x, low.y + 0.12, (low.z + high.z) / 2.0 + (high.z - low.z) * z], reach: 1.5, color: color(neon), strength: 1.6, direction: [0.0, -1.0, 0.0], bundle: 0.0 });
+                }
+            }
+        }
+        out
     }
 
     fn read(&mut self, ctx: &egui::Context) {
@@ -113,6 +184,10 @@ impl StudioPage {
         if let (Some(camera), Some(view)) = (camera, &mut self.stage.view) {
             view.camera = camera;
             self.stage.keep_camera();
+        }
+        let lamps = self.lamps(car);
+        if let Some(view) = &mut self.stage.view {
+            view.more_lamps = lamps;
         }
         self.fresh = false;
     }
@@ -134,6 +209,11 @@ impl StudioPage {
                     let same = self.car.as_ref().is_some_and(|c| c.path == car.path && c.surfaces.len() == car.surfaces.len());
                     if !same {
                         self.design = car.design();
+                        self.design.info = any::names(&car.path);
+                        if self.game.makes_mods() {
+                            self.design.drive = any::usual(&car);
+                        }
+                        self.found = Default::default();
                         self.history = Some(History::new(&self.design));
                         (self.chosen, self.layer, self.texture, self.fresh) = (None, None, None, true);
                         self.area = AREAS.iter().map(|a| a.0).find(|a| car.surfaces.iter().any(|s| s.area == *a)).unwrap_or(Area::Other);
@@ -218,7 +298,8 @@ impl StudioPage {
 
 impl ToolPage for StudioPage {
     fn open(&mut self, ctx: &egui::Context, shared: &mut Shared, path: PathBuf) {
-        if self.game.extensions().iter().any(|e| kit::has_extension(&path, e)) {
+        if let Some(i) = self.games.iter().position(|g| g.extensions().iter().any(|e| kit::has_extension(&path, e))) {
+            self.choose(i);
             self.extra.clear();
             self.path = Some(path);
             self.read(ctx);
@@ -241,7 +322,9 @@ impl ToolPage for StudioPage {
     }
 
     #[cfg(test)]
-    fn demo(&mut self, _what: &str) {
+    fn demo(&mut self, what: &str) {
+        self.mode = match what { "drive" => Mode::Drive, "lights" => Mode::Lights, "livery" => Mode::Livery, _ => Mode::Paint };
+        self.design.drive.lights.neon = Some([40, 120, 255]);
         for surface in &mut self.design.surfaces {
             match surface.area {
                 Area::Rims => (surface.color, surface.finish) = ([215, 170, 80], Finish::Metallic),
@@ -283,17 +366,37 @@ impl StudioPage {
                 if step {
                     self.draw();
                 }
-                if kit::command(ui, icon::IMAGES, "Add textures", "Another file with textures, such as the one all cars share", self.car.is_some()) {
-                    let ends: &[&str] = if self.game.extensions().contains(&"dff") { &["txd"] } else { &["ytd"] };
-                    self.extra.extend(kit::pick_many("Textures", ends));
-                    self.read(ui.ctx());
+                let extra = self.game.extra();
+                if !extra.ends.is_empty() && kit::command(ui, icon::IMAGES, extra.name, extra.hint, self.car.is_some()) {
+                    if self.game.makes_mods() {
+                        self.extra = kit::pick(extra.name, extra.ends).into_iter().collect();
+                    } else {
+                        self.extra.extend(kit::pick_many("Textures", extra.ends));
+                        self.read(ui.ctx());
+                    }
                 }
+                let mut ends: Vec<&str> = Vec::new();
+                self.games.iter().flat_map(|g| g.extensions()).for_each(|e| if !ends.contains(e) { ends.push(e) });
                 if kit::command(ui, icon::FOLDER_OPEN, "Open car", self.game.hint(), self.reading.is_none())
-                    && let Some(path) = kit::pick(self.game.title(), self.game.extensions())
+                    && let Some(path) = kit::pick(self.game.title(), &ends)
                 {
-                    self.extra.clear();
-                    self.path = Some(path);
-                    self.read(ui.ctx());
+                    self.open(ui.ctx(), shared, path);
+                }
+                if self.games.len() > 1 && self.reading.is_none() && self.writing.is_none() {
+                    let now = usize::from(self.game.makes_mods());
+                    for (i, (name, hint)) in [("Paint", "Changes the files of a car of this game"), ("New mod", "Makes a new car for this game out of any car")].into_iter().enumerate().rev() {
+                        if ui.selectable_label(now == i, name).on_hover_text(hint).clicked() && now != i {
+                            let fits = self.path.as_ref().is_some_and(|p| self.games[i].extensions().iter().any(|e| kit::has_extension(p, e)));
+                            self.choose(i);
+                            self.car = None;
+                            self.stage.clear();
+                            if fits {
+                                self.read(ui.ctx());
+                            } else {
+                                self.path = None;
+                            }
+                        }
+                    }
                 }
                 if self.reading.is_some() || self.writing.is_some() || self.wheel.is_some() {
                     ui.spinner();
@@ -314,7 +417,7 @@ impl StudioPage {
 
     fn left(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            for (mode, name) in [(Mode::Paint, "Paint"), (Mode::Livery, "Livery"), (Mode::Wheels, "Wheels"), (Mode::Textures, "Textures")] {
+            for (mode, name) in self.modes() {
                 if kit::pivot(ui, self.mode == mode, name) {
                     self.mode = mode;
                 }
@@ -350,6 +453,15 @@ impl StudioPage {
             Mode::Wheels => {
                 kit::label(ui, "Any model of a wheel: a rim of FH5 or FH6, one from the Wheel Maker, or a file from Blender. It gets the size and the place of the old one.");
             }
+            Mode::Drive => {
+                kit::label(ui, "Power, gears, grip, damage and the sound of the engine. They are saved with the car.");
+            }
+            Mode::Lights => {
+                kit::label(ui, "Headlights and the light under the car. A dark scene shows them best.");
+            }
+            Mode::Mod => {
+                kit::label(ui, "Everything goes into one folder and one file ready for the game, with Update.md and Error.md beside it.");
+            }
             Mode::Textures => {
                 let names: std::collections::BTreeSet<&String> = car.pictures.keys().chain(self.design.pictures.keys()).collect();
                 kit::search_field(ui, &mut self.search, "Search textures");
@@ -376,6 +488,20 @@ impl StudioPage {
                 Mode::Livery => self.layer_settings(ui),
                 Mode::Wheels => self.wheels(ui, &car),
                 Mode::Textures => self.texture_settings(ui, &car, shared),
+                Mode::Drive if !self.game.moves() => {
+                    kit::label(ui, self.game.drives());
+                }
+                Mode::Drive => {
+                    if drive_ui::drive(ui, shared, &mut self.design.drive, &mut self.found, self.game.drives()) {
+                        self.changed("drive");
+                    }
+                }
+                Mode::Lights => {
+                    if drive_ui::lights(ui, &mut self.design.drive) {
+                        self.changed("lights");
+                    }
+                }
+                Mode::Mod => self.names(ui),
             }
             if !car.notes.is_empty() {
                 kit::heading(ui, "Notes");
@@ -384,6 +510,29 @@ impl StudioPage {
                 }
             }
         });
+    }
+
+    fn names(&mut self, ui: &mut Ui) {
+        let wide = ui.available_width() - 12.0;
+        ui.label(strong(self.game.title(), 15.0));
+        kit::heading(ui, "Short name");
+        kit::text_field(ui, &mut self.design.info.id, wide, "Small letters, digits and _");
+        kit::heading(ui, "Name for players");
+        kit::text_field(ui, &mut self.design.info.title, wide, "911 Turbo S");
+        kit::heading(ui, "Author");
+        kit::text_field(ui, &mut self.design.info.author, wide, "Your name");
+        if let Err(e) = self.design.info.check() {
+            kit::label(ui, &e.to_string());
+        }
+        let extra = self.game.extra();
+        if !extra.ends.is_empty() {
+            kit::heading(ui, extra.name);
+            kit::label(ui, extra.hint);
+            let text = self.extra.first().map_or_else(|| "Choose".to_owned(), |p| kit::file_name(p));
+            if theme::sized_button(ui, icon::CAR, &text, Kind::Standard, vec2(wide, 30.0)).clicked() {
+                self.extra = kit::pick(extra.name, extra.ends).into_iter().collect();
+            }
+        }
     }
 
     fn paint(&mut self, ui: &mut Ui, car: &Car, shared: &mut Shared) {

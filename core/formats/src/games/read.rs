@@ -11,6 +11,8 @@ pub struct Look {
     pub color: Option<[f32; 4]>,
     /// Name or path of the picture, as the file writes it
     pub texture: Option<String>,
+    /// The game puts the color of the car here
+    pub paint: bool,
 }
 
 /// A model, with the front to +Z, the left to +X and Y up, in meters
@@ -255,7 +257,7 @@ pub fn beam_materials(text: &str) -> BTreeMap<String, Look> {
         let stage = &m["Stages"][0];
         let color = stage["baseColorFactor"].as_array().or_else(|| stage["diffuseColor"].as_array()).map(|c| { let f = |i: usize| c.get(i).and_then(serde_json::Value::as_f64).unwrap_or(1.0) as f32; [f(0), f(1), f(2), stage["opacityFactor"].as_f64().map_or(f(3), |o| o as f32)] });
         let texture = ["baseColorMap", "colorMap", "diffuseMap"].iter().find_map(|k| stage[*k].as_str()).map(str::to_owned);
-        out.insert(m["mapTo"].as_str().unwrap_or(key).to_owned(), Look { color, texture });
+        out.insert(m["mapTo"].as_str().unwrap_or(key).to_owned(), Look { color, texture, paint: stage["instanceDiffuse"] == true });
     }
     out
 }
@@ -337,7 +339,7 @@ pub fn pim(text: &str, pit: Option<&str>) -> Result<Shown> {
             let color = m.all("Attribute").find(|a| a.value("Tag") == Some("diffuse")).and_then(|a| a.lines.iter().find(|l| l.starts_with("Value"))).map(|l| row(l)).filter(|c| c.len() >= 3);
             let alpha = if m.value("Effect").is_some_and(|e| e.contains("glass")) { 0.4 } else { 1.0 };
             let texture = m.all("Texture").find(|t| t.value("Tag").is_some_and(|t| t.ends_with("texture_base"))).and_then(|t| t.value("Value")).map(str::to_owned);
-            out.looks.insert(m.value("Alias").unwrap_or("").to_owned(), Look { color: color.map(|c| [c[0], c[1], c[2], alpha]), texture });
+            out.looks.insert(m.value("Alias").unwrap_or("").to_owned(), Look { color: color.map(|c| [c[0], c[1], c[2], alpha]), texture, paint: false });
         }
     }
     Ok(out)
@@ -396,7 +398,7 @@ pub fn p3d(data: &[u8]) -> Result<Shown> {
     for (texture, g) in meshes {
         // Colors can be written in place of a file: #(argb,8,8,3)color(1,0,0,1,CO)
         let color = texture.split_once("color(").map(|c| c.1.split([',', ')']).take(4).map(|v| v.trim().parse().unwrap_or(1.0)).collect::<Vec<f32>>()).filter(|c| c.len() == 4).map(|c| [c[0], c[1], c[2], c[3]]);
-        out.looks.insert(texture.clone(), Look { color, texture: Some(texture.clone()).filter(|t| !t.is_empty() && !t.starts_with('#')) });
+        out.looks.insert(texture.clone(), Look { color, texture: Some(texture.clone()).filter(|t| !t.is_empty() && !t.starts_with('#')), paint: false });
         out.parts.push(("body".into(), texture, g));
     }
     Ok(out)
@@ -446,7 +448,7 @@ pub fn smd(text: &str) -> Result<Shown> {
     if meshes.is_empty() {
         return err("There are no triangles in this file. Animations have none");
     }
-    let looks = meshes.keys().map(|m| (m.clone(), Look { color: m.contains("glass").then_some([0.12, 0.14, 0.16, 0.45]), texture: Some(m.clone()) })).collect();
+    let looks = meshes.keys().map(|m| (m.clone(), Look { color: m.contains("glass").then_some([0.12, 0.14, 0.16, 0.45]), texture: Some(m.clone()), paint: false })).collect();
     Ok(Shown { parts: meshes.into_iter().map(|(m, g)| ("body".into(), m, g)).collect(), looks, notes: Vec::new() })
 }
 
@@ -526,7 +528,7 @@ pub fn bedrock(text: &str) -> Result<Shown> {
         }
     }
     let id = about["identifier"].as_str().unwrap_or("").trim_start_matches("geometry.").to_owned();
-    out.looks.insert("entity".into(), Look { color: None, texture: Some(id) });
+    out.looks.insert("entity".into(), Look { color: None, texture: Some(id), paint: false });
     Ok(out)
 }
 

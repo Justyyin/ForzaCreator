@@ -130,7 +130,7 @@ impl ArchivePage {
     fn commands(&mut self, ui: &mut Ui, shared: &mut Shared) {
         let (open, free, some) = (self.img.is_some(), self.writing.is_none(), !self.chosen.is_empty());
         ui.horizontal_wrapped(|ui| {
-            if kit::command(ui, icon::FOLDER_OPEN, "Open", "An .img of GTA IV that is not encrypted, or one made with OpenIV", free)
+            if kit::command(ui, icon::FOLDER_OPEN, "Open", "An .img of GTA IV that is not encrypted", free)
                 && let Some(path) = kit::pick("Archives", &["img"])
             {
                 self.img = None;

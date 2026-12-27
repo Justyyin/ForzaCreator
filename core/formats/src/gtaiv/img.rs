@@ -52,7 +52,7 @@ impl Img {
             return err("This is an archive of San Andreas. Open it on the San Andreas page");
         }
         if is_encrypted(&head) {
-            return err("The list of this archive is encrypted, as in the game itself. Torqsmith has no keys and does not open it. Take the files out with OpenIV or SparkIV and your own game, or open the archive of a mod");
+            return err("The list of this archive is encrypted, as in the game itself. Torqsmith has no keys and does not open it. Take the files out with a program that uses your own game, or open the archive of a mod");
         }
         let (count, table) = (word(&head, 8) as usize, word(&head, 12) as usize);
         if word(&head, 4) != 3 || count > 1_000_000 || table > 1 << 28 || table < count * 16 {

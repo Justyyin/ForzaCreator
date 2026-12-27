@@ -1,6 +1,6 @@
 //! Mods for Arma 3 and DayZ: models (MLOD), textures (PAA), archives (PBO) and the configs that go with them.
 
-use super::{Files, Info, Made, Read, guess, has_alpha, levels};
+use super::{Files, Info, Made, Read, drive::{Drive, Engine}, guess, has_alpha, levels};
 use crate::{Result, car::{Atlas, Car, Kind, WHEELS, split}, err, geometry::Geometry, texture::Image};
 use glam::{Vec2, Vec3};
 use std::collections::BTreeMap;
@@ -251,7 +251,7 @@ pub fn car(car: &Car, info: &Info, dayz: bool) -> Result<Made> {
     let mut made = Made::default();
     let id = &info.id;
     let addon = format!("@{id}/addons/{id}");
-    let every: Vec<usize> = (0..car.paints.len()).filter(|i| car.paints[*i].kind != Kind::Paint).collect();
+    let every: Vec<usize> = (0..car.paints.len()).filter(|i| !matches!(car.paints[*i].kind, Kind::Paint | Kind::Glass)).collect();
     let atlas = Atlas::new(car, &every, 2048);
     if atlas.flattened > 0 {
         made.note(format!("{} textures that repeat became plain colors, because the details share one texture", atlas.flattened));
@@ -260,9 +260,11 @@ pub fn car(car: &Car, info: &Info, dayz: bool) -> Result<Made> {
     made.add(format!("{addon}/data/body_co.paa"), paa(&super::plain([body[0], body[1], body[2], 255], 16))?);
     made.add(format!("{addon}/data/detail_ca.paa"), paa(&atlas.image)?);
     let shine = |specular: f32, power: f32| format!("ambient[] = {{1,1,1,1}};\ndiffuse[] = {{1,1,1,1}};\nforcedDiffuse[] = {{0,0,0,0}};\nemmisive[] = {{0,0,0,0}};\nspecular[] = {{{specular},{specular},{specular},1}};\nspecularPower = {power};\nPixelShaderID = \"Normal\";\nVertexShaderID = \"Basic\";\n");
+    made.add(format!("{addon}/data/glass_ca.paa"), paa(&super::plain([30, 36, 42, 110], 16))?);
+    made.text(format!("{addon}/data/glass.rvmat"), shine(0.9, 300.0));
     made.text(format!("{addon}/data/body.rvmat"), shine(0.6, 120.0));
     made.text(format!("{addon}/data/detail.rvmat"), shine(0.15, 40.0));
-    let materials = [("body_co.paa", "body.rvmat"), ("detail_ca.paa", "detail.rvmat")].map(|(t, m)| (format!("{id}\\data\\{t}"), format!("{id}\\data\\{m}")));
+    let materials = [("body_co.paa", "body.rvmat"), ("detail_ca.paa", "detail.rvmat"), ("glass_ca.paa", "glass.rvmat")].map(|(t, m)| (format!("{id}\\data\\{t}"), format!("{id}\\data\\{m}")));
 
     // What is seen, in three steps; the names are the ones configs and animations use.
     let wheel = |w: usize| ["wheel_2_1_steering", "wheel_1_1_steering", "wheel_2_2_steering", "wheel_1_2_steering"][w];
@@ -270,16 +272,18 @@ pub fn car(car: &Car, info: &Info, dayz: bool) -> Result<Made> {
     for (resolution, most) in [(1.0, 60_000usize), (4.0, 15_000), (10.0, 3_000)] {
         let mut l = lod(resolution);
         let mut names: BTreeMap<String, (Vec<u32>, Vec<u32>)> = BTreeMap::new();
-        let all = car.meshes();
-        let total: usize = all.values().map(|g| g.indices.len() / 3).sum();
-        for ((part, number), g) in all {
-            let paint = car.paints[number].kind == Kind::Paint;
-            let mut g = if paint { g } else { atlas.place(number, &g) };
-            if total > most {
-                g = crate::simplify::simplify(&g, most as f32 / total as f32);
+        let mut all: Vec<_> = car.meshes().into_iter().collect();
+        // What can be seen through comes last, or what is behind it is missing.
+        all.sort_by_key(|m| car.paints[m.0.1].kind == Kind::Glass);
+        let share = crate::car::shares(&all.iter().map(|m| (m.1.indices.len() / 3, crate::car::weight(car.paints[m.0.1].kind, WHEELS.contains(&m.0.0)))).collect::<Vec<_>>(), most);
+        for (((part, number), g), share) in all.into_iter().zip(share) {
+            let (paint, glass) = (car.paints[number].kind == Kind::Paint, car.paints[number].kind == Kind::Glass);
+            let mut g = if paint || glass { g } else { atlas.place(number, &g) };
+            if share < 1.0 {
+                g = crate::simplify::simplify(&g, share);
             }
             for g in split(&g, 32_000) {
-                let new = add(&mut l, &g, usize::from(!paint));
+                let new = add(&mut l, &g, if glass { 2 } else { usize::from(!paint) });
                 let part = WHEELS.iter().position(|w| *w == part).map_or_else(|| part.to_owned(), |w| wheel(w).to_owned());
                 for name in [part].into_iter().chain(paint.then(|| "camo".to_owned())) {
                     let list = names.entry(name).or_default();
@@ -304,10 +308,21 @@ pub fn car(car: &Car, info: &Info, dayz: bool) -> Result<Made> {
             l.selections.push((format!("Component{:02}", i + 1), new.0, new.1));
         }
         if heavy {
-            l.mass = Some(g.mass);
+            l.mass = Some(g.drive.mass);
             l.properties = vec![("autocenter", "0".into()), ("canocclude", "0".into()), ("map", "hide".into()), ("class", if dayz { "land_decal" } else { "car" }.into()), ("damage", "no".into()), ("sbsource", "shadowvolume".into()), ("prefershadowvolume", "0".into())];
         }
         lods.push(l);
+    }
+    // Where hits count: each part breaks on its own.
+    if !dayz {
+        let mut hits = lod(5e15);
+        let spots = [("hit_engine", Vec3::new(0.0, car.high.y * 0.45, car.high.z * 0.7)), ("hit_body", Vec3::new(0.0, car.high.y * 0.5, 0.0)), ("hit_fuel", Vec3::new(0.0, car.high.y * 0.3, car.low.z * 0.6))];
+        for (name, place) in spots.into_iter().chain((0..4).map(|w| (["hit_wheel_rf", "hit_wheel_lf", "hit_wheel_rr", "hit_wheel_lr"][w], car.places[w]))) {
+            let first = hits.points.len() as u32;
+            hits.points.extend([Vec3::ZERO, Vec3::Z * 0.2, Vec3::Z * -0.2].map(|o| turn(place + o)));
+            hits.selections.push((name.into(), (first..first + 3).collect(), Vec::new()));
+        }
+        lods.push(hits);
     }
     let mut memory = lod(1e15);
     let mut point = |name: &str, all: &[Vec3]| {
@@ -345,18 +360,60 @@ pub fn car(car: &Car, info: &Info, dayz: bool) -> Result<Made> {
     if dayz {
         made.text(format!("{addon}/config.cpp"), format!("{}\nclass CfgVehicles\n{{\n\tclass HouseNoDestruct;\n\tclass Land_{class}: HouseNoDestruct\n\t{{\n\t\tscope = 2;\n\t\tdisplayName = \"{}\";\n\t\tmodel = \"\\{id}\\{id}.p3d\";\n\t\thiddenSelections[] = {{\"camo\"}};\n\t\thiddenSelectionsTextures[] = {{\"{id}\\data\\body_co.paa\"}};\n\t}};\n}};\n", patches(info, &["DZ_Data"], &[format!("Land_{class}")]), info.title));
         made.text(format!("@{id}/mod.cpp"), mod_cpp(info));
-        made.note(format!("In the game the object is called Land_{class}. Place it with the editor DayZ Editor or a server script"));
+        made.note(format!("In the game the object is called Land_{class}. Place it with an editor for the map or a server script. It stands still, so it has no engine, sound or smoke"));
         return Ok(made);
     }
     let bones: String = (0..4).map(|w| { let n = wheel(w); let s = n.trim_end_matches("_steering"); format!("\t\t\t\"{s}\",\"\",\n\t\t\t\"{n}\",\"{s}\",\n") }).collect();
     let sections = "\"camo\"";
-    let turns: String = (0..4).map(|w| { let n = wheel(w); let s = n.trim_end_matches("_steering"); let source = ["wheel_2_1", "wheel_1_1", "wheel_2_2", "wheel_1_2"][w]; let mut t = format!("\t\t\tclass {s}_turn\n\t\t\t{{\n\t\t\t\ttype = \"rotationX\";\n\t\t\t\tsource = \"{source}_source\";\n\t\t\t\tselection = \"{n}\";\n\t\t\t\taxis = \"{s}_axis\";\n\t\t\t\tsourceAddress = \"loop\";\n\t\t\t\tminValue = 0;\n\t\t\t\tmaxValue = 1;\n\t\t\t\tangle0 = 0;\n\t\t\t\tangle1 = \"rad -360\";\n\t\t\t}};\n"); if w < 2 { t += &format!("\t\t\tclass {s}_steer\n\t\t\t{{\n\t\t\t\ttype = \"rotationY\";\n\t\t\t\tsource = \"drivingWheel\";\n\t\t\t\tselection = \"{s}\";\n\t\t\t\taxis = \"{s}_center\";\n\t\t\t\tminValue = -1;\n\t\t\t\tmaxValue = 1;\n\t\t\t\tangle0 = \"rad 35\";\n\t\t\t\tangle1 = \"rad -35\";\n\t\t\t}};\n"); } t }).collect();
+    let turns: String = (0..4).map(|w| { let n = wheel(w); let s = n.trim_end_matches("_steering"); let source = ["wheel_2_1", "wheel_1_1", "wheel_2_2", "wheel_1_2"][w]; let mut t = format!("\t\t\tclass {s}_turn\n\t\t\t{{\n\t\t\t\ttype = \"rotationX\";\n\t\t\t\tsource = \"{source}_source\";\n\t\t\t\tselection = \"{n}\";\n\t\t\t\taxis = \"{s}_axis\";\n\t\t\t\tsourceAddress = \"loop\";\n\t\t\t\tminValue = 0;\n\t\t\t\tmaxValue = 1;\n\t\t\t\tangle0 = 0;\n\t\t\t\tangle1 = \"rad -360\";\n\t\t\t}};\n"); if w < 2 { t += &format!("\t\t\tclass {s}_steer\n\t\t\t{{\n\t\t\t\ttype = \"rotationY\";\n\t\t\t\tsource = \"drivingWheel\";\n\t\t\t\tselection = \"{s}\";\n\t\t\t\taxis = \"{s}_center\";\n\t\t\t\tminValue = -1;\n\t\t\t\tmaxValue = 1;\n\t\t\t\tangle0 = \"rad {0:.0}\";\n\t\t\t\tangle1 = \"rad -{0:.0}\";\n\t\t\t}};\n", g.drive.steering); } t }).collect();
     made.text(format!("{addon}/model.cfg"), format!("class CfgSkeletons\n{{\n\tclass {id}_skeleton\n\t{{\n\t\tisDiscrete = 1;\n\t\tskeletonInherit = \"\";\n\t\tskeletonBones[] =\n\t\t{{\n{}\n\t\t}};\n\t}};\n}};\nclass CfgModels\n{{\n\tclass {id}\n\t{{\n\t\tskeletonName = \"{id}_skeleton\";\n\t\tsectionsInherit = \"\";\n\t\tsections[] = {{{sections}}};\n\t\tclass Animations\n\t\t{{\n{turns}\t\t}};\n\t}};\n}};\n", bones.trim_end().trim_end_matches(',')));
-    let wheels: String = (0..4).map(|w| { let s = wheel(w).trim_end_matches("_steering"); let name = ["RF", "LF", "RR", "LR"][w]; format!("\t\t\tclass {name}\n\t\t\t{{\n\t\t\t\tboneName = \"{s}\";\n\t\t\t\tsteering = {};\n\t\t\t\tside = \"{}\";\n\t\t\t\tcenter = \"{s}_axis\";\n\t\t\t\tboundary = \"{s}_bound\";\n\t\t\t\twidth = \"{:.2}\";\n\t\t\t\tmass = 20;\n\t\t\t\tMOI = {:.2};\n\t\t\t\tdampingRate = 0.5;\n\t\t\t\tmaxBrakeTorque = {:.0};\n\t\t\t\tmaxHandBrakeTorque = {};\n\t\t\t\tsuspTravelDirection[] = {{0,-1,0}};\n\t\t\t\tsuspForceAppPointOffset = \"{s}_axis\";\n\t\t\t\ttireForceAppPointOffset = \"{s}_axis\";\n\t\t\t\tmaxCompression = 0.10;\n\t\t\t\tmaxDroop = 0.12;\n\t\t\t\tsprungMass = {:.0};\n\t\t\t\tspringStrength = {:.0};\n\t\t\t\tspringDamperRate = {:.0};\n\t\t\t\tlongitudinalStiffnessPerUnitGravity = 10000;\n\t\t\t\tlatStiffX = 25;\n\t\t\t\tlatStiffY = 180;\n\t\t\t\tfrictionVsSlipGraph[] = {{{{0,1}},{{0.5,1}},{{1,1}}}};\n\t\t\t}};\n", u8::from(w < 2), if w % 2 == 1 { "left" } else { "right" }, g.tire_width, 0.5 * 20.0 * g.radius * g.radius, g.mass * 1.6, if w < 2 { 0 } else { 3000 }, g.mass / 4.0, g.mass / 4.0 * 120.0, g.mass / 4.0 * 13.0) }).collect();
-    made.text(format!("{addon}/config.cpp"), format!("{}\nclass CfgVehicles\n{{\n\tclass Car;\n\tclass Car_F: Car {{}};\n\tclass {class}: Car_F\n\t{{\n\t\tauthor = \"{}\";\n\t\tscope = 2;\n\t\tscopeCurator = 2;\n\t\tside = 3;\n\t\tfaction = \"CIV_F\";\n\t\tcrew = \"C_man_1\";\n\t\tdisplayName = \"{}\";\n\t\tmodel = \"\\{id}\\{id}.p3d\";\n\t\teditorSubcategory = \"EdSubcat_Cars\";\n\t\thiddenSelections[] = {{\"camo\"}};\n\t\thiddenSelectionsTextures[] = {{\"{id}\\data\\body_co.paa\"}};\n\t\tdriverAction = \"driver_offroad01\";\n\t\tgetInAction = \"GetInLow\";\n\t\tgetOutAction = \"GetOutLow\";\n\t\ttransportSoldier = 0;\n\t\tsimulation = \"carx\";\n\t\tdampersBumpCoef = 0.3;\n\t\tdifferentialType = \"rear_limited\";\n\t\tfrontRearSplit = 0.5;\n\t\trearBias = 1.3;\n\t\tmaxSpeed = 260;\n\t\tenginePower = {:.0};\n\t\tpeakTorque = {:.0};\n\t\tmaxOmega = 754;\n\t\tminOmega = 90;\n\t\tidleRpm = 860;\n\t\tredRpm = 7200;\n\t\tthrustDelay = 0.1;\n\t\tbrakeIdleSpeed = 1.8;\n\t\tfuelCapacity = 65;\n\t\tclutchStrength = 55;\n\t\ttorqueCurve[] = {{{{0.12,0.5}},{{0.3,0.8}},{{0.45,0.95}},{{0.6,1}},{{0.8,0.94}},{{1,0.75}}}};\n\t\tclass complexGearbox\n\t\t{{\n\t\t\tGearboxRatios[] = {{\"R1\",-3.4,\"N\",0,\"D1\",3.6,\"D2\",2.2,\"D3\",1.55,\"D4\",1.2,\"D5\",0.97,\"D6\",0.8}};\n\t\t\tTransmissionRatios[] = {{\"High\",3.6}};\n\t\t\tgearBoxMode = \"auto\";\n\t\t\tmoveOffGear = 1;\n\t\t\tdriveString = \"D\";\n\t\t\tneutralString = \"N\";\n\t\t\treverseString = \"R\";\n\t\t}};\n\t\tclass Wheels\n\t\t{{\n{wheels}\t\t}};\n\t}};\n}};\n", patches(info, &["A3_Soft_F"], std::slice::from_ref(&class)), info.author(), info.title, f64::from(g.torque) * 4000.0 * 6.28318 / 60.0 / 1000.0 * 1.6, g.torque));
+    let d = &g.drive;
+    let (grip, omega) = (d.grip, |r: f32| r / 60.0 * std::f32::consts::TAU);
+    made.add(format!("{addon}/sound/engine.wav"), super::sound::engine(d));
+    made.text(format!("{addon}/lights.sqf"), neon(d));
+    let extra = extra(id, d);
+    let wheels: String = (0..4).map(|w| { let s = wheel(w).trim_end_matches("_steering"); let name = ["RF", "LF", "RR", "LR"][w]; format!("\t\t\tclass {name}\n\t\t\t{{\n\t\t\t\tboneName = \"{s}\";\n\t\t\t\tsteering = {};\n\t\t\t\tside = \"{}\";\n\t\t\t\tcenter = \"{s}_axis\";\n\t\t\t\tboundary = \"{s}_bound\";\n\t\t\t\twidth = \"{:.2}\";\n\t\t\t\tmass = 20;\n\t\t\t\tMOI = {:.2};\n\t\t\t\tdampingRate = 0.5;\n\t\t\t\tmaxBrakeTorque = {:.0};\n\t\t\t\tmaxHandBrakeTorque = {};\n\t\t\t\tsuspTravelDirection[] = {{0,-1,0}};\n\t\t\t\tsuspForceAppPointOffset = \"{s}_axis\";\n\t\t\t\ttireForceAppPointOffset = \"{s}_axis\";\n\t\t\t\tmaxCompression = 0.10;\n\t\t\t\tmaxDroop = 0.12;\n\t\t\t\tsprungMass = {:.0};\n\t\t\t\tspringStrength = {:.0};\n\t\t\t\tspringDamperRate = {:.0};\n\t\t\t\tlongitudinalStiffnessPerUnitGravity = 10000;\n\t\t\t\tlatStiffX = 25;\n\t\t\t\tlatStiffY = 180;\n\t\t\t\tfrictionVsSlipGraph[] = {{{{0,{grip:.2}}},{{0.5,{grip:.2}}},{{1,{grip:.2}}}}};\n\t\t\t}};\n", u8::from(w < 2), if w % 2 == 1 { "left" } else { "right" }, g.tire_width, 0.5 * 20.0 * g.radius * g.radius, g.drive.mass * 1.6 * d.brakes, if w < 2 { 0 } else { 3000 }, g.drive.mass / 4.0, g.drive.mass / 4.0 * 120.0 * d.springs, g.drive.mass / 4.0 * 13.0) }).collect();
+    made.text(format!("{addon}/config.cpp"), format!("{}\nclass CfgVehicles\n{{\n\tclass Car;\n\tclass Car_F: Car {{}};\n\tclass {class}: Car_F\n\t{{\n\t\tauthor = \"{}\";\n\t\tscope = 2;\n\t\tscopeCurator = 2;\n\t\tside = 3;\n\t\tfaction = \"CIV_F\";\n\t\tcrew = \"C_man_1\";\n\t\tdisplayName = \"{}\";\n\t\tmodel = \"\\{id}\\{id}.p3d\";\n\t\teditorSubcategory = \"EdSubcat_Cars\";\n\t\thiddenSelections[] = {{\"camo\"}};\n\t\thiddenSelectionsTextures[] = {{\"{id}\\data\\body_co.paa\"}};\n\t\tdriverAction = \"driver_offroad01\";\n\t\tgetInAction = \"GetInLow\";\n\t\tgetOutAction = \"GetOutLow\";\n\t\ttransportSoldier = 0;\n\t\tsimulation = \"carx\";\n\t\tdampersBumpCoef = 0.3;\n\t\tdifferentialType = \"{}\";\n\t\tfrontRearSplit = {:.2};\n\t\trearBias = 1.3;\n\t\tmaxSpeed = {:.0};\n\t\tenginePower = {:.0};\n\t\tpeakTorque = {:.0};\n\t\tmaxOmega = {:.0};\n\t\tminOmega = {:.0};\n\t\tidleRpm = {:.0};\n\t\tredRpm = {:.0};\n\t\tthrustDelay = 0.1;\n\t\tbrakeIdleSpeed = 1.8;\n\t\tfuelCapacity = {:.0};\n\t\tclutchStrength = 55;\n\t\ttorqueCurve[] = {{{{0.12,0.5}},{{0.3,0.8}},{{0.45,0.95}},{{0.6,1}},{{0.8,0.94}},{{1,0.75}}}};\n\t\tclass complexGearbox\n\t\t{{\n\t\t\tGearboxRatios[] = {{\"R1\",-3.4,\"N\",0{}}};\n\t\t\tTransmissionRatios[] = {{\"High\",{:.2}}};\n\t\t\tgearBoxMode = \"auto\";\n\t\t\tmoveOffGear = 1;\n\t\t\tdriveString = \"D\";\n\t\t\tneutralString = \"N\";\n\t\t\treverseString = \"R\";\n\t\t}};\n{extra}\t\tclass Wheels\n\t\t{{\n{wheels}\t\t}};\n\t}};\n}};\n", patches(info, &["A3_Soft_F"], std::slice::from_ref(&class)), info.author(), info.title, if d.front < 0.05 { "rear_limited" } else if d.front > 0.95 { "front_limited" } else { "all_limited" }, 1.0 - d.front, d.speed, d.power(), g.drive.torque, omega(d.redline), omega(d.idle), d.idle, d.redline, d.tank, d.gears.iter().enumerate().map(|(i, r)| format!(",\"D{}\",{r:.2}", i + 1)).collect::<String>(), d.last(g.radius)));
     made.text(format!("@{id}/mod.cpp"), mod_cpp(info));
-    made.note("Wheels turn and steer only after Addon Builder of the Arma 3 Tools has built the addon, because the skeleton in model.cfg is read there");
+    made.note("Wheels turn and steer only after the addon builder of the game has built the addon, because the skeleton in model.cfg is read there");
     Ok(made)
+}
+
+/// Damage, sound, smoke, headlights and neon of a car
+fn extra(id: &str, d: &Drive) -> String {
+    let hit = |class: &str, name: &str, armor: f32, through: f32| format!("\t\t\tclass {class}\n\t\t\t{{\n\t\t\t\tarmor = {:.2};\n\t\t\t\tmaterial = -1;\n\t\t\t\tname = \"{name}\";\n\t\t\t\tvisual = \"\";\n\t\t\t\tpassThrough = {through};\n\t\t\t\tminimalHit = 0.05;\n\t\t\t\texplosionShielding = 1;\n\t\t\t\tradius = 0.3;\n\t\t\t}};\n", armor.max(0.05));
+    let (parts, wear) = (d.parts.max(0.05), d.wear.max(0.05));
+    let mut t = format!("\t\tarmor = {:.0};\n\t\tarmorStructural = 4;\n\t\tdamageResistance = 0.02;\n\t\tclass HitPoints\n\t\t{{\n", (32.0 / d.dents.max(0.05)).max(1.0));
+    t += &hit("HitBody", "hit_body", 1.0 / d.dents.max(0.05), 1.0);
+    t += &hit("HitEngine", "hit_engine", 0.6 / wear, 0.3);
+    t += &hit("HitFuel", "hit_fuel", 0.5 / parts, 0.3);
+    for (class, name) in [("HitLFWheel", "hit_wheel_lf"), ("HitRFWheel", "hit_wheel_rf"), ("HitLF2Wheel", "hit_wheel_lr"), ("HitRF2Wheel", "hit_wheel_rr")] {
+        t += &hit(class, name, 0.4 / parts, 0.0);
+    }
+    t += "\t\t};\n";
+    // The sound follows the turns of the engine and gets louder with the gas.
+    let made_at = super::sound::RPM;
+    t += &format!("\t\tclass Sounds\n\t\t{{\n\t\t\tclass Engine\n\t\t\t{{\n\t\t\t\tsound[] = {{\"\\{id}\\sound\\engine\", 1.5, 1, 350}};\n\t\t\t\tfrequency = \"rpm / {made_at:.0}\";\n\t\t\t\tvolume = \"engineOn * camPos * (0.45 + (thrust factor [0.1, 1]) * 0.55)\";\n\t\t\t}};\n\t\t\tclass EngineInside\n\t\t\t{{\n\t\t\t\tsound[] = {{\"\\{id}\\sound\\engine\", 0.6, 1, 50}};\n\t\t\t\tfrequency = \"rpm / {made_at:.0}\";\n\t\t\t\tvolume = \"engineOn * (1 - camPos) * (0.45 + (thrust factor [0.1, 1]) * 0.55)\";\n\t\t\t}};\n\t\t}};\n");
+    if d.smoke > 0.0 && d.engine != Engine::Electric {
+        t += "\t\tclass Exhausts\n\t\t{\n\t\t\tclass Exhaust1\n\t\t\t{\n\t\t\t\tposition = \"exhaust_start\";\n\t\t\t\tdirection = \"exhaust_end\";\n\t\t\t\teffect = \"ExhaustsEffect\";\n\t\t\t};\n\t\t};\n";
+    }
+    let [r, g, b] = d.lights.head.map(|c| f32::from(c) * 4.0);
+    t += "\t\tclass Reflectors\n\t\t{\n";
+    for (class, name) in [("Left", "light_l"), ("Right", "light_r")] {
+        t += &format!("\t\t\tclass {class}\n\t\t\t{{\n\t\t\t\tcolor[] = {{{r:.0}, {g:.0}, {b:.0}}};\n\t\t\t\tambient[] = {{5, 5, 5}};\n\t\t\t\tposition = \"{name}\";\n\t\t\t\tdirection = \"{name}_end\";\n\t\t\t\thitpoint = \"{name}\";\n\t\t\t\tselection = \"{name}\";\n\t\t\t\tsize = 1;\n\t\t\t\tinnerAngle = 100;\n\t\t\t\touterAngle = 179;\n\t\t\t\tconeFadeCoef = 10;\n\t\t\t\tintensity = {:.2};\n\t\t\t\tuseFlare = 1;\n\t\t\t\tdayLight = 0;\n\t\t\t\tflareSize = 1;\n\t\t\t\tclass Attenuation\n\t\t\t\t{{\n\t\t\t\t\tstart = 1;\n\t\t\t\t\tconstant = 0;\n\t\t\t\t\tlinear = 0;\n\t\t\t\t\tquadratic = 0.25;\n\t\t\t\t\thardLimitStart = 40;\n\t\t\t\t\thardLimitEnd = 70;\n\t\t\t\t}};\n\t\t\t}};\n", d.lights.strength);
+    }
+    t += "\t\t};\n";
+    if d.lights.neon.is_some() {
+        t += &format!("\t\tclass EventHandlers\n\t\t{{\n\t\t\tinit = \"_this execVM '\\{id}\\lights.sqf'\";\n\t\t}};\n");
+    }
+    t
+}
+
+/// Script that hangs lights under the car
+fn neon(d: &Drive) -> String {
+    let [r, g, b] = d.lights.neon.unwrap_or([0; 3]).map(|c| f32::from(c) / 255.0);
+    let change = if d.lights.changing { "    private _t = time * 40;\n    private _color = [0.5 + 0.5 * sin _t, 0.5 + 0.5 * sin (_t + 120), 0.5 + 0.5 * sin (_t + 240)];\n    { _x setLightColor _color; _x setLightAmbient _color; } forEach _lights;\n" } else { "" };
+    format!("// Light under the car while its headlights are on\nif (!hasInterface) exitWith {{}};\nparams [\"_car\"];\nprivate _lights = [1.2, 0, -1.2] apply {{\n    private _light = \"#lightpoint\" createVehicleLocal [0, 0, 0];\n    _light setLightColor [{r:.2}, {g:.2}, {b:.2}];\n    _light setLightAmbient [{r:.2}, {g:.2}, {b:.2}];\n    _light lightAttachObject [_car, [0, _x, -0.6]];\n    _light\n}};\nwhile {{!isNull _car && alive _car}} do {{\n    private _on = [0, 0.35] select (isLightOn _car);\n    {{ _x setLightBrightness _on; }} forEach _lights;\n{change}    sleep 0.1;\n}};\n{{ deleteVehicle _x; }} forEach _lights;\n")
 }
 
 /// The files with every folder under `addons` packed as an archive
