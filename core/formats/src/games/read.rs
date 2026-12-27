@@ -339,7 +339,9 @@ pub fn pim(text: &str, pit: Option<&str>) -> Result<Shown> {
             let color = m.all("Attribute").find(|a| a.value("Tag") == Some("diffuse")).and_then(|a| a.lines.iter().find(|l| l.starts_with("Value"))).map(|l| row(l)).filter(|c| c.len() >= 3);
             let alpha = if m.value("Effect").is_some_and(|e| e.contains("glass")) { 0.4 } else { 1.0 };
             let texture = m.all("Texture").find(|t| t.value("Tag").is_some_and(|t| t.ends_with("texture_base"))).and_then(|t| t.value("Value")).map(str::to_owned);
-            out.looks.insert(m.value("Alias").unwrap_or("").to_owned(), Look { color: color.map(|c| [c[0], c[1], c[2], alpha]), texture, paint: false });
+            // The files hold linear light.
+            let shown = |v: f32| v.max(0.0).powf(1.0 / 2.2);
+            out.looks.insert(m.value("Alias").unwrap_or("").to_owned(), Look { color: color.map(|c| [shown(c[0]), shown(c[1]), shown(c[2]), alpha]), texture, paint: false });
         }
     }
     Ok(out)

@@ -49,7 +49,7 @@ impl Rpf {
         }
         let (count, names, kind) = (word(&head, 4) as usize, word(&head, 8) as usize & 0xFFF_FFFF, word(&head, 12));
         if kind != 0 && kind != OPEN {
-            return err("This archive is encrypted. Archives of the game itself are; Torqsmith has no keys and does not open them. Use the files of a mod, or take them out with a program that uses your own game, such as OpenIV or CodeWalker");
+            return err("This archive is encrypted. Archives of the game itself are; Torqsmith has no keys and does not open them. Use the files of a mod, or take them out with an archive program that uses your own game");
         }
         if count > 2_000_000 || names > 1 << 27 {
             return err("The archive is damaged");

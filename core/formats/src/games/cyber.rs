@@ -1,4 +1,4 @@
-//! Mods for Cyberpunk 2077 that need no closed tools: tweaks, scripts, and a car prepared for WolvenKit.
+//! Mods for Cyberpunk 2077 that need no closed tools: tweaks, scripts, and a car prepared for an archive editor.
 
 use super::{Info, Made};
 use crate::{Result, car::{Car, Kind, WHEELS, split}, geometry::Geometry};
@@ -92,7 +92,7 @@ fn records(id: &str, d: &super::drive::Drive) -> (String, String) {
 pub fn car(car: &Car, info: &Info) -> Result<Made> {
     let mut made = Made::default();
     let id = &info.id;
-    let source = format!("wolvenkit/{id}/source");
+    let source = format!("archive_project/{id}/source");
     let mut groups: std::collections::BTreeMap<String, Vec<(String, usize, Geometry)>> = std::collections::BTreeMap::new();
     for ((part, paint), g) in car.meshes() {
         let wheel = WHEELS.iter().position(|w| *w == part);
@@ -114,7 +114,7 @@ pub fn car(car: &Car, info: &Info) -> Result<Made> {
     made.text(format!("{source}/resources/r6/tweaks/{id}/{id}.yaml"), format!("# {0}\n{1}Vehicle.{id}:\n  $base: Vehicle.v_sport2_quadra_type66\n  displayName: LocKey(\"{id}_name\")\n  entityTemplatePath: {author}\\{id}\\{id}.ent\n  appearanceName: {id}_default\n{2}\nVehicle.vehicle_list.list:\n  - !append Vehicle.{id}\n", info.title, own, values));
     made.text(format!("{source}/raw/{id}/localization/en-us.json.txt"), serde_json::to_string_pretty(&json!([{"femaleVariant": info.title, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_name")}])).expect("plain values"));
     made.text(format!("{source}/resources/{id}.archive.xl"), format!("localization:\n  onscreens:\n    en-us: {author}\\{id}\\localization\\en-us.json\n"));
-    made.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {0}\n\nThe game reads models from `.archive` files, which only WolvenKit writes.\n\n1. Install WolvenKit, TweakXL and ArchiveXL.\n2. Make a new project named `{id}` in WolvenKit and copy `source` into it.\n3. Add the `.ent`, `.app` and meshes of a car of the game (for example `v_sport2_quadra_type66`) to the project, move them to `{author}\\{id}` and rename them to `{id}`.\n4. Import each `.glb` in `raw/{id}` over the mesh of the same part. Every object is one submesh.\n5. Give the materials their textures. They are inside the `.glb`.\n6. Make `en-us.json` in WolvenKit with the text from `localization`.\n7. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.GetVehicleSystem():EnablePlayerVehicle('Vehicle.{id}', true, false)\n```\n", info.title));
+    made.text(format!("archive_project/{id}/NEXT STEPS.md"), format!("# {0}\n\nThe game reads models from `.archive` files, which an archive editor writes.\n\n1. Install an archive editor, the loader for records and the loader for archives; https://wiki.redmodding.org has all three.\n2. Make a new project named `{id}` in the archive editor and copy `source` into it.\n3. Add the `.ent`, `.app` and meshes of a car of the game (for example `v_sport2_quadra_type66`) to the project, move them to `{author}\\{id}` and rename them to `{id}`.\n4. Import each `.glb` in `raw/{id}` over the mesh of the same part. Every object is one submesh.\n5. Give the materials their textures. They are inside the `.glb`.\n6. Make `en-us.json` in the archive editor with the text from `localization`.\n7. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.GetVehicleSystem():EnablePlayerVehicle('Vehicle.{id}', true, false)\n```\n", info.title));
     made.note("Weight, grip, steering, gears and speed are in the record. Damage, sound, smoke and moving parts come from the car of the game it is based on");
     made.note("The models still have to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(made)

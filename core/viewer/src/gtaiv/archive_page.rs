@@ -222,7 +222,7 @@ impl ArchivePage {
     fn list(&mut self, ui: &mut Ui, shared: &mut Shared) {
         if self.img.is_none() {
             let rect = ui.available_rect_before_wrap();
-            return theme::empty_state(ui, rect, icon::ARCHIVE, "No archive open", "Open an .img of GTA IV, or drop it here.", "The archives of the game itself are encrypted and stay closed. Save them with OpenIV without encryption first.");
+            return theme::empty_state(ui, rect, icon::ARCHIVE, "No archive open", "Open an .img of GTA IV, or drop it here.", "The archives of the game itself are encrypted and stay closed. Save them without encryption with an archive program that uses your own game first.");
         }
         ui.horizontal(|ui| {
             for (i, (_, name)) in KINDS.iter().enumerate() {

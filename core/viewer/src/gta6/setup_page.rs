@@ -77,7 +77,7 @@ impl SetupPage {
         if let Some(path) = folder_row(ui, "Game folder", "Holds game_scarlett_master.exe and the .rpf archives. It is only read, never changed.", &now.game, problem.as_deref()) {
             set_game(shared, path);
         }
-        let hint = "The folder named mods of the program you start the game with, such as Darner, VIctory or VODKA. Rebuilt archives go into its folder rpf.";
+        let hint = "The folder named mods of the program you start the game with. Rebuilt archives go into its folder rpf.";
         if let Some(path) = folder_row(ui, "Mods folder", hint, &now.mods, now.mods_problem().as_deref()) {
             change(shared, |g| g.mods = path.to_string_lossy().into_owned());
         }

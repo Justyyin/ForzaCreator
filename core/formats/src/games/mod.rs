@@ -116,7 +116,7 @@ impl Game {
                 place: "Unpack it into the folder assettocorsa, or drag the .zip into the launcher you use.",
                 ending: "zip",
                 car: "A complete car: model (.kn5), collision, skins, menu entry and physics to start from.",
-                limits: "The physics are sensible values from the size of the car, not those of the real one. Engine sound needs FMOD Studio 1.08 or the sound of another car. Protected cars of others stay closed.",
+                limits: "The physics are sensible values from the size of the car, not those of the real one. The engine sound comes from a car of the game you choose. Protected cars of others stay closed.",
                 links: &[("Model files", "https://sites.google.com/site/hagn99/assettocorsa/modding/kn5-files")],
             },
             Self::AcRally => About {

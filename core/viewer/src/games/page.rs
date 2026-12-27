@@ -146,7 +146,7 @@ fn load(path: &Path) -> Result<Files, String> {
         return Err(too_large.into());
     } else if ["zip", "scs", "mcaddon", "mcpack", "mcworld"].iter().any(|e| kit::has_extension(path, e)) {
         if kit::has_extension(path, "scs") && read()?.starts_with(b"SCS#") {
-            return Err("This .scs is stored in the closed form of the game (HashFS). Unpack it with the free archive extractor of SCS first".into());
+            return Err("This .scs is stored in the closed form of the game (HashFS). Unpack it with the free archive extractor of the maker first".into());
         }
         let zip = Archive::open(path).map_err(fail)?;
         for e in zip.entries.iter().filter(|e| !e.name.ends_with('/')) {

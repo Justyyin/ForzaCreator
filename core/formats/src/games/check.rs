@@ -238,13 +238,13 @@ pub fn check(game: Game, files: &Files) -> Vec<Problem> {
                 }
             }
             for (name, _) in files {
-                let known = ["r6/", "bin/x64/plugins/", "archive/pc/mod/", "red4ext/", "mods/", "engine/", "wolvenkit/"].iter().any(|p| name.to_lowercase().starts_with(p));
+                let known = ["r6/", "bin/x64/plugins/", "archive/pc/mod/", "red4ext/", "mods/", "engine/", "archive_project/"].iter().any(|p| name.to_lowercase().starts_with(p));
                 if !known && !name.ends_with(".md") {
                     l.warn("Place the game does not read", name, "Mods belong into r6, archive/pc/mod, bin/x64/plugins, red4ext or mods", "Move the file");
                 }
             }
-            if files.iter().any(|f| f.0.starts_with("wolvenkit/")) {
-                l.warn("The model needs one more step", "wolvenkit", "The game reads .archive files, which need an archive editor", "Follow NEXT STEPS.md in this folder");
+            if files.iter().any(|f| f.0.starts_with("archive_project/")) {
+                l.warn("The model needs one more step", "archive_project", "The game reads .archive files, which need an archive editor", "Follow NEXT STEPS.md in this folder");
             }
         }
     }

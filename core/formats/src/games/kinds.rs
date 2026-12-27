@@ -621,7 +621,7 @@ fn raw_model(i: &Input) -> Result<(Made, String)> {
             objects.push((format!("submesh_{:02}_LOD_1", objects.len()), paint, g));
         }
     }
-    let source = format!("wolvenkit/{id}/source");
+    let source = format!("archive_project/{id}/source");
     m.add(format!("{source}/raw/{id}/{id}.glb"), cyber::glb(&objects, &car)?);
     Ok((m, source))
 }
@@ -629,7 +629,7 @@ fn raw_model(i: &Input) -> Result<(Made, String)> {
 fn cyber_object(i: &Input) -> Result<Made> {
     let (mut m, _) = raw_model(i)?;
     let id = &i.info.id;
-    m.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {}\n\n1. Make a project named `{id}` in WolvenKit and copy `source` into it.\n2. Add a mesh of a similar object of the game, move it to `{id}` and rename it to `{id}.mesh`.\n3. Import `raw/{id}/{id}.glb` over it. Every object is one submesh.\n4. Give the materials their textures. They are inside the `.glb`.\n5. Pack and install. Place the object with Object Spawner or Appearance Menu Mod.\n", i.info.title));
+    m.text(format!("archive_project/{id}/NEXT STEPS.md"), format!("# {}\n\n1. Make a project named `{id}` in the archive editor and copy `source` into it.\n2. Add a mesh of a similar object of the game, move it to `{id}` and rename it to `{id}.mesh`.\n3. Import `raw/{id}/{id}.glb` over it. Every object is one submesh.\n4. Give the materials their textures. They are inside the `.glb`.\n5. Pack and install. Place the object with Object Spawner or Appearance Menu Mod.\n", i.info.title));
     m.note("The model still has to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(m)
 }
@@ -641,7 +641,7 @@ fn cyber_clothes(i: &Input) -> Result<Made> {
     m.text(format!("{source}/resources/{id}.archive.xl"), format!("factories:\n  - {id}\\factory.csv\nlocalization:\n  onscreens:\n    en-us: {id}\\localization\\en-us.json\n"));
     m.text(format!("{source}/raw/{id}/factory.csv.txt"), format!("{id};{id}\\{id}_root.ent;true\n"));
     m.text(format!("{source}/raw/{id}/localization/en-us.json.txt"), pretty(&json!([{"femaleVariant": title, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_name")}, {"femaleVariant": i.info.about, "maleVariant": "", "primaryKey": "0", "secondaryKey": format!("{id}_text")}])));
-    m.text(format!("wolvenkit/{id}/NEXT STEPS.md"), format!("# {title}\n\nNeeds WolvenKit, TweakXL and ArchiveXL.\n\n1. Make a project named `{id}` in WolvenKit and copy `source` into it.\n2. Add a piece of clothing of the game that sits in the same place: mesh, `.app` and `.ent`. Move them to `{id}`; the root entity is `{id}_root.ent` with an appearance named `{id}_`.\n3. Import `raw/{id}/{id}.glb` over the mesh. Weights for the skeleton come from the piece of the game: transfer them in Blender first, or the clothing does not move with the body.\n4. Make `factory.csv` and `en-us.json` in WolvenKit with the texts beside the model.\n5. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.AddToInventory('Items.{id}', 1)\n```\n"));
+    m.text(format!("archive_project/{id}/NEXT STEPS.md"), format!("# {title}\n\nNeeds an archive editor, the loader for records and the loader for archives; https://wiki.redmodding.org has all three.\n\n1. Make a project named `{id}` in the archive editor and copy `source` into it.\n2. Add a piece of clothing of the game that sits in the same place: mesh, `.app` and `.ent`. Move them to `{id}`; the root entity is `{id}_root.ent` with an appearance named `{id}_`.\n3. Import `raw/{id}/{id}.glb` over the mesh. Weights for the skeleton come from the piece of the game: transfer them in Blender first, or the clothing does not move with the body.\n4. Make `factory.csv` and `en-us.json` in the archive editor with the texts beside the model.\n5. Pack and install. In the console of Cyber Engine Tweaks:\n\n```lua\nGame.AddToInventory('Items.{id}', 1)\n```\n"));
     m.note("The model still needs a skeleton and has to go into an archive. NEXT STEPS.md inside the mod says how");
     Ok(m)
 }
