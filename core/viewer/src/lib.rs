@@ -1,4 +1,4 @@
-//! Torqsmith: window, 3D view and command line. The `mac` and `linux` programs only add
+//! Torqsmith: window, 3D view and command line. The `mac`, `linux` and `windows` programs only add
 //! what differs between the systems, see [`Platform`].
 
 mod animation_page;
@@ -31,6 +31,7 @@ mod edit;
 mod neon_page;
 mod motion_panel;
 mod neon_panel;
+mod forza_mods;
 mod fxb_page;
 mod glass_page;
 mod gta6;
@@ -64,6 +65,7 @@ mod studio;
 mod stage;
 mod strings_page;
 mod swatch_page;
+mod system;
 mod theme;
 mod update;
 mod validator_page;
@@ -94,6 +96,7 @@ pub struct Platform {
 }
 
 pub fn run(platform: Platform) -> ExitCode {
+    system::use_console();
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let file = match cli::run(&arguments) {
         cli::Outcome::Exit(code) => return code,
@@ -102,13 +105,16 @@ pub fn run(platform: Platform) -> ExitCode {
     store::take_over();
     let viewport = egui::ViewportBuilder::default()
         .with_title(NAME)
-        .with_transparent(true)
+        .with_transparent(!cfg!(windows))
         .with_app_id("de.justyin-dev.torqsmith")
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([820.0, 520.0]);
     // The Mac's title bar is part of the app's own bar, as on Windows.
     let viewport = if cfg!(target_os = "macos") {
         viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false)
+    } else if cfg!(windows) {
+        // The app draws the title bar and its buttons itself, see `app::own_frame`.
+        viewport.with_decorations(false)
     } else {
         viewport
     };

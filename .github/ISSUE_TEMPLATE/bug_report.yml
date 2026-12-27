@@ -44,6 +44,7 @@ body:
       description: Where in the app does it happen?
       options:
         - Home
+        - Forza Mods
         - 3D Viewer
         - Carbin Editor
         - Lights Editor
@@ -77,6 +78,7 @@ body:
         - Forza Car Converter
         - Modding Tools
         - GTA 6 3D Viewer
+        - GTA 6 Car Studio
         - Auto Car
         - Part Editor
         - Archive Browser
@@ -102,6 +104,8 @@ body:
         - GTA 4 Handling & Data
         - San Andreas 3D Viewer
         - San Andreas Car Studio
+        - San Andreas Characters
+        - San Andreas Mod Manager
         - Model Converter
         - IMG Archives
         - TXD Textures
@@ -187,7 +191,7 @@ body:
     attributes:
       label: Torqsmith version
       description: It stands at the bottom left, next to Settings.
-      placeholder: 0.8.0
+      placeholder: 0.9.0
     validations:
       required: true
   - type: dropdown

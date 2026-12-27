@@ -301,11 +301,10 @@ pub fn with_pictures(glb: Vec<u8>, folder: &Path) -> Result<Vec<u8>> {
             let path = e?.path();
             if path.is_dir() {
                 folders.push(path);
-            } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("png")) {
-                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+            } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("png"))
+                && let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
                     pictures.insert(stem.to_ascii_lowercase(), path);
                 }
-            }
         }
     }
     let mut changed = false;

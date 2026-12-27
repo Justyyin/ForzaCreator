@@ -3,14 +3,15 @@
 <p align="center"><b>English</b> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a></p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/version-0.8.0-0a84ff?style=flat-square" alt="version 0.8.0">
+<img src="https://img.shields.io/badge/version-0.9.0-0a84ff?style=flat-square" alt="version 0.9.0">
 <img src="https://img.shields.io/badge/macOS-12%2B-48484c?style=flat-square&logo=apple&logoColor=white" alt="macOS 12%2B">
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-48484c?style=flat-square" alt="Windows 10 and 11">
 <img src="https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-48484c?style=flat-square&logo=linux&logoColor=white" alt="Linux x86__64 %7C ARM64">
 <img src="https://img.shields.io/badge/Rust-open%20source-48484c?style=flat-square&logo=rust&logoColor=white" alt="Rust open source">
 <a href="#credits-and-licenses"><img src="https://img.shields.io/badge/license-MIT%20%2B%20GPL%20%2B%20AGPL--48484c?style=flat-square" alt="license MIT %2B AGPL--3.0"></a>
 </p>
 
-<p align="center"><b><a href="https://github.com/Justyyin/Torqsmith/raw/main/MacOS%20Torqsmith/Torqsmith-macos.zip">Download for Mac</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/Torqsmith/releases">All versions</a></p>
+<p align="center"><b><a href="https://github.com/Justyyin/Torqsmith/raw/main/MacOS%20Torqsmith/Torqsmith-macos.zip">Download for Mac</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Windows%20Torqsmith/torqsmith-windows-x86_64.zip">Windows</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/Torqsmith/releases">All versions</a></p>
 
 Torqsmith is one app to look at, change and build mods. It started as the Rust rebuild of ForzaTech Studio EXT for the Forza games and now has menus of its own for **GTA 6, GTA 5 and FiveM, GTA 4, GTA San Andreas and MTA, Assetto Corsa, Assetto Corsa Rally, Assetto Corsa EVO, BeamNG.drive, ETS 2 and ATS, Minecraft, Garry's Mod, Arma 3, DayZ and Cyberpunk 2077**.
 
@@ -25,8 +26,8 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 
 | Start | Other games | Forza | Details |
 | :-- | :-- | :-- | :-- |
-| [Supported games](#supported-games) | [Overview](#mods-for-other-games) | [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
-| [New in 0.8.0](#new-in-080) | [Car studios](#car-studios) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
+| [Supported games](#supported-games) | [Overview](#mods-for-other-games) | [Forza Mods](#forza-mods) · [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
+| [New in 0.9.0](#new-in-090) | [Car studios](#car-studios) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
 | [Install](#install) | [From Forza to other games](#from-forza-to-other-games) | [Light Editor](#light-editor) · [Lamps and paints](#lamps-displays-and-paints) | [Shortcuts and command line](#shortcuts-and-command-line) |
 | [Your first mod](#your-first-mod) | [Mods pages](#mods-pages) | [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Known limits](#known-limits) |
 | [Questions](#questions) | [Every game in detail](#every-game-in-detail) | [Assistant](#assistant) · [Car database](#car-database-and-saves) · [All tools](#all-tools) | [For developers](#for-developers) · [Credits](#credits-and-licenses) |
@@ -36,10 +37,10 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 | Game | 3D viewer | Car studio | Car from Forza | Also |
 | :-- | :-- | :-- | :-- | :-- |
 | **Forza Horizon** 2 to 6, **Forza Motorsport** 5, 6, 7, 2023 | yes | yes | yes | all Forza tools below |
-| **GTA 6** | yes | parts and lamps | yes | archives, vehicles, characters, scripts, mod manager |
+| **GTA 6** | yes | yes | yes | archives, vehicles, characters, scripts, mod manager |
 | **GTA 5 and FiveM** | yes | yes | yes | textures, handling, finished FiveM resources |
 | **GTA 4** (PC) | yes | yes | yes | archives, textures, handling |
-| **GTA San Andreas and MTA** | yes | yes | yes | archives, textures, handling, MTA resources |
+| **GTA San Andreas and MTA** | yes | yes | yes | characters, archives, textures, handling, MTA resources, mod manager |
 | **Assetto Corsa** | yes | yes | yes | cars, skins, tracks, suits, apps, weathers |
 | **Assetto Corsa Rally** | no | liveries only | no | the game takes no new cars yet |
 | **Assetto Corsa EVO** | yes | yes | needs the SDK | packages open, change and pack |
@@ -51,18 +52,17 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 | **DayZ** | yes | yes | standing object | looks, clothes, objects, scripts |
 | **Cyberpunk 2077** | yes | yes | prepared | tweaks, scripts, console mods, clothes |
 
-## New in 0.8.0
-
-ForzaCreator is now **Torqsmith**. Settings, backups and notes are taken over.
+## New in 0.9.0
 
 | | |
 | :-- | :-- |
-| **Fifteen more games** | Menus of their own for GTA, Assetto Corsa, BeamNG.drive, the truck simulators, Minecraft, Garry's Mod, Arma 3, DayZ and Cyberpunk 2077. |
-| **Car studios** | Livery with your own pictures, paint, rims, textures, headlights and neon for the cars of these games. |
-| **Physics and sound** | Engine, gears, grip, damage, engine sound and exhaust smoke, or the values of a car of the game. |
-| **Car Converter** | A car of Forza becomes a mod for another game with one press, simplified, checked and packed. |
-| **3D viewer everywhere** | The same viewer with scenes, light and weather for every game. |
-| **Notes everywhere** | `Update.md` and `Error.md` for every mod of every game. |
+| **Windows** | The same app with the same look for Windows 10 and 11. |
+| **Forza Mods** | A page for every kind of Forza mod with steps and tools, and a comparison of a finished mod with the original. |
+| **GTA 6 Car Studio** | Paint any car, give it a livery and build the mod from it. |
+| **San Andreas** | Neon and an engine sound that follows the turns for the plain game, a character browser with new skins, and a mod manager for the game and for MTA servers. |
+| **Clearer menu** | Sections for Forza, Grand Theft Auto, more games and tools for all, with fewer entries on the first level. |
+
+New to Torqsmith? Version 0.8.0 brought fifteen more games, car studios, the car converter and the 3D viewer for all of them. **Coming from ForzaCreator 0.7.0 or older:** download this version once by hand, the old app does not find it under the new name. Settings and backups are taken over.
 
 The full list is in the [change log](core/viewer/assets/docs/changelogs.md).
 
@@ -93,6 +93,19 @@ The full list is in the [change log](core/viewer/assets/docs/changelogs.md).
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**Windows** · Windows 10 and 11, 64 bit
+
+1. Download [torqsmith-windows-x86_64.zip](https://github.com/Justyyin/Torqsmith/raw/main/Windows%20Torqsmith/torqsmith-windows-x86_64.zip) and unpack it.
+2. Put the folder where you like and start `Torqsmith.exe`.
+3. If SmartScreen warns, click *More info* and *Run anyway*. The program has no paid certificate.
+
+[More about the Windows version](Windows%20Torqsmith)
+
+</td>
+</tr>
 </table>
 
 Once a day the app asks GitHub for the latest version number. If there is a newer one, it asks you, checks the SHA-256 of the package and replaces itself. You can switch this off.
@@ -110,7 +123,7 @@ Once a day the app asks GitHub for the latest version number. If there is a newe
 *Settings > Help* explains every tool.
 
 > [!TIP]
-> Drop any file on the window and it opens in the right tool. Cmd+K (Ctrl+K on Linux) finds every tool and recent file.
+> Drop any file on the window and it opens in the right tool. Cmd+K (Ctrl+K on Windows and Linux) finds every tool and recent file.
 
 ## Mods for other games
 
@@ -126,7 +139,11 @@ Once a day the app asks GitHub for the latest version number. If there is a newe
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/pictures/studio-physics.png" alt="Physics, damage and sound"><br><b>Physics, damage and sound</b><br>Engine curve, gears, drive, weight, grip and damage, here for Arma 3</td>
-<td width="50%" valign="top"><img src="docs/pictures/studio-san-andreas.png" alt="San Andreas and MTA"><br><b>San Andreas and MTA</b><br>A converted car with its paint, and a finished MTA resource beside it</td>
+<td width="50%" valign="top"><img src="docs/pictures/studio-san-andreas.png" alt="San Andreas and MTA"><br><b>San Andreas and MTA</b><br>A converted car with neon. The plain game gets a script, MTA a finished resource</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/studio-gta6.png" alt="GTA 6"><br><b>GTA 6</b><br>Paint and livery on any car; the mod is built from it with your own copy of the game</td>
+<td width="50%" valign="top"><img src="docs/pictures/sa-mods.png" alt="Mod manager for San Andreas and MTA"><br><b>Mod manager for San Andreas and MTA</b><br>Check, install, order, switch off and remove, without changing files of the game</td>
 </tr>
 </table>
 
@@ -138,7 +155,7 @@ What each game takes:
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | GTA 5, FiveM | yes | closest one of the game | base car | yes | yes |
 | GTA 4 | line for `handling.dat` | base car | base car | no | no |
-| San Andreas | line for `handling.cfg` | game | game | no | no |
+| San Andreas | line for `handling.cfg` | yes, follows the turns ** | game | no | yes ** |
 | MTA | yes | yes, follows the turns | game | yes | yes |
 | Assetto Corsa | yes | from a car you choose | exhaust flames | yes * | yes * |
 | BeamNG.drive | yes | yes, sounds of the game | yes | yes | yes |
@@ -148,7 +165,9 @@ What each game takes:
 | Cyberpunk 2077 | driving, no damage | base car | base car | base car | no |
 | ETS 2, ATS, DayZ | car stands still | no | no | no | no |
 
-\* with the graphics extension most players use. GTA 6 has parts, lamps and Auto Car, but no car studio; driving stays that of the base car.
+\* with the graphics extension most players use. GTA 6: paint, livery, parts and lamps; driving, sound and wheels stay those of the base car.
+
+\*\* with a script that needs a loader for Lua scripts in the game. The engine of the game is still heard under it.
 
 ### From Forza to other games
 
@@ -183,7 +202,7 @@ It opens `.kn5`, `.dae`, `.pim`, `.p3d`, `.smd`, Bedrock geometry, `.yft`, `.ydr
 <details>
 <summary><b>GTA 6</b></summary>
 
-Vice City Studio is built in: *3D Viewer*, *Auto Car*, *Part Editor*, *Archive Browser*, *Vehicle Browser*, *Character Browser*, *File & Texture Editor*, *Scripts*, *Model Swap*, *Mod Manager* and *Setup*. It needs your own copy of the game, which is only read.
+*3D Viewer*, *Car Studio*, *Auto Car*, *Part Editor*, *Archive Browser*, *Vehicle Browser*, *Character Browser*, *File & Texture Editor*, *Scripts*, *Model Swap*, *Mod Manager* and *Setup*. They need your own copy of the game, which is only read. In the car studio you paint any car and give it a livery, and the mod is built from it on the most similar car of the game.
 
 </details>
 
@@ -204,7 +223,7 @@ Vice City Studio is built in: *3D Viewer*, *Auto Car*, *Part Editor*, *Archive B
 <details>
 <summary><b>GTA San Andreas and MTA</b></summary>
 
-*3D Viewer*, *Car Studio*, *Model Converter* for cars, objects, weapons and wheels, *IMG Archives*, *TXD Textures*, *Handling & Vehicles* and *MTA Resource*.
+*3D Viewer*, *Car Studio*, *Model Converter* for cars, objects, weapons and wheels, *IMG Archives*, *TXD Textures*, *Handling & Vehicles*, *Characters*, *MTA Resource* and *Mod Manager*. The character browser shows every person of the game in 3D and saves a new skin as a mod or an MTA resource. The mod manager works with the folder `modloader` of the game and with the resources of an MTA server; what you remove is kept.
 
 </details>
 
@@ -256,6 +275,14 @@ Arma 3: a car with damage of every part, sound, smoke, lights and neon, uniforms
 Tweaks, scripts, console mods, clothes, versions of weapons, and the parts and records of a car. The models still have to go into an `.archive` with another program; a list of the steps is in the mod.
 
 </details>
+
+## Forza Mods
+
+![Forza Mods](docs/pictures/forza-mods.png)
+
+The start for everything around Forza: 21 kinds of mods, each with its steps and the tools for it. A finished mod can be opened here too. Next to the original car you see which files are new, changed or missing, the check names problems with a solution, and both go into `Update.md` and `Error.md`.
+
+![Files of a mod compared with the original](docs/pictures/forza-mods-files.png)
 
 ## Projects and notes
 
@@ -452,7 +479,7 @@ The model formats are tested for Forza Motorsport 5, 6, 7 and 2023 and for Forza
 
 ## Shortcuts and command line
 
-Cmd+K (Ctrl+K on Linux) searches tools and files, F1 shows all shortcuts.
+Cmd+K (Ctrl+K on Windows and Linux) searches tools and files, F1 shows all shortcuts.
 
 ```text
 torqsmith [FILE]                         open the window
@@ -485,16 +512,18 @@ torqsmith --extract FOLDER FILE.zip      unpack a car archive
 - Auto Carbin chooses the part of a new model by its file name, so check it.
 - The Assistant follows the documentation of the three programs, but has not been tried with a real account yet.
 - The Conversion Tool cannot convert shaders. A material whose shader is missing in the target game is replaced by the most similar one there, and the log says so.
-- The Linux packages were built on a Mac and have not been started on a real Linux computer yet.
+- The Linux and Windows packages are built on a Mac. The tests also run on Linux and Windows computers of GitHub, but nobody has used the window on a real PC with these systems yet. Please tell how it goes.
+- The Windows program has no certificate, so SmartScreen warns before the first start. The window is not transparent there.
+- The scripts for San Andreas were run in a test with replaced game functions, not in the game. The character browser was tested with files made for that purpose.
 - The Mac app has no Apple certificate, so macOS asks before the first start.
 
 ## For developers
 
-The complete source code is in this repository: about 153,000 lines of Rust of its own and a small C++ bridge for animations. Nothing is loaded from elsewhere at run time and there are no closed parts.
+The complete source code is in this repository: about 155,000 lines of Rust of its own and a small C++ bridge for animations. Nothing is loaded from elsewhere at run time and there are no closed parts.
 
 ### Build it yourself
 
-You need [Rust](https://rustup.rs). On a Mac also the Xcode Command Line Tools, on Linux a C compiler.
+You need [Rust](https://rustup.rs). On a Mac also the Xcode Command Line Tools, on Linux a C compiler, on Windows the C++ build tools of Visual Studio.
 
 ```bash
 git clone https://github.com/Justyyin/Torqsmith.git
@@ -516,6 +545,12 @@ Linux:
 ./linux/build.sh
 ```
 
+Windows:
+
+```bash
+powershell -ExecutionPolicy Bypass -File windows/build.ps1
+```
+
 The result is in `dist`. Tests: `cargo test`. Without a window: `torqsmith --help`.
 
 ### How it fits together
@@ -523,6 +558,7 @@ The result is in `dist`. Tests: `cargo test`. Without a window: `torqsmith --hel
 ```mermaid
 flowchart LR
     mac["mac"] --> viewer
+    windows["windows"] --> viewer
     linux["linux"] --> viewer["core/viewer<br>window, pages, 3D view"]
     viewer --> formats["core/formats<br>file formats"]
     viewer --> gamedb["core/gamedb<br>car database"]
@@ -542,10 +578,10 @@ flowchart LR
 | `core/gta6` | The engine for GTA VI, with code of other projects in `vendor` (GPL-3.0) |
 | `core/acl` | Reads compressed animations (C++, MIT) |
 | `core/viewer` | Window, pages, 3D view, command line, help texts |
-| `mac`, `linux` | Small start programs with what differs between the systems, and the packaging |
+| `mac`, `linux`, `windows` | Small start programs with what differs between the systems, and the packaging |
 | `tools/reference` | Makes the test files with the original C# code |
 
-`mac` and `linux` use `core/viewer`, which uses the other parts. Never the other way round. That is why the formats can be used in other programs too.
+`mac`, `linux` and `windows` use `core/viewer`, which uses the other parts. Never the other way round. That is why the formats can be used in other programs too.
 
 </details>
 
@@ -580,6 +616,9 @@ flowchart LR
 | Conversion between games | `formats/src/convert.rs` |
 | Mods for other games | `formats/src/games`, `gtav`, `gtaiv`, `gtasa`, `viewer/src/games` |
 | Car studios, physics and lights | `viewer/src/studio`, `formats/src/games/drive.rs`, `sound.rs` |
+| Forza Mods | `viewer/src/forza_mods.rs` |
+| Mod manager for San Andreas and MTA | `viewer/src/gtasa/mods.rs` |
+| What differs between the systems | `viewer/src/system.rs` |
 | Updates | `viewer/src/update.rs` |
 
 </details>
@@ -610,16 +649,16 @@ flowchart LR
 cargo test --workspace
 ```
 
-More than 250 tests run without the game. The sample files in `core/formats/tests/data` contain no game data; the original C# program wrote them, and the tests compare both programs with each other.
+More than 1000 tests run without the game. The sample files in `core/formats/tests/data` contain no game data; the original C# program wrote them, and the tests compare both programs with each other.
 
 </details>
 
 ## Questions
 
 <details>
-<summary><b>Will there be a Windows version?</b></summary>
+<summary><b>Windows warns about an unknown publisher.</b></summary>
 
-It is being prepared. Until then there are packages for Mac and Linux.
+The program has no paid certificate. Click *More info* and *Run anyway*. You only do this once.
 
 </details>
 

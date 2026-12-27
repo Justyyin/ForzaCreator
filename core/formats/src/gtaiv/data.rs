@@ -131,7 +131,7 @@ impl Text {
             }
             let values: Vec<String> = spans.iter().map(|s| line[s.0..s.1].to_owned()).collect();
             // Special lines of boats and bikes begin with a sign and have other columns.
-            let name = if section.is_empty() && !values[0].starts_with(|c: char| c.is_alphanumeric()) { format!("Lines with {}", &values[0]) } else { section.clone() };
+            let name = if section.is_empty() && !values[0].starts_with(|c: char| c.is_alphanumeric()) { format!("Lines with {}", values[0]) } else { section.clone() };
             let at = out.iter().position(|t| t.section == name).unwrap_or_else(|| {
                 out.push(Table { section: name.clone(), columns: Vec::new(), rows: Vec::new() });
                 out.len() - 1

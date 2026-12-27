@@ -316,11 +316,10 @@ pub fn listed(game: &Path, work: &Path) -> Result<Vec<Listed>> {
     let index = scan::index_path(&work.join("index"), ARCHIVE);
     let kept = work.join("index").join(LIST);
     let made = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    if made(&kept) >= made(&index) {
-        if let Some(v) = std::fs::read(&kept).ok().and_then(|b| serde_json::from_slice::<Vec<Listed>>(&b).ok()) {
+    if made(&kept) >= made(&index)
+        && let Some(v) = std::fs::read(&kept).ok().and_then(|b| serde_json::from_slice::<Vec<Listed>>(&b).ok()) {
             return Ok(v);
         }
-    }
     let ix = scan::load_index(&index)?;
     let archive = game.join(ARCHIVE);
     let mut v: Vec<Listed> = ix

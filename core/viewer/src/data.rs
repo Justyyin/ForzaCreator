@@ -37,6 +37,7 @@ pub enum Page {
     InteriorPaint,
     RimPaint,
     GtaViewer,
+    GtaStudio,
     GtaAuto,
     GtaParts,
     GtaArchives,
@@ -54,6 +55,8 @@ pub enum Page {
     SaConvert,
     SaHandling,
     SaMta,
+    SaCharacters,
+    SaMods,
     VViewer,
     VStudio,
     VFiles,
@@ -96,6 +99,7 @@ pub enum Page {
     CyberViewer,
     CyberMods,
     CyberStudio,
+    ForzaMods,
     Project,
     Assistant,
     Bake,
@@ -164,6 +168,7 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::Livery, "Livery", icon::PAINT_BRUSH_BROAD, "Liveries and vinyl groups: open, draw and export them", "vinyl group livery paint logo design 3so c_group c_livery car sticker", true),
     tool(Page::StringTables, "String Tables", icon::FILE, "Text and names shown in game", "strings text names localization", true),
     tool(Page::GtaViewer, "GTA 6 3D Viewer", icon::CUBE, "The full 3D viewer for vehicles, characters and models of GTA VI", "gta vi 6 view model glb gltf scene light weather", true),
+    tool(Page::GtaStudio, "GTA 6 Car Studio", icon::PAINT_BUCKET, "Paint any car, give it a livery and build a GTA VI mod from it", "gta vi 6 paint livery car studio color picture forza", true),
     tool(Page::GtaAuto, "Auto Car", icon::MAGIC_WAND, "Any car becomes a finished GTA VI mod with one press", "gta vi 6 convert forza fivem nfs car automatic one click", true),
     tool(Page::GtaParts, "Part Editor", icon::WRENCH, "Move, change, take off and replace parts and lamps of a GTA VI vehicle", "gta vi 6 parts body kit bumper spoiler lamp", true),
     tool(Page::GtaArchives, "Archive Browser", icon::ARCHIVE, "Every file of GTA VI, archive by archive", "gta vi 6 rpf archive extract convert files", true),
@@ -176,6 +181,8 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::GtaSetup, "GTA 6 Setup", icon::FOLDER, "Folders of GTA VI, its mods and your projects", "gta vi 6 folder path game setup", true),
     tool(Page::SaViewer, "San Andreas 3D Viewer", icon::CUBE, "The full 3D viewer for models of San Andreas and MTA", "gta sa mta dff txd col view model scene light weather", true),
     tool(Page::SaStudio, "San Andreas Car Studio", icon::PAINT_BUCKET, "Paint, rims, cabin, glass, lamps, pictures and wheels of a car", "gta sa mta dff paint livery rims wheel interior glass lamp plate carbon chrome matte", true),
+    tool(Page::SaCharacters, "San Andreas Characters", icon::USER, "Every person of the game in 3D, and new skins as a mod", "gta sa mta ped skin character peds.ide", true),
+    tool(Page::SaMods, "San Andreas Mod Manager", icon::PACKAGE, "Check, install, order and remove mods of San Andreas and MTA", "gta sa mta install uninstall mod loader resource server", true),
     tool(Page::SaConvert, "Model Converter", icon::ARROWS_LEFT_RIGHT, "Any model becomes a .dff with textures and collision", "gta sa mta convert forza glb fbx obj dff txd col", true),
     tool(Page::SaArchives, "IMG Archives", icon::ARCHIVE, "Files of San Andreas: extract, replace, add and rebuild", "gta sa img gta3.img archive", true),
     tool(Page::SaTextures, "TXD Textures", icon::IMAGES, "Textures of San Andreas and MTA", "gta sa mta txd texture png", true),
@@ -223,6 +230,7 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::CyberViewer, "Cyberpunk 2077 3D Viewer", icon::CUBE, "The full 3D viewer for models of Cyberpunk 2077", "glb view model scene light weather", true),
     tool(Page::CyberMods, "Cyberpunk Mods", icon::ROBOT, "Tweaks, scripts, console mods and cars for Cyberpunk 2077", "redscript cet lua redmod archive", true),
     tool(Page::CyberStudio, "Cyberpunk Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels and driving of a car for Cyberpunk 2077", "redmod tweak livery paint rims neon headlight handling damage engine sound", true),
+    tool(Page::ForzaMods, "Forza Mods", icon::TOOLBOX, "Every kind of Forza mod step by step, and what a finished mod changes", "forza horizon motorsport mod make create guide compare original files check notes", true),
     tool(Page::Project, "Projects", icon::BRIEFCASE, "A whole mod in one file, built at the press of a button", "project mod build package fcproject workspace", true),
     tool(Page::Assistant, "Assistant", icon::CHAT_CIRCLE_DOTS, "Chat with Claude, Codex or Gemini, give them tasks and keep notes in Obsidian", "ai chat claude codex gemini obsidian vault notes task agent", true),
     tool(Page::Bake, "Texture Baker", icon::CUBE_FOCUS, "Normal map and shadows from a finer model", "bake normal map ao ambient occlusion high poly low poly", true),
@@ -272,7 +280,7 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
         return if livery { &[Page::Livery] } else { &[Page::Viewer] };
     }
     match path.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
-        Some("zip") => &[Page::Viewer, Page::Neon, Page::LampGlass, Page::LicensePlate, Page::DisplayLights, Page::InteriorPaint, Page::RimPaint, Page::Zip, Page::ModValidator, Page::Swatchbin, Page::Carbin, Page::Lights, Page::Bxml, Page::StringTables, Page::WheelMaker, Page::CarConverter],
+        Some("zip") => &[Page::Viewer, Page::Neon, Page::LampGlass, Page::LicensePlate, Page::DisplayLights, Page::InteriorPaint, Page::RimPaint, Page::Zip, Page::ModValidator, Page::Swatchbin, Page::Carbin, Page::Lights, Page::Bxml, Page::StringTables, Page::WheelMaker, Page::CarConverter, Page::ForzaMods],
         Some("modelbin") => &[Page::Viewer, Page::ModelbinEditor, Page::Conversion, Page::ModValidator, Page::Physics, Page::WheelMaker],
         Some("fcproject") => &[Page::Project],
         Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "webp") => &[Page::Batch, Page::Project],
@@ -333,25 +341,41 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
 pub const EXTENSIONS: &[&str] = &["zip", "minizip", "modelbin", "swatchbin", "dds", "bxml", "xml", "avpins", "str", "carbin", "bin", "fbx", "obj", "glb", "gltf", "materialbin", "fxb", "slt", "sqlite", "db", "3so", "fcproject", "png", "jpg", "jpeg", "tga", "bmp", "webp", "dff", "col", "txd", "img", "cfg", "ide", "yft", "ydr", "ydd", "ytd", "rpf", "meta", "wft", "wdr", "wdd", "wtd", "dat", "kn5", "dae", "pim", "p3d", "smd", "kspkg", "gma", "pbo", "scs", "mcaddon", "mcpack"];
 
 pub enum Nav {
+    /// Heading; what follows belongs to it until the next one
+    Section(&'static str),
     Item(Page),
     Group { title: &'static str, icon: &'static str, hint: &'static str, pages: &'static [Page] },
+}
+
+/// Sections that are folded until the user opens them
+pub const FOLDED: &[&str] = &["More games"];
+
+/// Name of a page inside a group of the menu, where the game stands above it already
+pub fn short_title(group: &str, page: Page) -> &'static str {
+    let title = page.tool().title;
+    let own = match title.strip_prefix(group).map(str::trim_start).filter(|t| !t.is_empty()) {
+        Some(rest) => rest,
+        None => title,
+    };
+    let ends = ["3D Viewer", "Car Studio", "Character Browser", "Mod Manager", " Mods"];
+    if page == Page::EvoStudio { "EVO Car Studio" } else { ends.iter().find(|e| own.ends_with(*e)).map_or(own, |e| e.trim_start()) }
 }
 
 pub const NAVIGATION: &[Nav] = &[
     Nav::Item(Page::Home),
     Nav::Item(Page::Project),
     Nav::Item(Page::Assistant),
+    Nav::Section("Forza"),
+    Nav::Item(Page::ForzaMods),
     Nav::Item(Page::Viewer),
-    Nav::Item(Page::Neon),
-    Nav::Item(Page::LampGlass),
-    Nav::Item(Page::LicensePlate),
-    Nav::Item(Page::DisplayLights),
-    Nav::Item(Page::InteriorPaint),
-    Nav::Item(Page::RimPaint),
+    Nav::Group {
+        title: "Lights & Paint",
+        icon: icon::LIGHTBULB_FILAMENT,
+        hint: "Lamps, displays, license plate, cabin and rims of a car",
+        pages: &[Page::Neon, Page::LampGlass, Page::LicensePlate, Page::DisplayLights, Page::InteriorPaint, Page::RimPaint],
+    },
     Nav::Item(Page::Livery),
     Nav::Item(Page::WheelMaker),
-    Nav::Item(Page::CarConverter),
-    Nav::Item(Page::ModdingTools),
     Nav::Group {
         title: "Car",
         icon: icon::CAR_PROFILE,
@@ -377,17 +401,25 @@ pub const NAVIGATION: &[Nav] = &[
         pages: &[Page::ModValidator, Page::Zip, Page::Batch, Page::Backups],
     },
     Nav::Group {
-        title: "Forza Mod Tool",
+        title: "Database & Saves",
         icon: icon::WRENCH,
-        hint: "The car database: cars, tables and updates",
+        hint: "The car database, saves and animations",
         pages: &[Page::DbCars, Page::DbBrowser, Page::DbMerge, Page::DbSave, Page::AnimationSwap],
     },
     Nav::Group {
+        title: "XML & Texts",
+        icon: icon::FILE_CODE,
+        hint: "Binary XML, car scenes and the texts of the game",
+        pages: &[Page::Bxml, Page::CarSceneXml, Page::StringTables],
+    },
+    Nav::Section("Grand Theft Auto"),
+    Nav::Group {
         title: "GTA 6",
         icon: icon::TREE_PALM,
-        hint: "Vice City Studio: look at, edit and build mods for GTA VI",
+        hint: "Look at, edit and build mods for GTA VI",
         pages: &[
             Page::GtaViewer,
+            Page::GtaStudio,
             Page::GtaAuto,
             Page::GtaParts,
             Page::GtaArchives,
@@ -416,8 +448,9 @@ pub const NAVIGATION: &[Nav] = &[
         title: "GTA San Andreas & MTA",
         icon: icon::ROAD_HORIZON,
         hint: "Cars, models, textures, archives and MTA resources",
-        pages: &[Page::SaViewer, Page::SaStudio, Page::SaConvert, Page::SaArchives, Page::SaTextures, Page::SaHandling, Page::SaMta],
+        pages: &[Page::SaViewer, Page::SaStudio, Page::SaConvert, Page::SaArchives, Page::SaTextures, Page::SaHandling, Page::SaCharacters, Page::SaMta, Page::SaMods],
     },
+    Nav::Section("More games"),
     Nav::Group {
         title: "Assetto Corsa",
         icon: icon::FLAG_CHECKERED,
@@ -431,9 +464,9 @@ pub const NAVIGATION: &[Nav] = &[
     Nav::Group { title: "Arma 3", icon: icon::CROSSHAIR, hint: "Cars, looks and scripts", pages: &[Page::ArmaViewer, Page::ArmaStudio, Page::ArmaMods] },
     Nav::Group { title: "DayZ", icon: icon::FIRST_AID_KIT, hint: "Looks, objects and scripts", pages: &[Page::DayzViewer, Page::DayzStudio, Page::DayzMods] },
     Nav::Group { title: "Cyberpunk 2077", icon: icon::ROBOT, hint: "Tweaks, scripts and cars", pages: &[Page::CyberViewer, Page::CyberStudio, Page::CyberMods] },
-    Nav::Item(Page::Bxml),
-    Nav::Item(Page::CarSceneXml),
-    Nav::Item(Page::StringTables),
+    Nav::Section("For all games"),
+    Nav::Item(Page::CarConverter),
+    Nav::Item(Page::ModdingTools),
     Nav::Item(Page::Update),
 ];
 
@@ -595,10 +628,16 @@ mod tests {
     fn every_menu_page_has_a_tool() {
         for entry in NAVIGATION {
             match entry {
+                Nav::Section(title) => assert!(!title.is_empty()),
                 Nav::Item(page) => assert!(!page.tool().title.is_empty()),
-                Nav::Group { pages, .. } => pages.iter().for_each(|p| assert!(!p.tool().title.is_empty())),
+                Nav::Group { title, pages, .. } => {
+                    let names: std::collections::HashSet<_> = pages.iter().map(|p| short_title(title, *p)).collect();
+                    assert!(names.len() == pages.len() && !names.contains(""), "{title}: {names:?}");
+                }
             }
         }
+        assert!(FOLDED.iter().all(|f| NAVIGATION.iter().any(|n| matches!(n, Nav::Section(s) if s == f))));
+        assert_eq!([short_title("GTA 5", Page::VViewer), short_title("Assetto Corsa", Page::AcRally)], ["3D Viewer", "Rally"]);
         assert!(IN_SETTINGS.iter().all(|p| p.tool().ready));
         assert_eq!(search("texture dds")[0].page, Page::Swatchbin);
         assert!(search("no such tool").is_empty());

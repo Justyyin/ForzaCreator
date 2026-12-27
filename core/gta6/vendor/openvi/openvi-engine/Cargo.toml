@@ -12,3 +12,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+
+# Code of another project, kept as it is
+[lints.clippy]
+all = { level = "allow", priority = -1 }

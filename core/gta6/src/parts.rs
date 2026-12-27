@@ -392,11 +392,10 @@ impl Model {
                 let Ok(m) = self.mesh(g) else { continue };
                 let mut count: HashMap<[i32; 2], usize> = HashMap::new();
                 for v in 0..m.pos.len() {
-                    if let (Some(c), Some(uv)) = (colours_of(&m, v), m.uv_at(v, 28)) {
-                        if c[3] <= 5 || is_panel(c[3]) {
+                    if let (Some(c), Some(uv)) = (colours_of(&m, v), m.uv_at(v, 28))
+                        && (c[3] <= 5 || is_panel(c[3])) {
                             *count.entry([(uv[0] * 512.0).round() as i32, (uv[1] * 512.0).round() as i32]).or_default() += 1;
                         }
-                    }
                 }
                 if let Some((at, _)) = count.into_iter().max_by_key(|x| (x.1, std::cmp::Reverse(x.0))) {
                     own.insert(g, [at[0] as f32 / 512.0, at[1] as f32 / 512.0]);
@@ -405,11 +404,10 @@ impl Model {
         }
         let mut places = own.clone();
         for (&g, skin) in skins {
-            if !places.contains_key(&g) {
-                if let Some(at) = own.iter().filter(|(o, _)| skins.get(o) == Some(skin)).min_by_key(|(o, _)| **o).map(|x| *x.1) {
+            if !places.contains_key(&g)
+                && let Some(at) = own.iter().filter(|(o, _)| skins.get(o) == Some(skin)).min_by_key(|(o, _)| **o).map(|x| *x.1) {
                     places.insert(g, at);
                 }
-            }
         }
         places
     }
@@ -1367,7 +1365,7 @@ fn plain_place(game: &Path, sheets: &[(bool, u64)]) -> Option<[f32; 2]> {
         }
     }
     let (i, &d) = far.iter().enumerate().max_by_key(|x| (*x.1, std::cmp::Reverse(x.0)))?;
-    (d >= 3).then(|| [((i % N) as f32 + 0.5) / N as f32, ((i / N) as f32 + 0.5) / N as f32])
+    (d >= 3).then_some([((i % N) as f32 + 0.5) / N as f32, ((i / N) as f32 + 0.5) / N as f32])
 }
 
 /// How much of UV set 29 a metre of a vehicle's body takes. All of the game's are laid out flat at this scale, whatever they are made of:
@@ -3606,7 +3604,7 @@ mod tests {
         assert_eq!(unfold(&pos, &up, &[0, 2, 1, 0, 3, 2], &mut idx), 0);
         // on its side it stays as it is
         let along = [[1.0, 0.0, 0.0]; 4];
-        assert_eq!(unfold(&pos, &along, &whole, &mut vec![0, 1, 2]), 0);
+        assert_eq!(unfold(&pos, &along, &whole, &mut [0, 1, 2]), 0);
     }
 
     /// What thinning leaves keeps its own normals where they still fit, and takes its faces' where they no longer do.

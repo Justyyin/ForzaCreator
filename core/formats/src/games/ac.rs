@@ -49,8 +49,8 @@ pub(super) fn model(car: &Car, info: &Info) -> Result<Kn5> {
     for p in car.paints.iter().filter(|p| p.kind != Kind::Paint) {
         if let Some(image) = p.picture.as_ref().and_then(|t| car.pictures.get(t)) {
             let name = format!("{}.dds", p.picture.as_ref().expect("has one"));
-            if !textures.contains_key(&name) {
-                textures.insert(name, dds_of(image)?);
+            if let std::collections::btree_map::Entry::Vacant(place) = textures.entry(name) {
+                place.insert(dds_of(image)?);
             }
         } else {
             let [r, g, b] = p.color;

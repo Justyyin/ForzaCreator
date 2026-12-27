@@ -8,6 +8,27 @@ pub const RPM: f32 = 3000.0;
 
 /// One second of the engine at [`RPM`] as a WAV that repeats
 pub fn engine(d: &Drive) -> Vec<u8> {
+    wav(&wave(d))
+}
+
+/// Loops at several speeds from idle to the redline, for games that cannot play a sound faster. Turns per minute and WAV
+pub fn loops(d: &Drive, count: usize) -> Vec<(f32, Vec<u8>)> {
+    let made = wave(d);
+    let (idle, red) = (d.idle.max(300.0), d.redline.max(d.idle.max(300.0) * 1.2));
+    (0..count).map(|i| {
+        let rpm = idle * (red / idle).powf(i as f32 / count.saturating_sub(1).max(1) as f32);
+        // The whole second is read faster or slower, so that both ends still meet.
+        let length = (made.len() as f32 * RPM / rpm).round().max(2.0) as usize;
+        let new: Vec<f32> = (0..length).map(|n| {
+            let at = n as f64 * made.len() as f64 / length as f64;
+            let (a, share) = (at as usize, at.fract() as f32);
+            made[a % made.len()] * (1.0 - share) + made[(a + 1) % made.len()] * share
+        }).collect();
+        (rpm, wav(&new))
+    }).collect()
+}
+
+fn wave(d: &Drive) -> Vec<f32> {
     let count = RATE as usize;
     let mut wave = vec![0.0f32; count];
     // Always the same noise, so that the same car makes the same file
@@ -45,7 +66,7 @@ pub fn engine(d: &Drive) -> Vec<u8> {
     }
     let middle = wave.iter().sum::<f32>() / count as f32;
     let most = wave.iter().map(|w| (w - middle).abs()).fold(0.01, f32::max);
-    wav(&wave.iter().map(|w| ((w - middle) / most * 1.4).tanh() * 0.88).collect::<Vec<_>>())
+    wave.iter().map(|w| ((w - middle) / most * 1.4).tanh() * 0.88).collect()
 }
 
 /// 16 bits, one channel, with marks for the loop at both ends
@@ -77,6 +98,15 @@ fn wav(wave: &[f32]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loops_cover_all_turns() {
+        let d = Drive::default();
+        let all = loops(&d, 6);
+        assert!((all[0].0 - d.idle).abs() < 1.0 && (all[5].0 - d.redline).abs() < 2.0);
+        // Slower turns take longer.
+        assert!(all.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1.len() > w[1].1.len()));
+    }
 
     #[test]
     fn loops_have_no_gap() {

@@ -27,6 +27,10 @@ jobs:
             build: ./linux/build.sh
             result: dist/*.tar.gz
             app: torqsmith-linux
+          - os: windows-latest
+            build: ./windows/build.sh
+            result: dist/*.zip
+            app: torqsmith-windows
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -43,11 +47,36 @@ jobs:
             target
           key: ${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Check
+        shell: bash
         run: cargo clippy --locked --all-targets -p ${{ matrix.app }} -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl -- -D warnings
       - name: Test
         run: cargo test --locked -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl
       - name: Build the app
+        shell: bash
         run: ${{ matrix.build }}
+      - name: Start the packages for Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist/pictures
+          unzip -q "Windows Torqsmith/torqsmith-windows-x86_64.zip" -d released
+          for exe in dist/torqsmith-windows-x86_64/Torqsmith.exe released/torqsmith-windows-x86_64/Torqsmith.exe; do
+            "$exe" --version | tee version.txt
+            grep -q "[0-9]" version.txt
+            "$exe" --info core/formats/tests/data/ref_fh6.modelbin
+          done
+      - name: Pictures of the pages on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          TORQSMITH_PICTURES: ${{ github.workspace }}/dist/pictures
+          TORQSMITH_SHOW: Home;ForzaMods;SaMods
+        run: cargo test --locked -p torqsmith-viewer whole_window
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Pictures-Windows
+          path: dist/pictures
       - uses: actions/upload-artifact@v4
         with:
           name: Torqsmith-${{ runner.os }}

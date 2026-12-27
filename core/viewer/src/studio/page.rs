@@ -697,7 +697,7 @@ impl StudioPage {
             if kit::command(ui, icon::ARROW_DOWN, "", "Behind", i > 0) {
                 act = Some(1);
             }
-            if kit::command(ui, icon::COPY, "Other side", "Puts a copy on the opposite side", layer.side < 2 || layer.side > 2) {
+            if kit::command(ui, icon::COPY, "Other side", "Puts a copy on the opposite side", layer.side != 2) {
                 act = Some(2);
             }
             if kit::command(ui, icon::TRASH, "Remove", "Takes the picture off", true) {

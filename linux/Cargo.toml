@@ -11,3 +11,6 @@ path = "src/main.rs"
 
 [dependencies]
 torqsmith-viewer.workspace = true
+
+[lints]
+workspace = true

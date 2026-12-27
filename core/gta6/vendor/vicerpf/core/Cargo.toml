@@ -22,3 +22,7 @@ memmap2 = "0.9.12"
 
 [dev-dependencies]
 aes = "0.8"
+
+# Code of another project, kept as it is
+[lints.clippy]
+all = { level = "allow", priority = -1 }

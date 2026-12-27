@@ -860,11 +860,10 @@ impl Grid {
                 }
             }
             // anything in a further ring is at least r cells away
-            if let Some((d2, _)) = best {
-                if d2.sqrt() <= r as f32 * CELL {
+            if let Some((d2, _)) = best
+                && d2.sqrt() <= r as f32 * CELL {
                     break;
                 }
-            }
         }
         best.map(|b| b.1)
     }

@@ -8,3 +8,6 @@ license.workspace = true
 [dependencies]
 fallible-iterator = "0.3.0"
 rusqlite = { version = "0.44.0", features = ["bundled", "backup", "hooks"] }
+
+[lints]
+workspace = true

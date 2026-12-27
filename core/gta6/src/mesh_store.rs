@@ -601,11 +601,10 @@ impl Mesh {
 
     /// Sets a vertex's number for the vehicle's paints, the last byte of its first colour (stream 24), where it has one.
     pub(crate) fn set_paint(&mut self, v: usize, paint: u8) {
-        if let Some(s) = self.streams.iter_mut().find(|s| s.slot == 24 && s.size == 4) {
-            if let Some(b) = s.data.get_mut(4 * v + 3) {
+        if let Some(s) = self.streams.iter_mut().find(|s| s.slot == 24 && s.size == 4)
+            && let Some(b) = s.data.get_mut(4 * v + 3) {
                 *b = paint;
             }
-        }
     }
 
     /// Adds a copy of vertex `v` (every stream) at `pos`.

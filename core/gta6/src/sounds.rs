@@ -336,7 +336,7 @@ fn spare_engines(
             let mine: BTreeSet<(u32, u32)> = all.iter().filter(|r| r.1.is_some()).map(|r| *r.0).collect();
             let fine = roles.len() == ROLES.len() && mine.iter().all(|r| !played.contains(r) && bank(r.0).is_some());
             let word = objects.references.iter().position(|r| r.0 == *h && kinds.contains(&r.1))?;
-            fine.then(|| (*h, mine, word as u32))
+            fine.then_some((*h, mine, word as u32))
         })
         .collect();
     found.sort_by_key(|f| f.0);
@@ -1732,7 +1732,7 @@ mod research_tables {
             let o = Objects::new(d.clone(), name == SOUNDS).unwrap();
             // how an object starts: its type byte and the words after
             let mut kinds: BTreeMap<u8, usize> = BTreeMap::new();
-            for (_, (from, _)) in o.at.iter() {
+            for (from, _) in o.at.values() {
                 *kinds.entry(d[*from]).or_default() += 1;
             }
             println!("  objects {} by type byte: {:?}", o.at.len(), kinds.iter().take(40).collect::<Vec<_>>());

@@ -86,7 +86,7 @@ pub fn build(reader: &Reader, game: &Path, look: &Look, out: &Path) -> Result<Va
     let (mut sized, mut coloured, mut lit, mut whitened) = (0, 0, 0, 0);
     for p in rules.particles.iter().filter(|p| p.name.starts_with(PREFIX)) {
         if tint.is_some() && p.texture_refs.iter().any(|(at, h)| *at == FLAME_SLOT && h == FLAME) {
-            let at = p.offset as usize + FLAME_SLOT as usize;
+            let at = p.offset + FLAME_SLOT as usize;
             d[at..at + 8].copy_from_slice(&WHITE_FLAME.to_le_bytes());
             whitened += 1;
         }

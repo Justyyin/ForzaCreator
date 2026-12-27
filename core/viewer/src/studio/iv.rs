@@ -3,7 +3,7 @@
 
 use super::{Area, Car, Design, Game, Part, Surface, patterns::Finish, v};
 use crate::kit;
-use torqsmith_formats::{gtaiv::{model, rsc::Resource, textures}, texture::Image};
+use torqsmith_formats::{gtaiv::{model, rsc::Resource, textures}};
 use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}, sync::Arc};
 
 pub struct Four;
@@ -148,6 +148,7 @@ pub fn own(path: &Path) -> Vec<(Resource, Vec<textures::Entry>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use torqsmith_formats::texture::Image;
 
     #[test]
     fn colors_become_lines() {

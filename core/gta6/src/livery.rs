@@ -974,7 +974,7 @@ fn save(x: Model, uses: Vec<u64>, before: usize, picture: Option<u64>, at: &Path
 pub fn build(reader: &Reader, game: &Path, plan: &Plan, out: &Path) -> Result<Value> {
     ensure!(!plan.entries.is_empty(), "no models");
     let hash = u64::from_str_radix(&plan.texture, 16).context("the texture is 16 hex digits")?;
-    ensure!(plan.texture_out.as_os_str().len() > 0, "no place for the picture (textureOut)");
+    ensure!(!plan.texture_out.as_os_str().is_empty(), "no place for the picture (textureOut)");
     let from = |entry: &str| plan.own.get(entry).map(|o| o.from.as_path());
     let (first, _) = Model::open_from(reader, game, &plan.entries[0], from(&plan.entries[0]))?;
     let f = frame(&first)?;

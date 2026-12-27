@@ -1,13 +1,13 @@
 //! Talks to the command line programs of Claude, Codex and Gemini that the user has installed. They use their own
 //! sign-in; this app neither asks for nor stores keys.
 
+use crate::system;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::mpsc::{Receiver, Sender, channel},
 };
 
@@ -39,6 +39,7 @@ impl Provider {
     /// Commands for the terminal: installing and signing in
     pub fn setup(self) -> [&'static str; 2] {
         match self {
+            Self::Claude if cfg!(windows) => ["irm https://claude.ai/install.ps1 | iex", "claude auth login"],
             Self::Claude => ["curl -fsSL https://claude.ai/install.sh | bash", "claude auth login"],
             Self::Codex => ["npm install -g @openai/codex", "codex login"],
             Self::Gemini => ["npm install -g @google/gemini-cli", "gemini"],
@@ -55,10 +56,13 @@ impl Provider {
 
 /// Places where such programs are installed. Apps started from the desktop do not know the PATH of the terminal.
 fn folders() -> Vec<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let home = system::home();
     let mut all: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     let own = [".local/bin", ".npm-global/bin", ".volta/bin", ".bun/bin", ".cargo/bin", ".asdf/shims", ".local/share/mise/shims"];
     all.extend(own.map(|p| home.join(p)));
+    if cfg!(windows) {
+        all.extend(["AppData/Roaming/npm", "AppData/Local/pnpm", "scoop/shims"].map(|p| home.join(p)));
+    }
     all.extend(["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin", "/opt/local/bin", "/usr/bin", "/bin", "/snap/bin"].map(PathBuf::from));
     let mut nodes: Vec<PathBuf> = std::fs::read_dir(home.join(".nvm/versions/node")).into_iter().flatten().flatten().map(|e| e.path().join("bin")).collect();
     nodes.sort();
@@ -69,7 +73,9 @@ fn folders() -> Vec<PathBuf> {
 }
 
 pub fn find(provider: Provider) -> Option<PathBuf> {
-    folders().into_iter().map(|f| f.join(provider.program())).find(|p| p.is_file())
+    // On Windows npm puts a script for other systems beside the one that can be started.
+    let endings: &[&str] = if cfg!(windows) { &[".exe", ".cmd"] } else { &[""] };
+    folders().into_iter().flat_map(|f| endings.iter().map(move |e| f.join(format!("{}{e}", provider.program())))).find(|p| p.is_file())
 }
 
 /// What a program reports while it works
@@ -245,13 +251,15 @@ impl Run {
         if !request.folder.is_dir() {
             return Err("The working folder does not exist.".into());
         }
-        let mut command = Command::new(request.program);
+        let mut command = system::command(request.program);
         command.args(arguments(request)).current_dir(request.folder);
         if let Ok(path) = std::env::join_paths(folders()) {
             command.env("PATH", path);
         }
         // A group of its own, so that Stop also ends what the program has started.
-        command.process_group(0).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let name = request.provider.name();
         let mut child = command.spawn().map_err(|e| format!("{name} could not be started: {e}"))?;
         let (Some(mut input), Some(output), Some(errors)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else {
@@ -306,7 +314,16 @@ impl Run {
 
     pub fn stop(&self) {
         if !self.over {
-            let _ = Command::new("/bin/kill").args(["-TERM", "--", &format!("-{}", self.group)]).stderr(Stdio::null()).status();
+            let mut command = if cfg!(windows) {
+                let mut c = system::command(system::tool("taskkill"));
+                c.args(["/T", "/F", "/PID", &self.group.to_string()]);
+                c
+            } else {
+                let mut c = system::command("/bin/kill");
+                c.args(["-TERM", "--", &format!("-{}", self.group)]);
+                c
+            };
+            let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
         }
     }
 }
@@ -320,6 +337,7 @@ impl Drop for Run {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::{os::unix::fs::PermissionsExt, time::{Duration, Instant}};
 
     #[test]
@@ -352,6 +370,7 @@ mod tests {
         assert_eq!(gemini, [session("c"), Event::Text("Yes".into(), true)]);
     }
 
+    #[cfg(unix)]
     /// A small script takes the place of the program.
     fn script(name: &str, text: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("fc-assistant-{}-{name}", std::process::id()));
@@ -361,6 +380,7 @@ mod tests {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         path
     }
+    #[cfg(unix)]
     fn all(run: &mut Run) -> Vec<Event> {
         let (start, mut out) = (Instant::now(), Vec::new());
         while out.last() != Some(&Event::End) {
@@ -373,6 +393,7 @@ mod tests {
         out
     }
 
+    #[cfg(unix)]
     #[test]
     fn programs_are_started_and_stopped() {
         let request = |program, write| Request { provider: Provider::Claude, program, folder: Path::new("/"), model: "", session: Some("s1"), write, text: "Hello" };

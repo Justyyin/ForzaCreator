@@ -1,14 +1,19 @@
 //! Pages for GTA San Andreas and MTA. Everything is read and written here; no program of others is needed.
 
 mod archive_page;
+mod characters_page;
 mod convert_page;
 mod handling_page;
+mod mods;
+mod mods_page;
 mod mta_page;
 mod textures_page;
 
 pub use archive_page::ArchivePage;
+pub use characters_page::CharactersPage;
 pub use convert_page::ConvertPage;
 pub use handling_page::HandlingPage;
+pub use mods_page::ModsPage;
 pub use mta_page::MtaPage;
 pub use textures_page::TexturesPage;
 

@@ -242,7 +242,7 @@ pub fn write(car: &Car, design: &Design, folder: &Path) -> Result<Vec<PathBuf>, 
     Ok(out)
 }
 
-/// Handling for the game, and a resource for MTA with sound and lights
+/// Handling, sound and neon for the game, and a resource for MTA with the same and headlights
 fn drive(car: &Car, design: &Design, folder: &Path, made: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     use torqsmith_formats::games::{drive::line_sa, sound};
     let d = &design.drive;
@@ -263,7 +263,12 @@ fn drive(car: &Car, design: &Design, folder: &Path, made: &[PathBuf]) -> Result<
     if let Some(txd) = txd {
         all.push((place.join("car.txd"), copy(&txd)?));
     }
+    // The same sound and neon for the game itself
+    let (low, high) = car.bounds();
+    let script = torqsmith_formats::gtasa::moon::car(model, &stem.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>(), d, [(high.x - low.x) / 2.0, (high.z - low.z) / 2.0]);
+    all.extend(script.into_iter().map(|(name, data)| (folder.join("moonloader").join(name), data)));
     for (path, data) in &all {
+        std::fs::create_dir_all(path.parent().expect("has one")).map_err(|e| e.to_string())?;
         kit::write_file(path, data)?;
     }
     Ok(all.into_iter().map(|f| f.0).collect())
@@ -283,7 +288,7 @@ impl Game for SanAndreas {
         true
     }
     fn drives(&self) -> &'static str {
-        "The game gets a line for handling.cfg. MTA gets a resource in the folder mta with handling, the engine sound with its turns, headlights and neon. Dents and smoke are made by the game; plain San Andreas has no neon."
+        "The game gets a line for handling.cfg, and a script in the folder moonloader with neon and the engine sound; it needs a loader for Lua scripts in the game, and the game's own engine is still heard under it. MTA gets a resource in the folder mta with handling, engine sound, headlights and neon. Dents and smoke are made by the game."
     }
     fn read(&self, path: &Path, extra: &[PathBuf]) -> Result<Car, String> {
         read(path, extra)

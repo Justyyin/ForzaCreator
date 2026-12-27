@@ -67,7 +67,7 @@ pub fn apart(glb: &Path, out: &Path) -> Result<Value> {
         taken.insert(name);
     }
     use rayon::prelude::*;
-    files.par_iter().try_for_each(|(file, m)| -> Result<()> { Ok(crate::write_whole(file, &one(&theirs, blob, beside, m)?)?) })?;
+    files.par_iter().try_for_each(|(file, m)| -> Result<()> { crate::write_whole(file, &one(&theirs, blob, beside, m)?) })?;
     Ok(json!({
         "models": files.iter().map(|(f, m)| json!({ "file": f, "name": m.name })).collect::<Vec<_>>(),
         "places": places.iter().map(|(m, at)| json!({ "model": m, "at": at })).collect::<Vec<_>>(),

@@ -205,7 +205,9 @@ const BUNDLED: Option<&[u8]> = Some(FONT);
 const BUNDLED: Option<&[u8]> = None;
 
 /// Fonts with Chinese, Japanese and Korean characters.
-const OTHER_SCRIPTS: [&str; 5] = [
+const OTHER_SCRIPTS: [&str; 7] = [
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\malgun.ttf",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",

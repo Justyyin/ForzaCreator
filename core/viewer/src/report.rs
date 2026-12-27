@@ -23,8 +23,8 @@ pub fn time_text() -> String {
 
 /// The name of the user is part of most paths and does not belong into a report.
 fn without_home(text: &str) -> String {
-    match std::env::var("HOME") {
-        Ok(home) if home.len() > 1 => text.replace(home.trim_end_matches('/'), "~"),
+    match crate::system::home().to_str() {
+        Some(home) if home.len() > 1 => text.replace(home.trim_end_matches(['/', '\\']), "~"),
         _ => text.to_owned(),
     }
 }
@@ -114,7 +114,7 @@ pub fn poll(ctx: &egui::Context, shared: &mut Shared) {
         return;
     }
     shared.report = None;
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let home = crate::system::home();
     let folder = Some(home.join("Downloads")).filter(|d| d.is_dir()).unwrap_or(home);
     match create(shared, &folder, picture.as_deref()) {
         Ok(path) => shared.saved(&path),

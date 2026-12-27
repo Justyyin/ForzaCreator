@@ -372,7 +372,7 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
             theme::combo(ui, "highlight", 200.0, &mut s.highlight, &options);
         });
         if advanced {
-            setting(ui, icon::GRAPHICS_CARD, "Renderer", "Chosen by the system: Metal on a Mac, Vulkan or OpenGL on Linux.", |ui| {
+            setting(ui, icon::GRAPHICS_CARD, "Renderer", "Chosen by the system: Metal on a Mac, DirectX 12 or Vulkan on Windows, Vulkan or OpenGL on Linux.", |ui| {
                 ui.label(shared.graphics.clone());
             });
         }
@@ -867,7 +867,7 @@ pub fn not_ready(ui: &mut Ui, page: Page) {
             ui,
             rect,
             tool.icon,
-            "Not available on Mac and Linux yet",
+            "Not available yet",
             "This tool of the Windows version is still being rebuilt.",
             "The Help page already describes what it does.",
         );
@@ -877,6 +877,7 @@ pub fn not_ready(ui: &mut Ui, page: Page) {
 /// Pages of a menu group, for the bar at the top.
 pub fn all_pages() -> impl Iterator<Item = Page> {
     let menu = NAVIGATION.iter().flat_map(|n| match n {
+        Nav::Section(_) => [].iter().copied(),
         Nav::Item(page) => std::slice::from_ref(page).iter().copied(),
         Nav::Group { pages, .. } => pages.iter().copied(),
     });

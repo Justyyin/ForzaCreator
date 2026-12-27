@@ -278,11 +278,10 @@ pub fn forza_places(xml: &str) -> Vec<Shine> {
             };
             let name = of("<Name ", "value")?.to_ascii_lowercase();
             let kind = if name.starts_with("carlocator_exhaust") { "exhaust" } else if name == "carlocator_enginesmoke" { "overheat" } else { return None };
-            if let (Some(id), Some(stock)) = (of("<UpgradeInfo ", "PartId"), of("<UpgradeInfo ", "ParentUpgradeId")) {
-                if id != "-1" && id != stock {
+            if let (Some(id), Some(stock)) = (of("<UpgradeInfo ", "PartId"), of("<UpgradeInfo ", "ParentUpgradeId"))
+                && id != "-1" && id != stock {
                     return None;
                 }
-            }
             let row = |r: usize| -> Option<[f32; 3]> {
                 let mut v = [0.0f32; 3];
                 for (k, v) in v.iter_mut().enumerate() {

@@ -23,3 +23,17 @@ unsafe-libopus = "0.2"
 symphonia = { version = "0.5.4", default-features = false, features = ["aac", "aiff", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tga", "bmp"] }
 crc32fast = "1"
+
+# The engine works on tables of numbers: counting loops and many values at once are its way.
+[lints.clippy]
+approx_constant = "allow"
+chunks_exact_to_as_chunks = "allow"
+if_same_then_else = "allow"
+manual_checked_ops = "allow"
+needless_range_loop = "allow"
+needless_update = "allow"
+neg_cmp_op_on_partial_ord = "allow"
+single_match = "allow"
+some_filter = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"

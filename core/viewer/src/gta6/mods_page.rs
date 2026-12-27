@@ -208,7 +208,7 @@ impl ModsPage {
                         out = Some(row.name.clone());
                     }
                 });
-                theme::separator(ui);
+                ui.separator();
             }
         });
         if let Some(name) = out {

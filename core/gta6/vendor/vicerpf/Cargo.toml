@@ -21,3 +21,7 @@ bcpack-rs = { git = "https://github.com/Ahmet-Dedeler/bcpack-rs", rev = "c23cf5c
 block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
 memmap2 = "0.9"
 roxmltree = "0.21.2"
+
+# Code of another project, kept as it is
+[lints.clippy]
+all = { level = "allow", priority = -1 }

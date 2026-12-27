@@ -350,11 +350,10 @@ impl World {
             let part = |s: u32| ((h >> s) & 255) * 150 / 255 + 90;
             part(0) | part(8) << 8 | part(16) << 16 | 0xFF00_0000
         };
-        if let Some(edits) = edits {
-            if let Some(changed) = self.layers().shape(matches!(kind, ShapeKind::Navigation), offset, &edits, of)? {
+        if let Some(edits) = edits
+            && let Some(changed) = self.layers().shape(matches!(kind, ShapeKind::Navigation), offset, &edits, of)? {
                 return Ok(changed);
             }
-        }
         let scan = ovf::index_cache::load(&self.work.join("index"), kind.archive())?;
         let entry = scan.entries.iter().find(|e| e.off == offset).context("no such piece")?;
         let resource = Resource::load_sys(&self.game.join(kind.archive()), entry)?;
@@ -1020,7 +1019,7 @@ fn view_glb(glb: &[u8], beside: &Path, shown: &[Shown]) -> Result<Vec<u8>> {
         "materials": materials, "textures": every("textures").map(|t| json!({ "source": t["source"] })).collect::<Vec<_>>(), "images": images,
         "accessors": accessors, "bufferViews": views, "buffers": [{ "byteLength": bin.len() }],
     });
-    Ok(pack_glb(&json, &bin)?)
+    pack_glb(&json, &bin)
 }
 
 /// A .glb of these chunks.

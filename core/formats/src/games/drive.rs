@@ -572,7 +572,7 @@ mod tests {
         let line = line_sa("car", &d);
         assert_eq!(line.split(' ').skip(1).collect::<Vec<_>>(), sa.lines().nth(1).unwrap().split(' ').skip(1).collect::<Vec<_>>());
         assert_eq!(line_sa("car", &Drive { mass: 2000.0, ..d }).split(' ').nth(1), Some("2000.0"));
-        let iv = format!("ADMIRAL 1600.0 10.0 85 0.0 0.0 -0.1 0.0 5 0.14 1.0 147.0 0.22 0.65 0.3 35.0 1.15 0.97 1.22 0.14 0.12 0.47 2.0 1.2 1.8 0.12 -0.11 0.0 0.5 0.28 1.0 1.0 1.0 25000 440010 0 0");
+        let iv = String::from("ADMIRAL 1600.0 10.0 85 0.0 0.0 -0.1 0.0 5 0.14 1.0 147.0 0.22 0.65 0.3 35.0 1.15 0.97 1.22 0.14 0.12 0.47 2.0 1.2 1.8 0.12 -0.11 0.0 0.5 0.28 1.0 1.0 1.0 25000 440010 0 0");
         let d = take(&vec![("handling.dat".into(), iv.clone().into_bytes())], "ADMIRAL").unwrap();
         assert_eq!(line_iv("admiral", &d).unwrap(), iv);
         assert!(line_iv("x", &Drive::default()).is_none());

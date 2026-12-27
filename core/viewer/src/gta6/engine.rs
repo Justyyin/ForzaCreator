@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::{
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -34,7 +34,7 @@ pub struct Gta {
 
 impl Default for Gta {
     fn default() -> Self {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        let home = crate::system::home();
         let text = |p: PathBuf| p.to_string_lossy().into_owned();
         Self {
             game: String::new(),
@@ -181,7 +181,7 @@ fn progress_text(line: &str) -> Option<String> {
     let p = value.get("progress")?;
     let phase = p["phase"].as_str().unwrap_or("Working");
     let (done, total) = (p["done"].as_u64().unwrap_or(0), p["total"].as_u64().unwrap_or(0));
-    Some(if total > 0 { format!("{phase} ({}%)", done.min(total) * 100 / total) } else { phase.into() })
+    Some((done.min(total) * 100).checked_div(total).map_or_else(|| phase.into(), |percent| format!("{phase} ({percent}%)")))
 }
 
 impl Runner {
@@ -202,7 +202,7 @@ impl Runner {
         unpack_names()?;
         let program = std::env::var_os("TORQSMITH_ENGINE").map(PathBuf::from);
         let program = program.map_or_else(|| std::env::current_exe().map_err(|e| e.to_string()), Ok)?;
-        let mut command = Command::new(program);
+        let mut command = crate::system::command(program);
         command.arg(if engine == Engine::Core { "--gta6-core" } else { "--gta6-archives" });
         command.args(arguments).env("VICERPF_NAMES", names_file()).env("XDG_DATA_HOME", folder());
         command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());

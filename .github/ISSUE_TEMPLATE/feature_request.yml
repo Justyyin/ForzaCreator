@@ -8,7 +8,7 @@ body:
       value: |
         Ideas are welcome, small ones too. One idea per request, please.
 
-        These will not be added: a Windows version, a mod manager, and decryption or keys of the games.
+        These will not be added: decryption or keys of the games.
   - type: checkboxes
     id: checks
     attributes:
@@ -37,6 +37,7 @@ body:
         - A new tool
         - The whole app
         - Home
+        - Forza Mods
         - 3D Viewer
         - Carbin Editor
         - Lights Editor
@@ -70,6 +71,7 @@ body:
         - Forza Car Converter
         - Modding Tools
         - GTA 6 3D Viewer
+        - GTA 6 Car Studio
         - Auto Car
         - Part Editor
         - Archive Browser
@@ -95,6 +97,8 @@ body:
         - GTA 4 Handling & Data
         - San Andreas 3D Viewer
         - San Andreas Car Studio
+        - San Andreas Characters
+        - San Andreas Mod Manager
         - Model Converter
         - IMG Archives
         - TXD Textures

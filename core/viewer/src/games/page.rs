@@ -954,10 +954,8 @@ impl GamePage {
             }
             Preview::Model(materials, textures) => {
                 ui.horizontal(|ui| {
-                    for (page, symbol, text) in [(Page::AcStudio, icon::PAINT_BUCKET, "Open in the studio")] {
-                        if kit::command(ui, symbol, text, "As it was saved last", self.root.is_some() && self.saved.contains_key(&name)) && let Some(root) = &self.root {
-                            shared.open_in(page, root.join(&name));
-                        }
+                    if kit::command(ui, icon::PAINT_BUCKET, "Open in the studio", "As it was saved last", self.root.is_some() && self.saved.contains_key(&name)) && let Some(root) = &self.root {
+                        shared.open_in(Page::AcStudio, root.join(&name));
                     }
                 });
                 ScrollArea::vertical().id_salt("model").auto_shrink(false).show(ui, |ui| {

@@ -71,7 +71,7 @@ pub fn repair(game: Game, info: &Info, files: &mut Files) -> Vec<String> {
                 made.text("addon.json", serde_json::json!({"title": info.title, "type": "tool", "tags": ["fun"], "ignore": ["*.md"]}).to_string());
                 done.push("addon.json was missing and is written".into());
             }
-            small_letters(files, &mut done, |n| super::gmod::taken(n));
+            small_letters(files, &mut done, super::gmod::taken);
         }
         Game::Minecraft => {
             let packs: BTreeSet<(String, bool)> = files.iter().filter_map(|f| f.0.split_once("/data/").map(|p| (p.0.to_owned(), true)).or_else(|| f.0.split_once("/assets/").map(|p| (p.0.to_owned(), false)))).filter(|p| !p.0.contains('/')).collect();

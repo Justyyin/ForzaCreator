@@ -103,7 +103,7 @@ fn braces(text: &str) -> Option<(usize, char)> {
             '\n' => { line += 1; quoted = false; }
             '"' => quoted = !quoted,
             '/' if !quoted && chars.peek() == Some(&'/') => while chars.peek().is_some_and(|n| *n != '\n') { chars.next(); },
-            '/' if !quoted && chars.peek() == Some(&'*') => { let mut b = ' '; for n in chars.by_ref() { if n == '\n' { line += 1; } if b == '*' && n == '/' { break; } b = n; } }
+            '/' if !quoted && chars.peek() == Some(&'*') => { let mut b = ' '; for n in chars.by_ref() { if n == '\n' { line += 1; } let end = b == '*' && n == '/'; b = n; if end { break; } } }
             '{' | '(' | '[' if !quoted => open.push((line, c)),
             '}' | ')' | ']' if !quoted => {
                 let want = match c { '}' => '{', ')' => '(', _ => '[' };

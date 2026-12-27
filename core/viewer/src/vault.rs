@@ -8,7 +8,6 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    process::Command,
     sync::OnceLock,
     time::{Duration, SystemTime},
 };
@@ -21,11 +20,7 @@ const MARKS: [&str; 2] = ["<!-- tasks -->", "<!-- end of tasks -->"];
 /// Date and time where the user is
 pub fn local_time(seconds: u64) -> (String, String) {
     static OFFSET: OnceLock<i64> = OnceLock::new();
-    let offset = *OFFSET.get_or_init(|| {
-        let text = Command::new("/bin/date").arg("+%z").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
-        let number: i64 = text.parse().unwrap_or(0);
-        (number / 100 * 60 + number % 100) * 60
-    });
+    let offset = *OFFSET.get_or_init(crate::system::clock_offset);
     let time = SystemTime::UNIX_EPOCH + Duration::from_secs(seconds.saturating_add_signed(offset));
     let (y, m, d, h, min, _) = civil_time(time);
     (format!("{y}-{m:02}-{d:02}"), format!("{h:02}:{min:02}"))
@@ -33,8 +28,8 @@ pub fn local_time(seconds: u64) -> (String, String) {
 
 /// Vaults Obsidian knows
 pub fn known() -> Vec<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    let files = ["Library/Application Support/obsidian", ".config/obsidian", ".var/app/md.obsidian.Obsidian/config/obsidian", "snap/obsidian/current/.config/obsidian"];
+    let home = crate::system::home();
+    let files = ["AppData/Roaming/obsidian", "Library/Application Support/obsidian", ".config/obsidian", ".var/app/md.obsidian.Obsidian/config/obsidian", "snap/obsidian/current/.config/obsidian"];
     let mut found: Vec<PathBuf> = files.iter().filter_map(|f| fs::read_to_string(home.join(f).join("obsidian.json")).ok()).flat_map(|t| listed(&t)).collect();
     found.retain(|p| p.is_dir());
     found

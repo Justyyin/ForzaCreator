@@ -24,6 +24,8 @@ pub struct Settings {
     pub transparency: f32,
     /// "Expanded", "Compact" or "Top"
     pub navigation: String,
+    /// Sections of the menu that are folded
+    pub folded: Vec<String>,
     /// "Compact", "Full" or "Hidden"
     pub status_display: String,
     pub advanced: bool,
@@ -72,6 +74,7 @@ impl Default for Settings {
             // Only the Mac blurs what lies behind; without that, text gets hard to read sooner.
             transparency: if cfg!(target_os = "macos") { 0.35 } else { 0.05 },
             navigation: "Expanded".into(),
+            folded: crate::data::FOLDED.iter().map(|s| (*s).to_owned()).collect(),
             status_display: "Compact".into(),
             advanced: false,
             highlight: "outline".into(),
@@ -120,12 +123,7 @@ fn folder_of(name: &str) -> PathBuf {
     if let Some(path) = std::env::var_os("TORQSMITH_DATA_DIR") {
         return path.into();
     }
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    if cfg!(target_os = "macos") {
-        return home.join("Library/Application Support").join(name);
-    }
-    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    config.unwrap_or_else(|| home.join(".config")).join(name)
+    crate::system::settings().join(name)
 }
 
 pub fn file() -> PathBuf {
@@ -232,7 +230,7 @@ pub fn detect_game(id: &str) -> Option<PathBuf> {
         "FM2023" => &["ForzaMotorsport", "Forza Motorsport"],
         _ => return None,
     };
-    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let home = crate::system::home();
     let mut roots: Vec<PathBuf> = [
         ".local/share/Steam",
         ".steam/steam",
@@ -241,18 +239,22 @@ pub fn detect_game(id: &str) -> Option<PathBuf> {
     ]
     .iter()
     .map(|p| home.join(p))
+    .chain(cfg!(windows).then(|| PathBuf::from(r"C:\Program Files (x86)\Steam")))
     .collect();
     // Further Steam libraries, for example on other drives
     for root in roots.clone() {
         let text = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
         roots.extend(text.lines().filter_map(|l| {
             let mut parts = l.split('"').skip(1).step_by(2);
-            (parts.next()? == "path").then(|| parts.next().map(PathBuf::from)).flatten()
+            (parts.next()? == "path").then(|| parts.next().map(|p| PathBuf::from(p.replace(r"\\", r"\")))).flatten()
         }));
     }
     let folders = roots.into_iter().map(|r| r.join("steamapps/common")).chain([home.join("Games"), home.join("XboxGames")]);
+    // The Xbox app has a folder of its own on every drive.
+    let drives = ('C'..='Z').filter(|_| cfg!(windows)).flat_map(|d| names.iter().map(move |n| PathBuf::from(format!(r"{d}:\XboxGames\{n}\Content"))));
     folders
         .flat_map(|f| names.iter().map(move |n| f.join(n)))
+        .chain(drives)
         .find_map(|p| check_game(id, &p).ok())
 }
 

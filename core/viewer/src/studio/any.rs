@@ -17,6 +17,8 @@ use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::Arc};
 pub enum Any {
     Game(Goal),
     Gta(Target),
+    /// GTA VI: the car goes to Auto Car
+    Vice,
 }
 
 const CARS: &[&str] = &["zip", "carbin", "modelbin", "glb", "gltf", "fbx", "obj", "dff", "yft", "wft", "kn5", "dae", "pim", "p3d", "smd"];
@@ -145,6 +147,7 @@ impl Any {
             Self::Game(g) => car_source::most(g),
             Self::Gta(Target::Five) => 150_000,
             Self::Gta(Target::Four) => 60_000,
+            Self::Vice => 400_000,
         }
     }
 }
@@ -164,6 +167,7 @@ impl Game for Any {
             Self::Game(g) => g.about().title,
             Self::Gta(Target::Five) => "GTA 5 and FiveM",
             Self::Gta(Target::Four) => "GTA 4",
+            Self::Vice => "GTA 6",
         }
     }
     fn hint(&self) -> &'static str {
@@ -178,20 +182,21 @@ impl Game for Any {
     fn extra(&self) -> Extra {
         match self {
             Self::Gta(t) => Extra { name: "Base car", hint: "A car of the game with its textures beside it. It gives skeleton, collision, doors, lamps and damage", ends: if *t == Target::Five { &["yft"] } else { &["wft"] } },
-            Self::Game(_) => Extra { name: "", hint: "", ends: &[] },
+            Self::Game(_) | Self::Vice => Extra { name: "", hint: "", ends: &[] },
         }
     }
     fn makes_mods(&self) -> bool {
         true
     }
     fn moves(&self) -> bool {
-        !matches!(self, Self::Game(Goal::Truck | Goal::DayZ | Goal::AcRally))
+        !matches!(self, Self::Vice | Self::Game(Goal::Truck | Goal::DayZ | Goal::AcRally))
     }
     fn drives(&self) -> &'static str {
         match self {
             Self::Game(g) => drives(*g),
             Self::Gta(Target::Five) => "Handling with damage, the sound of a fitting engine, headlight color and neon are written into the resource. Skeleton, doors, dents, exhaust and smoke come from the base car.",
             Self::Gta(Target::Four) => "The handling is written as a line for handling.dat; choose that file of your game below. Doors, dents, sound and smoke come from the base car. The game has no neon.",
+            Self::Vice => "The car takes the place of the most similar car of the game. How it drives, breaks and sounds, and its wheels, come from that car; its values can be changed in the File & Texture Editor. A body color you choose and a livery are put on as a picture.",
         }
     }
     fn read(&self, path: &Path, _extra: &[PathBuf]) -> Result<Car, String> {
@@ -216,6 +221,7 @@ impl Game for Any {
                 kit::write_file(&folder.join(format!("{}.{end}", info.id)), &data)?;
                 out
             }
+            Self::Vice => vice(car, design, made, &info.id, folder)?,
             Self::Gta(t) => {
                 let base = extra.iter().find(|e| self.extra().ends.iter().any(|x| kit::has_extension(e, x))).ok_or("Choose a car of the game with Base car first. It gives skeleton, collision and damage")?;
                 auto_car::build(*t, made, base, &info.id, &info.title, folder)?
@@ -224,6 +230,50 @@ impl Game for Any {
         first(&mut files);
         Ok(files)
     }
+}
+
+/// Writes the designed car as a model and builds the mod for GTA VI from it.
+fn vice(car: &Car, design: &Design, mut made: plain::Car, id: &str, folder: &Path) -> Result<Vec<PathBuf>, String> {
+    use crate::gta6::{Gta, cars, engine::Runner};
+    let finishes = recolor(car, design, &mut made);
+    let objects: Vec<(String, usize, Geometry)> = made.meshes().into_iter().map(|((part, paint), g)| (part.to_owned(), paint, g)).collect();
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let model = folder.join(format!("{id}.glb"));
+    kit::write_file(&model, &games::cyber::glb(&objects, &made).map_err(|e| e.to_string())?)?;
+    if let Some(problem) = Gta::now().problem() {
+        return Err(format!("The painted car is saved as {id}.glb, but the mod was not built: {problem}. Your own copy of GTA VI is needed; set it up under GTA 6 Setup, or open the .glb in Auto Car later"));
+    }
+    let order = cars::Order { path: model.clone(), name: id.into(), donor: None, fit: "wheels".into(), turns: 0, finishes, install: false };
+    let report = cars::auto(&Runner::default(), &order)?;
+    let mut out = vec![model];
+    let mut text = format!("Mod folder: {}\n\n", report.folder.display());
+    report.done.iter().for_each(|d| text += &format!("- {d}\n"));
+    report.problems.iter().for_each(|(what, help)| text += &format!("- PROBLEM: {what}\n  Solution: {help}\n"));
+    let note = folder.join(format!("{id}_result.md"));
+    kit::write_file(&note, text.as_bytes())?;
+    out.push(note);
+    Ok(out)
+}
+
+/// The game chooses the color of its paint, so a color of the studio goes on as a picture. Gives the finishes that are known.
+fn recolor(car: &Car, design: &Design, made: &mut plain::Car) -> BTreeMap<String, String> {
+    for (i, (old, new)) in car.surfaces.iter().zip(&design.surfaces).enumerate() {
+        if let Some(paint) = made.paints.get_mut(i) && paint.kind == Kind::Paint && old.color != new.color {
+            let name = format!("color_{:02x}{:02x}{:02x}", new.color[0], new.color[1], new.color[2]);
+            made.pictures.entry(name.clone()).or_insert_with(|| Image { width: 4, height: 4, rgba: [new.color[0], new.color[1], new.color[2], 255].repeat(16) });
+            (paint.kind, paint.picture, paint.color) = (Kind::Coat, Some(name), [255; 3]);
+        }
+    }
+    let known = |p: &Paint| match p.kind {
+        Kind::Paint => Some("paint"),
+        Kind::Coat if p.picture.is_some() => Some("livery"),
+        Kind::Glass => Some("glass"),
+        Kind::Chrome => Some("chrome"),
+        Kind::Metal => Some("metal"),
+        Kind::Rubber => Some("rubber"),
+        _ => None,
+    };
+    made.paints.iter().filter_map(|p| Some((p.name.clone(), known(p)?.to_owned()))).collect()
 }
 
 /// What a game takes over of the values
@@ -283,6 +333,30 @@ mod tests {
     }
 
     #[test]
+    fn vice_gets_a_model_with_the_paint() {
+        let folder = std::env::temp_dir().join(format!("torqsmith-any-vice-{}", std::process::id()));
+        let path = super::super::sa::sample(&folder);
+        let game = Any::Vice;
+        let car = game.read(&path, &[]).unwrap();
+        let mut design = car.design();
+        design.info = names(&path);
+        let body = car.surfaces.iter().position(|s| s.area == Area::Body).unwrap();
+        design.surfaces[body].color = [10, 200, 30];
+        let mut made = to(&car, &design);
+        let finishes = recolor(&car, &design, &mut made);
+        assert_eq!(finishes[&made.paints[body].name], "livery");
+        assert_eq!(made.pictures["color_0ac81e"].rgba[..4], [10, 200, 30, 255]);
+        // Without the game the model is there, and the message says what is missing.
+        let result = game.write(&car, &design, &[], &folder.join("out"));
+        let model = folder.join("out").join(format!("{}.glb", design.info.id));
+        assert!(result.unwrap_err().contains("was not built") && model.is_file());
+        // The engine reads the same materials from it.
+        let loaded = crate::gta6::load_gltf(&model).unwrap();
+        assert!(!loaded.scene.models.is_empty());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn gta_gets_lights_and_values() {
         let folder = std::env::temp_dir().join(format!("torqsmith-any-gta-{}", std::process::id()));
         let path = super::super::sa::sample(&folder);
@@ -312,6 +386,7 @@ mod tests {
         let find = |end: &str| out.iter().find(|p| p.to_string_lossy().ends_with(end)).unwrap().clone();
         assert!(text(find("_handling.txt")).contains("1717.0") && text(find("client.lua")).contains("{1, 2, 3}") && text(find("server.lua")).contains("1717"));
         assert!(std::fs::read(find("engine.wav")).unwrap().starts_with(b"RIFF"));
+        assert!(text(find("moonloader/sample.lua")).contains("{1, 2, 3}") && find("moonloader/sample/6.wav").is_file());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

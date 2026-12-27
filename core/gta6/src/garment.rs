@@ -980,8 +980,8 @@ fn lay_open(m: &mut Made, shade: &[[u8; 3]]) {
             *list = from.iter().map(|f| list[f.0].clone()).collect();
         }
     }
-    (pick(&mut m.pos, &from), pick(&mut m.nrm, &from), pick(&mut m.uv, &from), pick(&mut m.material, &from), pick(&mut m.limb, &from));
-    (pick(&mut m.back, &from), pick(&mut m.lay, &from), pick(&mut m.ends, &from));
+    pick(&mut m.pos, &from); pick(&mut m.nrm, &from); pick(&mut m.uv, &from); pick(&mut m.material, &from); pick(&mut m.limb, &from);
+    pick(&mut m.back, &from); pick(&mut m.lay, &from); pick(&mut m.ends, &from);
     m.under = from.iter().map(|f| f.1).collect();
     m.below = [false, true].map(|back| {
         let edge = |under: bool, first: f32, more: fn(f32, f32) -> f32| (0..m.pos.len()).filter(|&v| m.back[v] == back && m.under[v] == under).map(|v| m.lay[v][2]).fold(first, more);
@@ -1190,7 +1190,7 @@ fn paint(m: &mut Made, shade: &[[u8; 3]], want: usize) {
         let (c, back) = (number[&of[i / 3]], behind[i / 3]);
         *v = *to.entry((*v, c, back)).or_insert_with(|| {
             let o = *v as usize;
-            (pos.push(m.pos[o]), nrm.push(m.nrm[o]), uv.push(m.uv[o]), lim.push(m.limb[o]), m.material.push(c), m.back.push(back));
+            pos.push(m.pos[o]); nrm.push(m.nrm[o]); uv.push(m.uv[o]); lim.push(m.limb[o]); m.material.push(c); m.back.push(back);
             ends.extend(m.ends.get(o).cloned());
             pos.len() as u32 - 1
         });

@@ -89,7 +89,7 @@ pub fn read(path: &Path) -> Result<Car, String> {
                 Some(want)
             });
             missing += usize::from(texture.is_none() && look.color.is_none());
-            let color = look.color.map_or(if texture.is_some() { [1.0; 4] } else { [0.45, 0.45, 0.47, 1.0] }, |c| c);
+            let color = look.color.unwrap_or(if texture.is_some() { [1.0; 4] } else { [0.45, 0.45, 0.47, 1.0] });
             let glass = color[3] < 0.95 || material.to_lowercase().contains("glass");
             let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u8;
             car.surfaces.push(Surface { name: material.clone(), area: if glass { Area::Glass } else { Area::Other }, color: [byte(color[0]), byte(color[1]), byte(color[2])], alpha: if glass { byte(color[3].min(0.6)) } else { 255 }, texture: texture.filter(|_| !glass), finish: Finish::Stock, slot: None });

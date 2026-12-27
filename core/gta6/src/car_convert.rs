@@ -497,13 +497,12 @@ fn orient(parts: &mut [Part], extra: Option<u32>) -> Orientation {
         front_from = "unknown";
     }
     let mut o = Orientation { quarter_turns: turns % 4, front_from: front_from.into(), along_x };
-    if let Some(e) = extra {
-        if e % 4 != 0 {
+    if let Some(e) = extra
+        && e % 4 != 0 {
             rotate_z(parts, e);
             o.quarter_turns = (o.quarter_turns + e) % 4;
             o.front_from = format!("{front_from}, then {} quarter turn(s) asked", e % 4);
         }
-    }
     o
 }
 
@@ -755,8 +754,8 @@ fn load_and_fit(model: &Path, donor: Option<&Donor>, opt: &Options) -> Result<Fi
         p.pos.iter_mut().for_each(|v| *v = tf(*v));
         p.nrm.iter_mut().for_each(|n| *n = normalize(std::array::from_fn(|a| n[a] / scale[a])));
     }
-    if let Some(d) = donor {
-        if let Some(nb) = bbox(parts.iter().filter(|p| p.kind != Kind::Wheel).flat_map(|p| p.pos.iter())) {
+    if let Some(d) = donor
+        && let Some(nb) = bbox(parts.iter().filter(|p| p.kind != Kind::Wheel).flat_map(|p| p.pos.iter())) {
             // either way: a body past the donor's has no collision there, one short of it leaves the donor's collision where
             // nothing is drawn
             // not upwards, where it is an antenna
@@ -769,7 +768,6 @@ fn load_and_fit(model: &Path, donor: Option<&Donor>, opt: &Options) -> Result<Fi
                 warnings.push(format!("The body ends {:.0} cm inside the game car's, so it bumps into things a little early.", short * 100.0));
             }
         }
-    }
     let wheels_after = wheels.map(|w| w.map(|x| Wheel { centre: tf(x.centre), radius: x.radius * scale[2] }));
     // where the model has only rims, what its arches leave room for
     let arch_tyre = if tyres { None } else { wheels_after.and_then(|w| wheels::tyre_by_arches(&parts, &w)) };

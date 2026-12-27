@@ -172,6 +172,26 @@ pub fn set_vehicle(text: &mut Text, vehicle: &Vehicle) {
     text.lines[vehicle.line] = v.join(", ");
 }
 
+/// A person of `peds.ide`
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Ped {
+    pub id: u32,
+    pub model: String,
+    pub textures: String,
+    /// CIVMALE, COP, GANG1 …
+    pub kind: String,
+}
+
+pub fn peds(text: &Text) -> Vec<Ped> {
+    section(text, "peds")
+        .filter_map(|(_, l)| {
+            let v = values(l);
+            let get = |i: usize| v.get(i).cloned().unwrap_or_default();
+            Some(Ped { id: get(0).parse().ok()?, model: get(1), textures: get(2), kind: get(3) }).filter(|p| !p.model.is_empty())
+        })
+        .collect()
+}
+
 /// Colors of `carcols.dat`
 pub fn colors(text: &Text) -> Vec<(usize, [u8; 3])> {
     section(text, "col")

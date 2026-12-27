@@ -169,8 +169,12 @@ impl Database {
         let copy = std::env::temp_dir().join(format!("torqsmith-db-{}-{number}.sqlite", std::process::id()));
         std::fs::copy(path, &copy)?;
         let mut permissions = std::fs::metadata(&copy)?.permissions();
+        // The file of the game may be read-only; the copy must not be.
         #[cfg(unix)]
         std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o600);
+        #[cfg(not(unix))]
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
         std::fs::set_permissions(&copy, permissions)?;
         let connection = Connection::open(&copy)?;
         // The game's files are not always consistent in this respect.

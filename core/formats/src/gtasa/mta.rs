@@ -227,6 +227,7 @@ pub fn car_scripts(model: u32, d: &crate::games::drive::Drive) -> (String, Strin
     let server = format!("-- Values of driving and damage for model {model}\nlocal MODEL = {model}\nlocal VALUES = {{\n{handling}}}\nlocal function set()\n    for _, value in ipairs(VALUES) do setModelHandling(MODEL, value[1], value[2]) end\nend\naddEventHandler('onResourceStart', resourceRoot, set)\naddEventHandler('onResourceStop', resourceRoot, function() setModelHandling(MODEL) end)\n");
     let speeds = d.speeds().iter().map(|s| format!("{s:.0}")).collect::<Vec<_>>().join(", ");
     let neon = l.neon.map_or_else(|| "nil".to_owned(), |c| format!("{{{}, {}, {}}}", c[0], c[1], c[2]));
+    let head = format!("{}, {}, {}", l.head[0], l.head[1], l.head[2]);
     let client = format!(r#"-- Engine sound with its turns, headlights and neon for model {model}
 local MODEL, TOPS, IDLE, RED = {model}, {{{speeds}}}, {idle:.0}, {red:.0}
 local NEON, CHANGING = {neon}, {changing}
@@ -294,7 +295,7 @@ end)
 local function quiet() setWorldSoundEnabled(7, next(cars) == nil) setWorldSoundEnabled(8, next(cars) == nil) end
 setTimer(quiet, 500, 0)
 addEventHandler('onClientResourceStop', resourceRoot, function() setWorldSoundEnabled(7, true) setWorldSoundEnabled(8, true) end)
-"#, idle = d.idle, red = d.redline, changing = l.changing, head = format!("{}, {}, {}", l.head[0], l.head[1], l.head[2]), made = crate::games::sound::RPM);
+"#, idle = d.idle, red = d.redline, changing = l.changing, made = crate::games::sound::RPM);
     (client, server)
 }
 

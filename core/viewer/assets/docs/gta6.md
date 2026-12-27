@@ -1,6 +1,6 @@
 # GTA 6
 
-These pages are Vice City Studio inside Torqsmith. They need your own copy of GTA VI.
+These pages need your own copy of GTA VI.
 
 ## Start
 
@@ -12,6 +12,7 @@ The keys of the archives are read from the program of your own copy while the ap
 ## Pages
 
 - **GTA 6 3D Viewer**: vehicles, characters and models with scenes, light and weather.
+- **GTA 6 Car Studio**: paint any car and put pictures on it. Save car writes a `.glb` and builds the mod from it, on the most similar car of the game. A color you choose is put on as a picture, because the game picks the color of its own paint. Wheels, driving and sound come from the car of the game.
 - **Auto Car**: any car becomes a finished mod with one press. A car of the game is the base; its driving values stay.
 - **Part Editor**: moves, changes, removes and replaces parts and lamps of a vehicle.
 - **Archive Browser**: every file, archive by archive.

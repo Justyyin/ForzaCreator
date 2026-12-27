@@ -1,12 +1,11 @@
 //! Updates: asks GitHub for a newer release, loads it after the user agreed, checks it and replaces the app.
 
-use crate::{data, kit::Job, store};
+use crate::{data, kit::Job, store, system};
 use eframe::egui;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
-    process::Command,
     time::{Duration, UNIX_EPOCH},
 };
 
@@ -35,7 +34,13 @@ pub struct Package {
 
 /// Name of the package in a release for the system this program was built for
 fn package_name() -> String {
-    if cfg!(target_os = "macos") { "Torqsmith-macos.zip".into() } else { format!("torqsmith-linux-{}.tar.gz", std::env::consts::ARCH) }
+    if cfg!(target_os = "macos") {
+        "Torqsmith-macos.zip".into()
+    } else if cfg!(windows) {
+        format!("torqsmith-windows-{}.zip", std::env::consts::ARCH)
+    } else {
+        format!("torqsmith-linux-{}.tar.gz", std::env::consts::ARCH)
+    }
 }
 
 /// "v1.2.3" as numbers
@@ -61,10 +66,10 @@ fn read_release(answer: &Value, package: &str) -> Result<Release, String> {
     Ok(Release { version: version.trim_start_matches(['v', 'V']).into(), notes: answer["body"].as_str().unwrap_or("").into(), package })
 }
 
-/// `curl` is part of macOS and nearly every Linux.
+/// `curl` is part of macOS, Windows and nearly every Linux.
 fn curl(arguments: &[&str]) -> Result<Vec<u8>, String> {
     let secure = ["-fsSL", "--proto", "=https", "--proto-redir", "=https"];
-    let output = Command::new("curl").args(secure).args(arguments).output().map_err(|e| format!("curl could not be started: {e}"))?;
+    let output = system::command(system::tool("curl")).args(secure).args(arguments).output().map_err(|e| format!("curl could not be started: {e}"))?;
     match output.status.code() {
         Some(0) => Ok(output.stdout),
         Some(22) => Err("No published release was found on GitHub yet.".into()),
@@ -80,7 +85,7 @@ fn ask() -> Result<Release, String> {
 
 // ---------------------------------------------------------------- installing
 
-/// What gets replaced: the app bundle on a Mac, the program file on Linux
+/// What gets replaced: the app bundle on a Mac, the program file elsewhere
 fn installed() -> Result<PathBuf, String> {
     let program = std::env::current_exe().and_then(|p| p.canonicalize()).map_err(|e| e.to_string())?;
     if !cfg!(target_os = "macos") {
@@ -105,7 +110,7 @@ fn check(file: &Path, package: &Package) -> Result<(), String> {
 }
 
 fn run(program: &str, arguments: &[&std::ffi::OsStr]) -> Result<(), String> {
-    let output = Command::new(program).args(arguments).output().map_err(|e| format!("{program}: {e}"))?;
+    let output = system::command(program).args(arguments).output().map_err(|e| format!("{program}: {e}"))?;
     if output.status.success() { Ok(()) } else { Err(format!("{program}: {}", String::from_utf8_lossy(&output.stderr).trim())) }
 }
 
@@ -113,7 +118,12 @@ fn run(program: &str, arguments: &[&std::ffi::OsStr]) -> Result<(), String> {
 fn replace(archive: &Path, target: &Path, work: &Path) -> Result<(), String> {
     let unpacked = work.join("new");
     std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
-    let new = if archive.extension().is_some_and(|e| e == "zip") {
+    let folder = || archive.file_name().unwrap_or_default().to_string_lossy().trim_end_matches(".tar.gz").trim_end_matches(".zip").to_owned();
+    let new = if cfg!(windows) {
+        // The tar of Windows reads ZIP files as well.
+        run(&system::tool("tar").to_string_lossy(), &["-xf".as_ref(), archive.as_ref(), "-C".as_ref(), unpacked.as_ref()])?;
+        unpacked.join(folder()).join("Torqsmith.exe")
+    } else if archive.extension().is_some_and(|e| e == "zip") {
         run("/usr/bin/ditto", &["-x".as_ref(), "-k".as_ref(), archive.as_ref(), unpacked.as_ref()])?;
         let app = unpacked.join("Torqsmith.app");
         if !app.join("Contents/MacOS/torqsmith").is_file() {
@@ -123,18 +133,28 @@ fn replace(archive: &Path, target: &Path, work: &Path) -> Result<(), String> {
         app
     } else {
         run("tar", &["-xzf".as_ref(), archive.as_ref(), "-C".as_ref(), unpacked.as_ref()])?;
-        let folder = archive.file_name().unwrap_or_default().to_string_lossy().trim_end_matches(".tar.gz").to_owned();
-        unpacked.join(folder).join("torqsmith")
+        unpacked.join(folder()).join("torqsmith")
     };
     if !new.exists() {
         return Err("The package does not contain the program.".into());
     }
+    // Windows lets a running program be renamed, but not deleted: `clean` does that at the next start.
     let old = work.join("old");
     std::fs::rename(target, &old).map_err(|e| format!("The installed version could not be replaced: {e}"))?;
     std::fs::rename(&new, target).map_err(|e| {
         let _ = std::fs::rename(&old, target);
         format!("The new version could not be put in place: {e}")
     })
+}
+
+/// Removes what the last update could not delete while the old version was running.
+fn clean() {
+    let Some(parent) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_owned)) else { return };
+    for entry in std::fs::read_dir(parent).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(".torqsmith-update-") {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 /// Loads, checks and installs. Returns what has to be started afterwards.
@@ -180,6 +200,9 @@ pub struct Updater {
 impl Updater {
     /// Once a day, when the user has not switched it off
     pub fn check_on_start(&mut self, ctx: &egui::Context, settings: &mut store::Settings) {
+        if cfg!(windows) {
+            clean();
+        }
         let now = UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
         if settings.check_updates && now.saturating_sub(settings.update_checked) > Duration::from_hours(20).as_secs() {
             settings.update_checked = now;
@@ -229,9 +252,9 @@ impl Updater {
     pub fn restart(&self, ctx: &egui::Context) {
         let State::Ready(path) = &self.state else { return };
         let started = if cfg!(target_os = "macos") {
-            Command::new("/usr/bin/open").arg("-n").arg(path).spawn()
+            system::command("/usr/bin/open").arg("-n").arg(path).spawn()
         } else {
-            Command::new(path).spawn()
+            system::command(path).spawn()
         };
         if started.is_ok() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -270,6 +293,7 @@ mod tests {
         assert!(read_release(&serde_json::json!({"message": "Not Found"}), "a.zip").is_err());
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn packages_replace_the_program_only_when_complete() {
         let folder = std::env::temp_dir().join(format!("torqsmith-update-{}", std::process::id()));

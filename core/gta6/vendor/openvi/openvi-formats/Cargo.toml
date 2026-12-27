@@ -27,3 +27,7 @@ fixtures = ["dep:flate2"]
 
 [dev-dependencies]
 flate2 = "1"
+
+# Code of another project, kept as it is
+[lints.clippy]
+all = { level = "allow", priority = -1 }

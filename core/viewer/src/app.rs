@@ -271,7 +271,7 @@ impl App {
                 .iter()
                 .filter_map(|n| match n {
                     Nav::Group { title, .. } => Some(*title),
-                    Nav::Item(_) => None,
+                    _ => None,
                 })
                 .collect(),
             pane_open: true,
@@ -325,10 +325,25 @@ impl App {
             if let Nav::Group { title, pages, .. } = entry
                 && pages.contains(&page)
             {
-                self.closed_groups.remove(title);
+                self.open_group(title);
             }
         }
         self.connected_checked = f64::NEG_INFINITY;
+    }
+
+    /// Opens a group of the menu and closes the others, so that the list stays short.
+    fn open_group(&mut self, title: &'static str) {
+        self.closed_groups = NAVIGATION.iter().filter_map(|n| if let Nav::Group { title, .. } = n { Some(*title) } else { None }).filter(|t| *t != title).collect();
+        // Its section has to be open as well.
+        let mut section = "";
+        for entry in NAVIGATION {
+            match entry {
+                Nav::Section(name) => section = name,
+                Nav::Group { title: t, .. } if *t == title => break,
+                _ => {}
+            }
+        }
+        self.shared.settings.folded.retain(|f| f != section);
     }
 
     /// Carries out what the pages asked for.
@@ -407,8 +422,12 @@ impl App {
     }
 
     fn title_bar(&mut self, ui: &mut Ui) {
+        let frame = cfg!(windows);
         let p = palette(ui);
         let bar = ui.max_rect();
+        if frame {
+            ui.set_max_width(bar.width() - FRAME_BUTTONS);
+        }
         // The Mac's window buttons lie inside this bar unless the sidebar reaches up to the top.
         let mac = window_buttons(ui) && bar.left() < 80.0;
         drag_window(ui, bar, "title-bar");
@@ -429,6 +448,9 @@ impl App {
                 viewer.expect("just made").commands(ui, &mut self.shared);
             }
         });
+        if frame {
+            own_frame(ui, bar);
+        }
     }
 
     fn game_status(&mut self, ui: &mut Ui) {
@@ -498,23 +520,46 @@ impl App {
         let footer = 2.0 * NAV_ROW + 13.0;
         let height = ui.available_height() - footer;
         ScrollArea::vertical().max_height(height).auto_shrink(false).show(ui, |ui| {
+            let mut folded = false;
             for entry in NAVIGATION {
                 match entry {
-                    Nav::Item(page) => self.page_item(ui, *page, 0, compact),
+                    Nav::Section(_) if compact => {
+                        folded = false;
+                        ui.add_space(5.0);
+                        theme::line(ui);
+                        ui.add_space(5.0);
+                    }
+                    Nav::Section(title) => {
+                        folded = self.shared.settings.folded.iter().any(|f| f == title);
+                        if nav_section(ui, title, !folded).clicked() {
+                            if folded {
+                                self.shared.settings.folded.retain(|f| f != title);
+                            } else {
+                                self.shared.settings.folded.push((*title).into());
+                            }
+                            self.shared.save();
+                        }
+                    }
+                    _ if folded => {}
+                    Nav::Item(page) => self.page_item(ui, *page, page.tool().title, 0, compact),
                     Nav::Group { title, icon: symbol, hint, pages } => {
                         let inside = pages.contains(&self.page);
                         let open = !self.closed_groups.contains(title);
                         let response = nav_item(ui, symbol, title, 0, compact, compact && inside, Some(open));
                         let response = response.on_hover_text(*hint);
                         if compact {
-                            self.beside(&response, pages);
+                            self.beside(&response, title, pages);
                             continue;
                         }
-                        if response.clicked() && !self.closed_groups.remove(title) {
-                            self.closed_groups.insert(title);
+                        if response.clicked() {
+                            if open {
+                                self.closed_groups.insert(title);
+                            } else {
+                                self.open_group(title);
+                            }
                         }
                         if open {
-                            pages.iter().for_each(|page| self.page_item(ui, *page, 1, compact));
+                            pages.iter().for_each(|page| self.page_item(ui, *page, data::short_title(title, *page), 1, compact));
                         }
                     }
                 }
@@ -539,11 +584,10 @@ impl App {
     }
 
     /// Menu with pages to the right of an entry
-    fn beside(&mut self, response: &egui::Response, pages: &[Page]) {
+    fn beside(&mut self, response: &egui::Response, group: &str, pages: &[Page]) {
         egui::Popup::menu(response).align(egui::RectAlign::RIGHT_START).show(|ui| {
             for page in pages {
-                let tool = page.tool();
-                if theme::menu_item(ui, tool.icon, tool.title).clicked() {
+                if theme::menu_item(ui, page.tool().icon, data::short_title(group, *page)).clicked() {
                     self.shared.go(*page);
                     ui.close();
                 }
@@ -551,9 +595,9 @@ impl App {
         });
     }
 
-    fn page_item(&mut self, ui: &mut Ui, page: Page, level: usize, compact: bool) {
+    fn page_item(&mut self, ui: &mut Ui, page: Page, title: &str, level: usize, compact: bool) {
         let tool = page.tool();
-        let response = nav_item(ui, tool.icon, tool.title, level, compact, self.page == page, None);
+        let response = nav_item(ui, tool.icon, title, level, compact, self.page == page, None);
         if response.clicked() {
             self.shared.go(page);
         }
@@ -574,6 +618,9 @@ impl App {
                 ui.set_height(40.0);
                 for entry in NAVIGATION {
                     match entry {
+                        Nav::Section(_) => {
+                            ui.separator();
+                        }
                         Nav::Item(page) => {
                             let tool = page.tool();
                             let kind = if *page == self.page { Kind::Standard } else { Kind::Ghost };
@@ -584,8 +631,7 @@ impl App {
                         Nav::Group { title, icon: symbol, pages, .. } => {
                             theme::menu(ui, symbol, title, 32.0, |ui| {
                                 for page in *pages {
-                                    let tool = page.tool();
-                                    if theme::menu_item(ui, tool.icon, tool.title).clicked() {
+                                    if theme::menu_item(ui, page.tool().icon, data::short_title(title, *page)).clicked() {
                                         self.shared.go(*page);
                                         ui.close();
                                     }
@@ -833,6 +879,7 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::DbSave => Box::<SavePage>::default(),
             Page::AnimationSwap => Box::<AnimationPage>::default(),
             Page::Assistant => Box::<AssistantPage>::default(),
+            Page::ForzaMods => Box::<crate::forza_mods::ForzaMods>::default(),
             Page::Project => Box::<ProjectPage>::default(),
             Page::Bake => Box::<BakePage>::default(),
             Page::Batch => Box::<BatchPage>::default(),
@@ -847,6 +894,9 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::WheelMaker => Box::<WheelPage>::default(),
             Page::Fxb => Box::<FxbPage>::default(),
             Page::GtaSetup => Box::<crate::gta6::SetupPage>::default(),
+            Page::GtaStudio => Box::new(crate::studio::page::StudioPage::new(page, Page::GtaViewer, &Any::Vice)),
+            Page::SaCharacters => Box::<crate::gtasa::CharactersPage>::default(),
+            Page::SaMods => Box::<crate::gtasa::ModsPage>::default(),
             Page::GtaAuto => Box::<crate::gta6::AutoPage>::default(),
             Page::GtaParts => Box::<crate::gta6::PartsPage>::default(),
             Page::GtaArchives => Box::<crate::gta6::ArchivePage>::default(),
@@ -905,9 +955,56 @@ fn window_buttons(ui: &Ui) -> bool {
     cfg!(target_os = "macos") && !ui.input(|i| i.viewport().fullscreen.unwrap_or(false))
 }
 
+/// Space for the buttons on the right of the title bar under Windows
+const FRAME_BUTTONS: f32 = 138.0;
+
+/// Windows shows no title bar of its own: minimize, maximize and close, and edges that change the size.
+fn own_frame(ui: &mut Ui, bar: Rect) {
+    use egui::{CursorIcon, ResizeDirection as To, ViewportCommand as Do};
+    let p = palette(ui);
+    let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+    let buttons = [(icon::MINUS, "Minimize", Do::Minimized(true)), (if maximized { icon::COPY } else { icon::SQUARE }, if maximized { "Restore" } else { "Maximize" }, Do::Maximized(!maximized)), (icon::X, "Close", Do::Close)];
+    let width = FRAME_BUTTONS / 3.0;
+    for (i, (symbol, name, act)) in buttons.into_iter().enumerate() {
+        let rect = Rect::from_min_size(pos2(bar.right() - FRAME_BUTTONS + i as f32 * width, bar.top()), vec2(width, 32.0));
+        let response = ui.interact(rect, Id::unique(("frame", i)), Sense::click());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+        let (fill, text) = match (response.hovered(), i) {
+            (true, 2) => (Color32::from_rgb(0xC4, 0x2B, 0x1C), Color32::WHITE),
+            (true, _) => (p.subtle, p.text),
+            _ => (Color32::TRANSPARENT, p.text),
+        };
+        ui.painter().rect_filled(rect, 0.0, fill);
+        ui.painter().text(rect.center(), Align2::CENTER_CENTER, symbol, FontId::proportional(13.0), text);
+        if response.clicked() {
+            ui.ctx().send_viewport_cmd(act);
+        }
+    }
+    let all = ui.ctx().content_rect();
+    let Some(at) = ui.input(|i| i.pointer.latest_pos()).filter(|at| !maximized && all.contains(*at)) else { return };
+    const EDGE: f32 = 5.0;
+    let (left, right) = (at.x < all.left() + EDGE, at.x > all.right() - EDGE);
+    let (top, bottom) = (at.y < all.top() + EDGE, at.y > all.bottom() - EDGE);
+    let (to, cursor) = match (left, right, top, bottom) {
+        (true, _, true, _) => (To::NorthWest, CursorIcon::ResizeNwSe),
+        (_, true, _, true) => (To::SouthEast, CursorIcon::ResizeNwSe),
+        (_, true, true, _) => (To::NorthEast, CursorIcon::ResizeNeSw),
+        (true, _, _, true) => (To::SouthWest, CursorIcon::ResizeNeSw),
+        (true, ..) => (To::West, CursorIcon::ResizeHorizontal),
+        (_, true, ..) => (To::East, CursorIcon::ResizeHorizontal),
+        (_, _, true, _) => (To::North, CursorIcon::ResizeVertical),
+        (_, _, _, true) => (To::South, CursorIcon::ResizeVertical),
+        _ => return,
+    };
+    ui.ctx().set_cursor_icon(cursor);
+    if ui.input(|i| i.pointer.primary_pressed()) {
+        ui.ctx().send_viewport_cmd(Do::BeginResize(to));
+    }
+}
+
 /// Lets an area move the window, as the title bar would.
 fn drag_window(ui: &Ui, area: Rect, id: &str) {
-    if !cfg!(target_os = "macos") {
+    if !cfg!(any(target_os = "macos", windows)) {
         return;
     }
     let drag = ui.interact(area, Id::unique(id), Sense::click_and_drag());
@@ -975,6 +1072,19 @@ fn nav_item(ui: &mut Ui, symbol: &str, title: &str, level: usize, compact: bool,
         let caret = if open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
         ui.painter().text(rect.right_center() - vec2(12.0, 0.0), Align2::CENTER_CENTER, caret, FontId::proportional(11.0), p.secondary);
     }
+    response
+}
+
+/// Small heading in the menu; a click folds what follows.
+fn nav_section(ui: &mut Ui, title: &str, open: bool) -> egui::Response {
+    let p = palette(ui);
+    let (space, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, title));
+    let color = if response.hovered() { p.text } else { p.secondary };
+    let y = space.bottom() - 10.0;
+    ui.painter().text(pos2(space.left() + 16.0, y), Align2::LEFT_CENTER, title, FontId::new(11.0, theme::semibold()), color);
+    let caret = if open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
+    ui.painter().text(pos2(space.right() - 20.0, y), Align2::CENTER_CENTER, caret, FontId::proportional(10.0), color);
     response
 }
 

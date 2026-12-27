@@ -1,8 +1,19 @@
+## Torqsmith 0.9.0
+
+- **Windows:** the app now also runs on Windows 10 and 11, with the same look.
+- **Forza Mods:** a new page for every kind of Forza mod with steps and tools. It also opens finished mods, compares them with the original car, checks them and writes the notes.
+- **GTA 6 Car Studio:** paint any car, give it a livery and build the mod from it.
+- **San Andreas:** neon and an engine sound that follows the turns for the plain game, as a script.
+- **San Andreas Characters:** every person of the game in 3D, and new skins for the game and MTA.
+- **San Andreas Mod Manager:** checks, installs, orders, switches off and removes mods of the game and resources of an MTA server.
+- Menu: sections for Forza, Grand Theft Auto, more games and tools for all. Opening one group closes the others.
+- The change log names functions only, not other programs.
+
 ## Torqsmith 0.8.0
 
 - ForzaCreator is now called **Torqsmith**, with a new logo. Settings, backups and notes are taken over.
 - New menus: **GTA 6**, **GTA 5** and FiveM, **GTA 4**, **GTA San Andreas** and MTA, **Assetto Corsa** with Rally and EVO, **BeamNG.drive**, **ETS 2 and ATS**, **Minecraft**, **Garry's Mod**, **Arma 3**, **DayZ** and **Cyberpunk 2077**.
-- GTA 6: Vice City Studio is built in, with archives, vehicles, characters, parts, textures, scripts and a mod manager.
+- GTA 6: archives, vehicles, characters, parts, textures, scripts and a mod manager.
 - **Forza Car Converter** and **Auto Car**: a car of Forza becomes a mod for another game, checked and packed with one press.
 - Car studios for the other games: paint, livery with own pictures, rims, textures, headlights and neon.
 - Physics and sound for the other games: engine, gears, grip, damage, engine sound, smoke, or the values of a car of the game.
@@ -23,7 +34,7 @@
 - Livery: own groups, curves that can be changed later, help lines, the UV net and body kits in the preview.
 - Wheel Maker: pictures of the rims in the list, all rim names of Forza Horizon 6, rims of Forza Horizon 5 from your game folder, and another rim for a finished ZIP.
 - 3D Viewer: soft shadows in gaps, smooth edges, comparison of two models, and lights, locators and bones that can be moved. Exports carry bones.
-- Save Editor: the garage shows pictures of the cars. Forza Mod Tool: files with a rebuilt car take the place of the car they are made for.
+- Save Editor: the garage shows pictures of the cars. Car Editor: files with a rebuilt car take the place of the car they are made for.
 - Wheel Maker: shows rims directly in 3D with their own materials. Open a rim of the game, a wheel modelbin or a car with **View Rim**.
 - 3D Viewer: the **Wheels** menu shows one wheel alone, with its tire and brake. A single wheel modelbin opens in a real size.
 - Tires have a proper sidewall and tread, brake discs a polished face, screws and nuts their shape. Rims use the baked shadows of the game.
@@ -44,23 +55,23 @@
 
 - Notes for every mod: `Update.md` lists all changes, `Error.md` every problem with its cause and solution. Both are written by themselves.
 - Auto Carbin: fills the carbin of a car from its modelbins, in the Carbin Editor and at every build of a project.
-- Assistant: chat with Claude, Codex or Gemini, give them tasks, and keep everything as notes in Obsidian.
+- Assistant: chat with an AI, give it tasks, and keep everything as notes.
 - Projects: a whole mod in one file, built at the press of a button.
 - Light Editor: the new name of Neon Light, with cockpit lights. The underglow kit was removed.
 - Livery: lines, curves, align, snap, copy and paste, guide pictures, color picker and SVG export.
 - 3D Viewer: edits UVs and materials, more camera modes and export options, Save All.
 - Wheel Maker: stands in the main menu and composes menu pictures with text.
-- Forza Mod Tool: Animation Swap, more of the Save Editor and DB Browser, merging of game files and widebody kits, FH2 and FH5.
+- Car database: Animation Swap, more of the Save Editor and DB Browser, merging of game files and widebody kits, FH2 and FH5.
 - New tools: Texture Baker, Batch Tool and Backups. The Modelbin Creator calculates lower levels of detail.
-- Unsaved work is offered again after a crash. A Blender add-on sends models to the app.
+- Unsaved work is offered again after a crash. An add-on for 3D programs sends models to the app.
 - Help pages are rewritten for the Mac and Linux.
 
 ## ForzaCreator 0.4.0
 
-- Livery: changes the paint, starts new liveries for eight games, fills outlines and areas, shows the logos of the game, and saves into saves of the Microsoft Store version and of Azimuth. Liveries of FH2, FH3 and Motorsport 5 to 7 can be written back.
+- Livery: changes the paint, starts new liveries for eight games, fills outlines and areas, shows the logos of the game, and saves into saves of the Microsoft Store version and of an emulator. Liveries of FH2, FH3 and Motorsport 5 to 7 can be written back.
 - 3D Viewer: tires, factory paints and a split view.
 - Car Editor: tires, suspension, enhanced handling and widebody kits.
-- Save Editor: credits, skill points, wheelspins, settings and garage of a decrypted FH6 save or an FH2 save of Azimuth.
+- Save Editor: credits, skill points, wheelspins, settings and garage of a decrypted FH6 save or an FH2 save of an emulator.
 - Conversion Tool: copies missing materials and textures from your other games, and adds vertex data the shaders of the target game read. Materials without their shader are replaced by similar ones.
 - Game Setup: Build Database lists all materials, shaders and textures of a game.
 - Support: creates a bug report as a ZIP. Nothing is sent.
@@ -80,7 +91,7 @@
 - Neon Light: underglow, curved strips and single lights on a car, with the layout of a light studio. Saves a copy of the car ZIP.
 - Livery: opens, draws and exports vinyl groups, and turns pictures into shapes.
 - 3D views: winter landscape with trodden snow, mountains and frosted trees. Snow on the ground and falling snow are separate.
-- Forza Mod Tool: Car Editor, DB Browser and Merge Database.
+- Car database: Car Editor, DB Browser and Merge Database.
 - Updates: looks for a new version once a day and installs it after you agree.
 - BXML Editor, Car Scene XML and String Tables stand directly in the menu.
 
@@ -183,7 +194,7 @@
 - Snow and dirt work on built modelbins: exterior parts get the vertex color
   of 0.9.5.0 (red 128) instead of white, and UV4 uses the livery layout;
   new option "Interior part" for cockpit parts
-- FBX scale: a Blender export at 1.00 is 100 percent again (FBX unit read);
+- FBX scale: an export at 1.00 is 100 percent again (FBX unit read);
   "Ignore FBX units" for files made for the old 0.01 workflow
 - New carbin models get the FH6 rain, snow and dirt flags, and the Rain
   checkbox now works in Horizon carbins

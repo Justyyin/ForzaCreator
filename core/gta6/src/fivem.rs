@@ -708,13 +708,12 @@ pub fn car(yft: &Path, livery: Option<usize>, out: &Path) -> Result<Value> {
         }
     }
     let bonnet = bones.iter().position(|b| b.name == "bonnet");
-    if bonnet.is_some_and(|b| all.iter().all(|c| c.bone != b)) {
-        if let Some(i) = kit.iter().position(|(p, _)| p.kind == "bonnet") {
+    if bonnet.is_some_and(|b| all.iter().all(|c| c.bone != b))
+        && let Some(i) = kit.iter().position(|(p, _)| p.kind == "bonnet") {
             let mut on = kit.remove(i).1;
             on.iter_mut().for_each(|c| c.bone = bonnet.unwrap());
             all.extend(on);
         }
-    }
     // what goes for a part of the kit is a piece of its own
     let hides: Vec<String> = kit.iter().flat_map(|k| k.0.hides.iter().cloned()).collect();
     let unit = |bone: usize| extra_of(&bones, bone).or_else(|| kit::hidden_with(&bones, bone, &hides));

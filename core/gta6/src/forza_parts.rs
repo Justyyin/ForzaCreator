@@ -61,7 +61,7 @@ impl Car {
         let mut zip = open(path)?;
         let (full, scene) = scene(&mut zip).context("this zip isn't a Forza car")?;
         let full = plain(&full);
-        let (top, name) = full.rsplit_once('/').map_or(("", full.as_str()), |x| x);
+        let (top, name) = full.rsplit_once('/').unwrap_or(("", full.as_str()));
         let top = if top.is_empty() { String::new() } else { format!("{top}/") };
         let name = name.trim_end_matches(".carbin").to_owned();
         let own = |n: &str| plain(n).strip_prefix(&top).map(str::to_owned);
