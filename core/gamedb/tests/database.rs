@@ -173,6 +173,7 @@ fn engines_wheels_and_restoring() {
     assert_eq!(db.set_price(None, 1).unwrap(), 3);
     assert!(db.restore(10).unwrap() > 3);
     assert_eq!(db.cars().unwrap()[0].price, 50000);
+    drop(db);
     std::fs::remove_dir_all(folder).unwrap();
 }
 
@@ -353,6 +354,7 @@ fn everything_else_about_cars() {
     assert_eq!(db.name_stock_engines(true), Ok(2));
     db.set_stock_engine(11, 100).unwrap();
     assert_eq!((db.drive(11, "BBB_Volt_22", false), db.drive(10, "", true)), (Ok(Drive::MadeCombustion), Ok(Drive::MadeElectric)));
+    drop(db);
     std::fs::remove_dir_all(folder).unwrap();
 }
 

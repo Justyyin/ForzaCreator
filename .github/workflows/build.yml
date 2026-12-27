@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: cargo clippy --locked --all-targets -p ${{ matrix.app }} -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl -- -D warnings
       - name: Test
-        run: cargo test --locked -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl
+        run: cargo test --locked --no-fail-fast -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl
       - name: Build the app
         shell: bash
         run: ${{ matrix.build }}

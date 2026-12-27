@@ -82,6 +82,10 @@ pub struct Database {
 
 impl Drop for Database {
     fn drop(&mut self) {
+        // Windows does not delete a file that is still open.
+        if let Ok(nothing) = Connection::open_in_memory() {
+            self.connection = nothing;
+        }
         let _ = std::fs::remove_file(&self.copy);
         let _ = std::fs::remove_file(self.copy.with_extension("sqlite-journal"));
     }
@@ -471,5 +475,17 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
+    }
+}
+
+#[cfg(test)]
+mod working_copy {
+    #[test]
+    fn nothing_stays_behind() {
+        let database = super::Database::empty().unwrap();
+        let copy = database.copy.clone();
+        assert!(copy.is_file());
+        drop(database);
+        assert!(!copy.exists());
     }
 }
