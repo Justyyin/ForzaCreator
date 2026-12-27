@@ -3,9 +3,9 @@
 use crate::{Error, Result, err};
 use std::io::{Read, Write};
 
+pub use crate::rage::ROOT;
+
 const MOST: usize = 1 << 30;
-/// Where the first structure of every resource is
-pub const ROOT: u64 = 0x5000_0000;
 
 #[derive(Clone)]
 pub struct Resource {
@@ -13,6 +13,25 @@ pub struct Resource {
     pub version: u32,
     pub data: Vec<u8>,
     system: usize,
+    /// More was added than the pages of the file can hold.
+    grown: bool,
+}
+
+impl crate::rage::Memory for Resource {
+    const WIDE: bool = true;
+    fn bytes(&self) -> &[u8] {
+        &self.data
+    }
+    fn bytes_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.data
+    }
+    fn system(&self) -> usize {
+        self.system
+    }
+    fn grow_system(&mut self, by: usize) {
+        self.system += by;
+        self.grown = true;
+    }
 }
 
 /// Bytes the pages of a flag take
@@ -23,6 +42,21 @@ pub fn pages(flags: u32) -> usize {
 }
 
 impl Resource {
+    /// A file from nothing; `graphics` is the second part.
+    pub fn new(version: u32, system: Vec<u8>, graphics: &[u8]) -> Self {
+        let mut head = [0; 16];
+        head[..4].copy_from_slice(b"RSC7");
+        head[4..8].copy_from_slice(&version.to_le_bytes());
+        // The version stands in the flags once more, in two halves.
+        head[8..12].copy_from_slice(&((version >> 4 & 15) << 28).to_le_bytes());
+        head[12..16].copy_from_slice(&((version & 15) << 28).to_le_bytes());
+        let mut data = system;
+        data.resize(data.len().next_multiple_of(16), 0);
+        let system = data.len();
+        data.extend(graphics);
+        Self { head, version, data, system, grown: true }
+    }
+
     pub fn read(file: &[u8]) -> Result<Self> {
         if file.starts_with(b"FXAP") {
             return err("The maker of this file locked it for FiveM (asset escrow). It cannot be read");
@@ -41,12 +75,39 @@ impl Resource {
         if data.len() < system {
             return err("The file ends too early");
         }
-        Ok(Self { head, version, data, system })
+        Ok(Self { head, version, data, system, grown: false })
     }
 
     /// The file again. All places and sizes stay, so the pages stay as well.
     pub fn write(&self) -> Result<Vec<u8>> {
         let mut out = self.head.to_vec();
+        if self.grown {
+            // One page that everything fits into; what is behind the end is empty.
+            let size = self.system.next_power_of_two().max(0x2000);
+            let step = size.trailing_zeros() - 13;
+            if step > 15 {
+                return err("The model is too large for the game");
+            }
+            let old = u32::from_le_bytes(self.head[8..12].try_into().unwrap());
+            out[8..12].copy_from_slice(&(old & 0xF000_0000 | 1 << 17 | step).to_le_bytes());
+            let mut all = self.data.clone();
+            all.splice(self.system..self.system, vec![0; size - self.system]);
+            let graphics = self.data.len() - self.system;
+            let old = u32::from_le_bytes(self.head[12..16].try_into().unwrap());
+            if graphics > 0 && pages(old) < graphics {
+                let size = graphics.next_power_of_two().max(0x2000);
+                let step = size.trailing_zeros() - 13;
+                if step > 15 {
+                    return err("The textures are too large for the game");
+                }
+                out[12..16].copy_from_slice(&(old & 0xF000_0000 | 1 << 17 | step).to_le_bytes());
+                all.resize(all.len() + size - graphics, 0);
+            }
+            let mut packer = flate2::write::DeflateEncoder::new(&mut out, flate2::Compression::default());
+            packer.write_all(&all)?;
+            packer.finish()?;
+            return Ok(out);
+        }
         let mut packer = flate2::write::DeflateEncoder::new(&mut out, flate2::Compression::best());
         packer.write_all(&self.data)?;
         packer.finish()?;
@@ -144,7 +205,7 @@ pub(crate) mod tests {
             head[..4].copy_from_slice(b"RSC7");
             head[4..8].copy_from_slice(&version.to_le_bytes());
             head[8..12].copy_from_slice(&((units as u32) << 17).to_le_bytes());
-            Resource { head, version, system: self.data.len(), data: self.data }.write().unwrap()
+            Resource { head, version, system: self.data.len(), data: self.data, grown: false }.write().unwrap()
         }
     }
 

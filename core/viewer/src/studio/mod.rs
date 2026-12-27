@@ -5,6 +5,9 @@ pub mod livery;
 pub mod page;
 pub mod patterns;
 pub mod sa;
+pub mod ac;
+pub mod iv;
+pub mod other;
 pub mod v;
 pub mod wheel;
 

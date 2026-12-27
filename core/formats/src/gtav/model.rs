@@ -1,17 +1,14 @@
 //! Models of GTA V: vehicles and other things that move (YFT), objects (YDR) and clothes (YDD).
 
 use super::{joaat, rsc::{ROOT, Resource}};
-use crate::{Error, Result, err, geometry::Geometry, gtasa::to_view};
-use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
-use std::collections::HashMap;
-
-const MOST_TRIANGLES: usize = 10_000_000;
+use crate::{Result, err, geometry::Geometry, gtasa::to_view, rage::{Places, read_geometry}};
+use glam::{Mat3, Mat4, Quat, Vec3};
 
 #[derive(Clone, Debug)]
 pub struct Bone {
     pub name: String,
     pub parent: Option<usize>,
-    tag: u16,
+    pub(crate) tag: u16,
     pub world: Mat4,
 }
 
@@ -65,7 +62,7 @@ pub fn drawables(r: &Resource) -> Result<Vec<u64>> {
     }
 }
 
-fn skeleton(r: &Resource, at: u64) -> Result<Vec<Bone>> {
+pub fn skeleton(r: &Resource, at: u64) -> Result<Vec<Bone>> {
     let (Some(bones), count) = (r.pointer(at + 0x20)?, u64::from(r.u16(at + 0x5E)?)) else { return Ok(Vec::new()) };
     let mut out: Vec<Bone> = Vec::new();
     for b in (0..count).map(|i| bones + 0x50 * i) {
@@ -77,7 +74,7 @@ fn skeleton(r: &Resource, at: u64) -> Result<Vec<Bone>> {
     Ok(out)
 }
 
-fn shaders(r: &Resource, group: u64) -> Result<Vec<Shader>> {
+pub fn shaders(r: &Resource, group: u64) -> Result<Vec<Shader>> {
     let mut out = Vec::new();
     for s in r.list(group + 0x10)? {
         let (values, count, bucket) = (r.need(s)?, u64::from(r.u8(s + 0x10)?), r.u8(s + 0x11)?);
@@ -114,85 +111,15 @@ struct Raw {
     geometry: Geometry,
 }
 
-fn half(b: [u8; 2]) -> f32 {
-    let h = u16::from_le_bytes(b);
-    let (sign, e, m) = (if h >> 15 == 1 { -1.0 } else { 1.0 }, i32::from(h >> 10 & 31), f32::from(h & 1023));
-    sign * if e == 0 { m * 2f32.powi(-24) } else { (1.0 + m / 1024.0) * 2f32.powi(e - 15) }
-}
-
-/// Triangles by the bone they hang on most
-fn geometry(r: &Resource, at: u64, own: usize, skinned: bool) -> Result<Vec<(usize, Geometry)>> {
-    let (vb, ib) = (r.need(at + 0x18)?, r.need(at + 0x38)?);
-    let (stride, count) = (r.u16(vb + 8)? as usize, r.u32(vb + 0x18)? as usize);
-    let layout = r.need(vb + 0x30)?;
-    let (flags, kinds) = (r.u32(layout)?, r.u64(layout + 8)?);
-    let (mut offset, mut fields) = (0, [None; 16]);
-    for (i, field) in fields.iter_mut().enumerate().filter(|f| flags >> f.0 & 1 == 1) {
-        let kind = (kinds >> (4 * i) & 15) as u8;
-        *field = Some((offset, kind));
-        offset += match kind {
-            1 | 2 | 8 | 9 | 10 => 4,
-            3 | 5 => 8,
-            6 => 12,
-            7 => 16,
-            _ => return err("The corners of the model are stored in an unknown way"),
-        };
-    }
-    let Some((0, 6)) = fields[0] else { return err("The model has no positions") };
-    if stride < offset || stride == 0 {
-        return err("The model is damaged");
-    }
-    let data = r.at(r.need(vb + 0x10)?, count.checked_mul(stride).ok_or_else(|| Error("The model is damaged".into()))?)?;
-    let corners = r.u32(ib + 8)? as usize / 3 * 3;
-    if corners / 3 > MOST_TRIANGLES {
-        return err("The model has too many triangles");
-    }
-    let list: Vec<usize> = r.at(r.need(ib + 0x10)?, corners * 2)?.as_chunks::<2>().0.iter().map(|b| usize::from(u16::from_le_bytes(*b))).collect();
-    if list.iter().any(|i| *i >= count) {
-        return err("The model is damaged: a triangle has no corner");
-    }
-    let used: Vec<u16> = match r.pointer(at + 0x68)? {
-        Some(p) => (0..u64::from(r.u16(at + 0x72)?)).map(|i| r.u16(p + 2 * i)).collect::<Result<_>>()?,
-        None => Vec::new(),
-    };
-    let float = |v: &[u8], o: usize| f32::from_le_bytes(v[o..o + 4].try_into().unwrap());
-    let point = |v: &[u8], o: usize| Vec3::new(float(v, o), float(v, o + 4), float(v, o + 8));
-    let corner = |i: usize| &data[i * stride..(i + 1) * stride];
-    let bone = |v: &[u8]| {
-        let (Some((w, _)), Some((b, _))) = (fields[1], fields[2]) else { return own };
-        let most = (0..4).max_by_key(|k| (v[w + k], 4 - k)).expect("four");
-        used.get(v[b + most] as usize).map_or(v[b + most] as usize, |b| *b as usize)
-    };
-    let mut out: Vec<(usize, Geometry, HashMap<usize, u32>)> = Vec::new();
-    for t in list.as_chunks::<3>().0 {
-        let bone = if skinned { bone(corner(t[0])) } else { own };
-        let slot = out.iter().position(|o| o.0 == bone).unwrap_or_else(|| {
-            out.push((bone, Geometry { uvs: vec![Vec::new()], ..Geometry::default() }, HashMap::new()));
-            out.len() - 1
-        });
-        let (_, g, known) = &mut out[slot];
-        for i in t {
-            let index = *known.entry(*i).or_insert_with(|| {
-                let v = corner(*i);
-                g.positions.push(point(v, 0));
-                match fields[3] {
-                    Some((o, 6 | 7)) => g.normals.push(point(v, o)),
-                    Some((o, 10)) => g.normals.push(Vec3::from(std::array::from_fn(|k| f32::from(v[o + k] as i8) / 127.0)).normalize_or_zero()),
-                    _ => {}
-                }
-                let uv = match fields[6] {
-                    Some((o, 5..=7)) => Vec2::new(float(v, o), float(v, o + 4)),
-                    Some((o, 1 | 3)) => Vec2::new(half([v[o], v[o + 1]]), half([v[o + 2], v[o + 3]])),
-                    _ => Vec2::ZERO,
-                };
-                g.uvs[0].push(Vec2::new(uv.x, 1.0 - uv.y));
-                g.positions.len() as u32 - 1
-            });
-            g.indices.push(index);
-        }
-    }
-    Ok(out.into_iter().map(|o| (o.0, o.1)).collect())
-}
+pub static PLACES: Places = Places {
+    drawable: [0x10, 0x18, 0x20, 0x30, 0x40, 0x50, 0x70],
+    model: [0x08, 0x18, 0x20, 0x28],
+    bounds: 32,
+    geometry: [0x18, 0x38, 0x58, 0x5C, 0x60, 0x68, 0x70],
+    corners: [0x18, 0x08, 0x30, 0x10, 0x20],
+    triangles: [0x08, 0x10],
+    second: false,
+};
 
 fn meshes(r: &Resource, drawable: u64) -> Result<Vec<Raw>> {
     let mut out = Vec::new();
@@ -203,14 +130,14 @@ fn meshes(r: &Resource, drawable: u64) -> Result<Vec<Raw>> {
         let (skinned, own) = (binding >> 8 & 0xFF != 0, (binding >> 24) as usize);
         for (i, at) in r.list(model + 8)?.into_iter().enumerate() {
             let shader = shader.map_or(Ok(0), |s| r.u16(s + 2 * i as u64))? as usize;
-            out.extend(geometry(r, at, own, skinned)?.into_iter().map(|(bone, geometry)| Raw { shader, bone, skinned, geometry }));
+            out.extend(read_geometry(r, &PLACES, at, own, skinned)?.into_iter().map(|(bone, geometry)| Raw { shader, bone, skinned, geometry }));
         }
     }
     Ok(out)
 }
 
 /// To the axes of this app, moved by a place in those of the game
-fn moved(mut g: Geometry, place: Mat4) -> Geometry {
+pub(crate) fn moved(mut g: Geometry, place: Mat4) -> Geometry {
     let turn = Mat3::from_mat4(place).inverse().transpose();
     g.positions.iter_mut().for_each(|p| *p = to_view(place.transform_point3(*p)));
     g.normals.iter_mut().for_each(|n| *n = to_view(turn * *n).normalize_or_zero());
@@ -221,7 +148,7 @@ fn moved(mut g: Geometry, place: Mat4) -> Geometry {
     g
 }
 
-fn place_view(m: Mat4) -> Mat4 {
+pub(crate) fn place_view(m: Mat4) -> Mat4 {
     let turn = Mat4::from_cols(-glam::Vec4::X, glam::Vec4::Z, glam::Vec4::Y, glam::Vec4::W);
     turn * m * turn
 }
@@ -295,6 +222,7 @@ impl Model {
 #[cfg(test)]
 pub mod tests {
     use super::{super::rsc::tests::Maker, *};
+    use glam::Vec2;
 
     /// A drawable with one triangle for each shader
     pub fn drawable(m: &mut Maker, at: u64, names: &[(&str, &str, Option<u8>)], bones: &[(&str, i16, [f32; 3])], shift: Vec3) {

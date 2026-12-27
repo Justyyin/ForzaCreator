@@ -10,6 +10,8 @@ pub use fivem_page::FiveMPage;
 pub use meta_page::MetaPage;
 pub use textures_page::TexturesPage;
 
+pub type YtdPage = TexturesPage<torqsmith_formats::gtav::rsc::Resource>;
+
 use std::path::PathBuf;
 
 fn work() -> PathBuf {

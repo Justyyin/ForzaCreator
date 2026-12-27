@@ -1,7 +1,9 @@
 //! Any model becomes one of San Andreas: a car, an object, a weapon or a wheel, with textures and collision.
 
+use crate::journal;
 use crate::{
     app::Shared,
+    car_source::{role, wheel_places},
     data::Page,
     kit::{self, Job, ToolPage},
     loader::{self, Loaded},
@@ -12,6 +14,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui, vec2};
 use egui_phosphor::regular as icon;
 use torqsmith_formats::{
+    car::bounds,
     geometry::Geometry,
     glam::{Vec2, Vec3},
     gtasa::{col::{self, Collision}, dff::{self, Material, NewPart}, txd::Txd},
@@ -51,55 +54,10 @@ pub struct Made {
     pub notes: Vec<String>,
 }
 
-/// What a part of a car is in the game, from its name
-fn role(name: &str) -> Option<&'static str> {
-    let n = name.to_lowercase().replace([' ', '-', '.'], "_");
-    let has = |w: &str| n.contains(w);
-    let exact = [
-        "door_lf", "door_rf", "door_lr", "door_rr", "bonnet", "boot", "bump_front", "bump_rear", "windscreen", "wing_lf", "wing_rf", "wheel",
-    ];
-    if let Some(found) = exact.iter().find(|e| n.starts_with(*e) && !(**e == "wheel" && ["wheelwell", "wheel_well", "wheelarch"].iter().any(|w| n.contains(w)))) {
-        return Some(found);
-    }
-    let left = ["left", "_l_", "doorl", "_lf", "_lr", "lf_", "lr_"].iter().any(|w| has(w)) || n.ends_with("_l") || n.ends_with("lf") || n.ends_with("lr");
-    let rear = ["rear", "back", "_lr", "_rr"].iter().any(|w| has(w)) || n.ends_with("lr") || n.ends_with("rr");
-    if has("door") && !has("handle") && !has("indoor") {
-        return Some(match (left, rear) { (true, false) => "door_lf", (false, false) => "door_rf", (true, true) => "door_lr", _ => "door_rr" });
-    }
-    if has("hood") && !has("hoodie") || has("bonnet") {
-        return Some("bonnet");
-    }
-    if has("trunk") || has("tailgate") {
-        return Some("boot");
-    }
-    if has("bumper") {
-        return Some(if rear || has("bumperr") { "bump_rear" } else { "bump_front" });
-    }
-    if has("windshield") && !rear {
-        return Some("windscreen");
-    }
-    None
-}
-
 struct Piece {
     part: &'static str,
     geometry: Geometry,
     material: usize,
-}
-
-fn bounds<'a>(points: impl Iterator<Item = &'a Vec3>) -> (Vec3, Vec3) {
-    points.fold((Vec3::MAX, Vec3::MIN), |(a, b), p| (a.min(*p), b.max(*p)))
-}
-
-/// Middle points of the wheels: right front, left front, right rear, left rear
-fn wheel_places(wheels: &[(Vec3, Vec3)], body: (Vec3, Vec3)) -> Option<[Vec3; 4]> {
-    let middle = |w: &(Vec3, Vec3)| (w.0 + w.1) / 2.0;
-    let center = (body.0 + body.1) / 2.0;
-    let find = |left: bool, front: bool| {
-        let all: Vec<Vec3> = wheels.iter().map(middle).filter(|m| (m.x > center.x) == left && (m.z > center.z) == front).collect();
-        (!all.is_empty()).then(|| all.iter().sum::<Vec3>() / all.len() as f32)
-    };
-    Some([find(false, true)?, find(true, true)?, find(false, false)?, find(true, false)?])
 }
 
 /// Turns an opened model into files of the game.
@@ -476,13 +434,18 @@ impl ConvertPage {
                 {
                     let settings = self.settings.clone();
                     self.making = Some(Job::start(ui.ctx(), move || {
-                        let made = convert(&loaded, &settings)?;
                         let file = |end: &str| folder.join(format!("{}.{end}", settings.name));
-                        kit::write_file(&file("dff"), &made.dff)?;
-                        kit::write_file(&file("txd"), &made.txd)?;
-                        if let Some(col) = &made.col {
-                            kit::write_file(&file("col"), col)?;
+                        let made = convert(&loaded, &settings).inspect_err(|e| journal::errors(&file("dff"), &[journal::Entry::failure(e, &settings.name)], true))?;
+                        let mut lines = vec![format!("- Converted from {}", loaded.scene.title)];
+                        for (end, data) in [("dff", Some(&made.dff)), ("txd", Some(&made.txd)), ("col", made.col.as_ref())] {
+                            if let Some(data) = data {
+                                lines.extend(journal::change(&format!("{}.{end}", settings.name), std::fs::read(file(end)).ok().as_deref(), Some(data)));
+                                journal::quiet(|| kit::write_file(&file(end), data))?;
+                            }
                         }
+                        journal::update(&file("dff"), &lines);
+                        let notes: Vec<_> = made.notes.iter().map(|n| journal::Entry::new(false, n, &settings.name, "It comes from the way the game stores models", "Look at the model in the 3D viewer. If it matters, convert again with other settings or change the model")).collect();
+                        journal::errors(&file("dff"), &notes, false);
                         Ok((made, file("dff")))
                     }));
                 }
@@ -537,12 +500,25 @@ mod tests {
     }
 
     #[test]
-    fn parts_are_known_by_their_names() {
-        for (name, wanted) in [("Door_LF", Some("door_lf")), ("door_left_rear", Some("door_lr")), ("Hood", Some("bonnet")), ("bumperR_a", Some("bump_rear")), ("wheel_FL", Some("wheel")), ("wheelwell", None), ("body", None), ("trunk_lid", Some("boot"))] {
-            assert_eq!(role(name), wanted, "{name}");
-        }
+    fn large_meshes_are_split() {
         let big = Geometry { positions: vec![Vec3::ZERO; 70_000], indices: (0..69_999).collect(), ..Geometry::default() };
         let parts = split("a", None, Vec3::ZERO, vec![(big, 0)]);
         assert!(parts.len() == 2 && parts.iter().all(|p| p.pieces.iter().map(|g| g.0.positions.len()).sum::<usize>() <= dff::MOST));
+    }
+
+    /// Converts a car of the user and tells what came out: TORQSMITH_CAR=folder TORQSMITH_OUT=folder
+    #[test]
+    #[ignore = "needs a car"]
+    fn a_real_car() {
+        let (car, out) = (std::env::var_os("TORQSMITH_CAR").unwrap(), PathBuf::from(std::env::var_os("TORQSMITH_OUT").unwrap()));
+        let loaded = loader::load(Path::new(&car), &|_| {}).unwrap();
+        let settings = Settings { name: "porsche".into(), ..Settings::default() };
+        let made = convert(&loaded, &settings).unwrap();
+        println!("{} KB dff, {} KB txd\n{}", made.dff.len() / 1024, made.txd.len() / 1024, made.notes.join("\n"));
+        for (end, data) in [("dff", &made.dff), ("txd", &made.txd), ("col", made.col.as_ref().unwrap())] {
+            std::fs::write(out.join(format!("porsche.{end}")), data).unwrap();
+        }
+        let read = dff::Dff::read(&made.dff).unwrap();
+        assert!(read.frames.iter().any(|f| f.name == "wheel_rf_dummy"));
     }
 }

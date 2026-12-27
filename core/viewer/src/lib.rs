@@ -3,6 +3,7 @@
 
 mod animation_page;
 mod app;
+mod auto_car;
 mod assistant;
 mod assistant_page;
 mod backup_page;
@@ -12,6 +13,7 @@ mod blender;
 mod bxml_page;
 mod colors_page;
 mod camera;
+mod car_source;
 mod car_stage;
 mod display_page;
 mod carbin_auto;
@@ -33,6 +35,8 @@ mod fxb_page;
 mod glass_page;
 mod gta6;
 mod gtasa;
+mod games;
+mod gtaiv;
 mod gtav;
 mod journal;
 mod kit;

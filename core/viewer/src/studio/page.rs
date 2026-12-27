@@ -1,5 +1,6 @@
 //! The page of the studio: the car in the middle, its surfaces on the left and what can be done on the right.
 
+use crate::journal;
 use super::{
     AREAS, Area, Car, Design, Game,
     livery::{Layer, SIDES},
@@ -55,6 +56,36 @@ pub struct StudioPage {
     show_after: bool,
     pictures: std::collections::HashMap<String, egui::TextureHandle>,
     fresh: bool,
+}
+
+/// What a design changes, for Update.md
+fn changes(car: &Car, design: &Design) -> Vec<String> {
+    let mut out = vec![format!("- Painted, from `{}`", kit::file_name(&car.path))];
+    let hex = |c: [u8; 3]| format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]);
+    for (old, new) in car.surfaces.iter().zip(&design.surfaces).filter(|s| s.0 != s.1) {
+        let mut what = Vec::new();
+        if old.color != new.color {
+            what.push(format!("color {} → {}", hex(old.color), hex(new.color)));
+        }
+        if old.finish != new.finish {
+            what.push(format!("material {}", new.finish.name()));
+        }
+        if old.texture != new.texture {
+            what.push(format!("picture {}", new.texture.as_deref().unwrap_or("none")));
+        }
+        if old.alpha != new.alpha {
+            what.push(format!("cover {} → {}", old.alpha, new.alpha));
+        }
+        out.push(format!("  - {} ({}): {}", new.name, AREAS.iter().find(|a| a.0 == new.area).map_or("", |a| a.1), what.join(", ")));
+    }
+    out.extend(design.pictures.keys().map(|p| format!("  - Picture `{p}`")));
+    if !design.layers.is_empty() {
+        out.push(format!("  - {} layers of a livery", design.layers.len()));
+    }
+    if design.wheel.is_some() {
+        out.push("  - Other rims".into());
+    }
+    out
 }
 
 impl StudioPage {
@@ -158,7 +189,23 @@ impl StudioPage {
         }
         let (game, design, extra) = (self.game, self.design.clone(), self.extra.clone());
         self.show_after = view;
-        self.writing = Some(Job::start(ctx, move || game.write(&car, &design, &extra, &folder)));
+        self.writing = Some(Job::start(ctx, move || {
+            let lines = changes(&car, &design);
+            match journal::quiet(|| game.write(&car, &design, &extra, &folder)) {
+                Ok(files) => {
+                    if let Some(first) = files.first() {
+                        journal::update(first, &lines);
+                        journal::errors(first, &[], false);
+                    }
+                    Ok(files)
+                }
+                Err(e) => {
+                    let name = kit::file_name(&car.path);
+                    journal::errors(&folder.join(&name), &[journal::Entry::failure(&e, &name)], true);
+                    Err(e)
+                }
+            }
+        }));
     }
 
     fn surfaces_to_change(&self) -> Vec<usize> {

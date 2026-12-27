@@ -352,7 +352,7 @@ pub(crate) fn level_size(format: u32, width: u32, height: u32) -> Option<usize> 
 
 type BlockDecoder = fn(&[u8], usize, usize, &mut [u32]) -> std::result::Result<(), &'static str>;
 
-fn decode(format: u32, data: &[u8], w: usize, h: usize) -> Result<Vec<u8>> {
+pub(crate) fn decode(format: u32, data: &[u8], w: usize, h: usize) -> Result<Vec<u8>> {
     use texture2ddecoder as bc;
     let blocks = |f: BlockDecoder| {
         let mut pixels = vec![0u32; w * h];

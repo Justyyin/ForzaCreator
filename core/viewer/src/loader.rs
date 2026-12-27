@@ -47,6 +47,15 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
     if ["yft", "ydr", "ydd"].iter().any(|e| crate::kit::has_extension(path, e)) {
         return crate::studio::v::load(path).map_err(torqsmith_formats::Error);
     }
+    if ["wft", "wdr", "wdd"].iter().any(|e| crate::kit::has_extension(path, e)) {
+        return crate::studio::iv::load(path).map_err(torqsmith_formats::Error);
+    }
+    if crate::studio::other::ENDS.iter().any(|e| crate::kit::has_extension(path, e)) {
+        return crate::studio::other::load(path).map_err(torqsmith_formats::Error);
+    }
+    if crate::kit::has_extension(path, "kn5") {
+        return crate::studio::ac::load(path).map_err(torqsmith_formats::Error);
+    }
     let mut scene = Scene::open(path, &|text| progress(text.to_owned()))?;
     scene.add_tires(game);
     scene.use_game(game);

@@ -1,6 +1,7 @@
 //! Files of GTA V as FiveM uses them: models (YFT, YDR, YDD), textures (YTD), data files (META) and archives without
 //! encryption. Locked files stay locked; nothing here opens the archives of the game itself.
 
+pub mod auto;
 pub mod fivem;
 pub mod meta;
 pub mod model;

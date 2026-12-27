@@ -27,7 +27,7 @@ fn resource(path: &Path) -> Result<Resource, String> {
     Resource::read(&data).map_err(|e| format!("{}: {e}", kit::file_name(path)))
 }
 
-fn stem(path: &Path) -> String {
+pub(super) fn stem(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase()
 }
 
@@ -48,7 +48,7 @@ fn beside(path: &Path) -> Vec<PathBuf> {
     found
 }
 
-fn area(shader: &Shader, part: &str, wheel: bool) -> Area {
+pub(super) fn area(shader: &Shader, part: &str, wheel: bool) -> Area {
     let part = part.to_lowercase();
     let text = shader.diffuse.as_deref().unwrap_or("");
     let is = |words: &[&str]| words.iter().any(|w| shader.name.contains(w));
@@ -125,7 +125,7 @@ pub fn read(path: &Path, extra: &[PathBuf]) -> Result<Car, String> {
 }
 
 /// Pictures that change, by the name of the texture
-fn pictures(car: &Car, design: &Design) -> (BTreeMap<String, Image>, Vec<String>) {
+pub(super) fn pictures(car: &Car, design: &Design) -> (BTreeMap<String, Image>, Vec<String>) {
     let mut out: BTreeMap<String, Image> = design.pictures.iter().filter(|p| car.pictures.contains_key(p.0)).map(|(n, p)| (n.clone(), Image { width: p.width, height: p.height, rgba: p.rgba.clone() })).collect();
     let mut left = Vec::new();
     for (was, now) in car.surfaces.iter().zip(&design.surfaces).filter(|s| s.0 != s.1 && s.0.slot.is_none() && s.0.area != Area::Glass) {
@@ -252,6 +252,12 @@ pub fn load(path: &Path) -> Result<crate::loader::Loaded, String> {
     }
     loaded.warnings = car.notes;
     Ok(loaded)
+}
+
+/// Textures a car brings, without those all cars share
+pub fn own(path: &Path) -> Vec<(Resource, Vec<textures::Entry>)> {
+    let mut seen = BTreeSet::new();
+    beside(path).into_iter().filter(|p| !stem(p).contains("vehshare")).filter_map(|p| resource(&p).ok()).map(|r| { let mut all = textures::all(&r).unwrap_or_default(); all.retain(|e| seen.insert(e.name.to_lowercase())); (r, all) }).collect()
 }
 
 #[cfg(test)]

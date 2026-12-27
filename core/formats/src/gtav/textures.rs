@@ -104,6 +104,88 @@ pub fn replace(r: &mut Resource, e: &Entry, image: &Image) -> Result<()> {
     Ok(())
 }
 
+/// A texture for a new dictionary
+pub enum New<'a> {
+    Picture(String, &'a Image),
+    /// As it is in another file
+    Same(&'a Resource, &'a Entry),
+}
+
+/// Builds a dictionary (YTD) from nothing.
+pub fn build(all: &[New]) -> Result<Resource> {
+    let (mut system, mut graphics) = (vec![0u8; 0x40], Vec::new());
+    let mut add = |bytes: &[u8]| {
+        system.resize(system.len().next_multiple_of(16), 0);
+        let at = ROOT + system.len() as u64;
+        system.extend(bytes);
+        at
+    };
+    // Room for what the game notes about the pages when it loads the file
+    let pages = add(&{ let mut p = [0u8; 0x30]; (p[8], p[9]) = (1, 1); p });
+    let mut list: Vec<(u32, u64)> = Vec::new();
+    for t in all {
+        let (name, width, height, code, mips, data) = match t {
+            New::Picture(name, image) => {
+                if !image.width.is_power_of_two() || !image.height.is_power_of_two() || image.width.min(image.height) < 4 {
+                    return err(format!("{name}: the sides of a texture have to be 4, 8, 16 and so on"));
+                }
+                let clear = image.rgba.iter().skip(3).step_by(4).any(|a| *a != 255);
+                let (code, number) = if clear { (*b"DXT5", 77) } else { (*b"DXT1", 71) };
+                let mips = image.width.min(image.height).ilog2() - 1;
+                let made = texture_write::encode(image, number, true)?.data;
+                let block = if clear { 16 } else { 8 };
+                let total = (0..mips).map(|m| size(block, (image.width >> m).max(1), (image.height >> m).max(1))).sum();
+                (name.clone(), image.width, image.height, u32::from_le_bytes(code), mips, made[..total].to_vec())
+            }
+            New::Same(r, e) => {
+                let code = r.u32(e.at + 0x58)?;
+                let (_, block, _) = format(code).ok_or_else(|| Error(format!("{} is stored in a form that is not known ({})", e.name, e.format)))?;
+                let total: usize = (0..e.mips).map(|m| size(block, (e.width >> m).max(1), (e.height >> m).max(1))).sum();
+                (e.name.clone(), e.width, e.height, code, e.mips, r.at(r.need(e.at + 0x70)?, total)?.to_vec())
+            }
+        };
+        let hash = super::joaat(&name);
+        if list.iter().any(|l| l.0 == hash) {
+            continue;
+        }
+        graphics.resize(usize::next_multiple_of(graphics.len(), 128), 0);
+        let place = 0x6000_0000 + graphics.len() as u64;
+        graphics.extend(data);
+        let text = add(format!("{name}\0").as_bytes());
+        let mut s = [0u8; 0x90];
+        s[4..8].copy_from_slice(&1u32.to_le_bytes());
+        s[0x28..0x30].copy_from_slice(&text.to_le_bytes());
+        s[0x30..0x32].copy_from_slice(&1u16.to_le_bytes());
+        s[0x50..0x52].copy_from_slice(&(width as u16).to_le_bytes());
+        s[0x52..0x54].copy_from_slice(&(height as u16).to_le_bytes());
+        s[0x54..0x56].copy_from_slice(&1u16.to_le_bytes());
+        let row = match format(code).expect("checked").1 { 0 => width * 4, 8 => width / 2, _ => width };
+        s[0x56..0x58].copy_from_slice(&(row as u16).to_le_bytes());
+        s[0x58..0x5C].copy_from_slice(&code.to_le_bytes());
+        s[0x5D] = mips as u8;
+        s[0x70..0x78].copy_from_slice(&place.to_le_bytes());
+        list.push((hash, add(&s)));
+    }
+    if list.is_empty() {
+        return err("There are no textures to save");
+    }
+    // The game searches the names by halves, so they have to be in order.
+    list.sort_unstable();
+    let hashes = add(&list.iter().flat_map(|l| l.0.to_le_bytes()).collect::<Vec<_>>());
+    let places = add(&list.iter().flat_map(|l| l.1.to_le_bytes()).collect::<Vec<_>>());
+    let count = (list.len() as u16).to_le_bytes();
+    let mut put = |at: usize, bytes: &[u8]| system[at..at + bytes.len()].copy_from_slice(bytes);
+    put(4, &1u32.to_le_bytes());
+    put(8, &pages.to_le_bytes());
+    put(0x18, &1u32.to_le_bytes());
+    for (at, place) in [(0x20, hashes), (0x30, places)] {
+        put(at, &place.to_le_bytes());
+        put(at + 8, &count);
+        put(at + 10, &count);
+    }
+    Ok(Resource::new(13, system, &graphics))
+}
+
 /// The mean of the area each new pixel covers
 pub fn scaled(image: &Image, width: u32, height: u32) -> Image {
     if (width, height) == (image.width, image.height) {
@@ -158,6 +240,21 @@ pub(crate) mod tests {
         let mut m = Maker::new(64);
         dictionary(&mut m, ROOT, all);
         m.finish(13)
+    }
+
+    #[test]
+    fn a_dictionary_is_built_from_nothing() {
+        let old = Resource::read(&ytd(&[("old", 8, 8, u32::from_le_bytes(*b"DXT5"), [9, 200, 9, 128])])).unwrap();
+        let entry = all(&old).unwrap().remove(0);
+        let red = Image { width: 64, height: 32, rgba: [255, 0, 0, 255].repeat(64 * 32) };
+        let made = build(&[New::Picture("new".into(), &red), New::Same(&old, &entry)]).unwrap();
+        let again = Resource::read(&made.write().unwrap()).unwrap();
+        let list = all(&again).unwrap();
+        let of = |n: &str| list.iter().find(|e| e.name == n).unwrap();
+        assert_eq!((list.len(), of("new").width, of("new").height, of("new").mips, of("new").format.as_str()), (2, 64, 32, 4, "DXT1"));
+        assert_eq!(picture(&again, of("new")).unwrap().rgba[..4], [255, 0, 0, 255]);
+        assert_eq!(picture(&again, of("old")).unwrap().rgba, picture(&old, &entry).unwrap().rgba);
+        assert!(build(&[]).is_err());
     }
 
     #[test]

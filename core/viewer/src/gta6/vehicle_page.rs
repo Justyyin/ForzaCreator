@@ -18,7 +18,7 @@ use egui_phosphor::regular as icon;
 use serde::Deserialize;
 use std::path::PathBuf;
 
-#[derive(Clone, Default, Deserialize, PartialEq, Debug)]
+#[derive(Clone, Default, Deserialize, serde::Serialize, PartialEq, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Vehicle {
     pub name: String,

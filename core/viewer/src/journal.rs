@@ -62,6 +62,54 @@ fn car_folder(file: &Path) -> Option<PathBuf> {
     })
 }
 
+/// Files of other games that are a mod by themselves
+const ALONE: [&str; 26] = [
+    "dff", "txd", "col", "ifp", "yft", "ytd", "ydr", "ydd", "ymt", "wft", "wtd", "wdr", "wdd", "kn5", "cfg", "ide", "ipl", "dat", "ini", "meta", "lua", "jbeam", "sii", "yaml", "img", "pso",
+];
+
+/// The mod of another game a file belongs to: a folder with its papers, or the file itself when it was there before
+fn other_mod(file: &Path) -> Option<PathBuf> {
+    const PAPERS: [&str; 7] = ["fxmanifest.lua", "__resource.lua", "meta.xml", "manifest.sii", "addon.json", "pack.mcmeta", "mod.cpp"];
+    let name = file.file_name()?.to_string_lossy().to_lowercase();
+    if name.ends_with(".md") || name.starts_with('.') {
+        return None;
+    }
+    let mods = crate::gta6::Gta::now().mod_folder("x").parent().map(Path::to_owned).filter(|m| m.is_absolute() && m.parent().is_some());
+    if let Some(inside) = mods.as_ref().and_then(|m| file.strip_prefix(m).ok()) {
+        let mut parts = inside.components();
+        let first = parts.next()?;
+        return parts.next().and(mods).map(|m| m.join(first));
+    }
+    if let Some(root) = file.ancestors().skip(1).take(6).find(|a| PAPERS.iter().any(|p| a.join(p).is_file())) {
+        return Some(root.to_owned());
+    }
+    (file.is_file() && ALONE.contains(&name.rsplit('.').next()?)).then(|| file.to_owned())
+}
+
+/// Which lines of a text are new: with number, as they were and as they are
+fn text_changes(old: &[u8], new: &[u8]) -> Vec<String> {
+    const MOST: usize = 12;
+    let text = |d: &[u8]| (d.len() < 1 << 20 && !d.contains(&0)).then(|| String::from_utf8_lossy(d).into_owned());
+    let (Some(old), Some(new)) = (text(old), text(new)) else { return Vec::new() };
+    let (a, b): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    let first = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let last = a[first..].iter().rev().zip(b[first..].iter().rev()).take_while(|(x, y)| x == y).count();
+    let (a, b) = (&a[first..a.len() - last], &b[first..b.len() - last]);
+    let short = |t: &str| { let t = t.trim().replace('`', "'"); if t.chars().count() > 100 { format!("{}…", t.chars().take(100).collect::<String>()) } else { t } };
+    let mut out: Vec<String> = if a.len() == b.len() {
+        a.iter().zip(b).enumerate().filter(|(_, (x, y))| x != y).map(|(i, (x, y))| format!("  - Line {}: `{}` → `{}`", first + i + 1, short(x), short(y))).collect()
+    } else {
+        let removed = a.iter().filter(|x| !x.trim().is_empty() && !b.contains(x)).map(|x| format!("  - Removed: `{}`", short(x)));
+        removed.chain(b.iter().enumerate().filter(|(_, y)| !y.trim().is_empty() && !a.contains(y)).map(|(i, y)| format!("  - Line {} new: `{}`", first + i + 1, short(y)))).collect()
+    };
+    if out.len() > MOST {
+        let more = out.len() - MOST;
+        out.truncate(MOST);
+        out.push(format!("  - and {more} more lines"));
+    }
+    out
+}
+
 /// Folder of the notes for a mod (a ZIP or folder), and the name of the mod
 fn place(target: &Path, games: &BTreeMap<String, String>) -> (PathBuf, String) {
     let folder = target.parent().unwrap_or(Path::new(".")).to_owned();
@@ -119,6 +167,21 @@ fn facts(name: &str, data: &[u8]) -> Option<String> {
             let format = t.details.as_ref().map_or("", |d| d.encoding);
             format!("{} x {} {format}", t.width, t.height).trim_end().to_owned()
         }
+        "dff" => {
+            let d = torqsmith_formats::gtasa::dff::Dff::read(data).ok()?;
+            let placed = d.placed();
+            let triangles: usize = placed.iter().map(|p| p.geometry.indices.len() / 3).sum();
+            format!("{triangles} triangles")
+        }
+        "txd" => format!("{} textures", torqsmith_formats::gtasa::txd::Txd::read(data).ok()?.entries().len()),
+        "kn5" => {
+            let k = torqsmith_formats::games::kn5::Kn5::read(data).ok()?;
+            format!("{} meshes, {} materials, {} textures", k.meshes().len(), k.materials.len(), k.textures.len())
+        }
+        "dds" => {
+            let t = Texture::parse(data).ok()?;
+            format!("{} x {}", t.width, t.height)
+        }
         "carbin" => format!("{} models", Scene::parse(data).ok()?.models().count()),
         "bin" if lower.ends_with("lights.bin") => format!("{} lights", Lights::parse(data).ok()?.lights.len()),
         _ => return None,
@@ -171,6 +234,8 @@ pub fn change(name: &str, old: Option<&[u8]>, new: Option<&[u8]>) -> Vec<String>
             let mut out = vec![format!("- Changed `{name}`: {text}")];
             if name.to_lowercase().ends_with(".carbin") {
                 out.extend(carbin_changes(old, new));
+            } else {
+                out.extend(text_changes(old, new));
             }
             out
         }
@@ -232,6 +297,11 @@ const ADVICE: [(&[&str], &str, &str); 9] = [
 ];
 
 impl Entry {
+    /// A problem with a cause and solution of its own
+    pub fn new(error: bool, title: &str, file: &str, cause: &str, solution: &str) -> Self {
+        Self { severity: if error { "Error" } else { "Warning" }, title: title.into(), file: file.into(), items: Vec::new(), cause: cause.into(), solution: solution.into() }
+    }
+
     /// An error of the app itself
     pub fn failure(text: &str, file: &str) -> Self {
         let lower = text.to_lowercase();
@@ -373,6 +443,49 @@ fn check(target: PathBuf) {
     });
 }
 
+/// Checks a mod of another game after a file was saved. What was wrong with this file before is solved then.
+fn check_other(target: PathBuf, name: String) {
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let number = LAST.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        if LAST.load(Ordering::SeqCst) == number {
+            errors(&target, &found(&target, &name), false);
+        }
+    });
+}
+
+/// Problems of a FiveM resource, or of one file
+fn found(target: &Path, name: &str) -> Vec<Entry> {
+    if target.join("fxmanifest.lua").is_file() {
+        let (mut files, mut folders) = (Vec::new(), vec![(target.to_owned(), 0)]);
+        while let Some((folder, depth)) = folders.pop() {
+            for e in fs::read_dir(folder).into_iter().flatten().flatten() {
+                match e.file_type() {
+                    Ok(t) if t.is_dir() && depth < 6 => folders.push((e.path(), depth + 1)),
+                    Ok(t) if t.is_file() => files.extend(fs::read(e.path()).ok().map(|d| (kit::file_name(&e.path()), d))),
+                    _ => {}
+                }
+            }
+        }
+        files.retain(|f| f.0 != "fxmanifest.lua" && !f.0.ends_with(".md"));
+        return torqsmith_formats::gtav::auto::repair(&mut files).1.iter().map(|p| Entry::new(p.error, &p.title, &p.file, &p.cause, &p.solution)).collect();
+    }
+    let path = if target.is_dir() { target.join(name) } else { target.to_owned() };
+    let end = name.rsplit('.').next().unwrap_or("").to_lowercase();
+    let Ok(data) = fs::read(&path) else { return Vec::new() };
+    let wrong = match end.as_str() {
+        "dff" => torqsmith_formats::gtasa::dff::Dff::read(&data).err().map(|e| e.to_string()),
+        "txd" => torqsmith_formats::gtasa::txd::Txd::read(&data).err().map(|e| e.to_string()),
+        "kn5" => torqsmith_formats::games::kn5::Kn5::read(&data).err().map(|e| e.to_string()),
+        "yft" | "ytd" | "ydr" | "ydd" => torqsmith_formats::gtav::rsc::Resource::read(&data).err().map(|e| e.to_string()),
+        "wft" | "wtd" | "wdr" | "wdd" => torqsmith_formats::gtaiv::rsc::Resource::read(&data).err().map(|e| e.to_string()),
+        "json" => serde_json::from_slice::<serde_json::Value>(&data).err().map(|e| e.to_string()),
+        _ => None,
+    };
+    wrong.map(|e| Entry::new(true, "The file cannot be read again", name, &e, "Take the state before from Backups in this app, and make the change once more")).into_iter().collect()
+}
+
 // ---------------------------------------------------------------- hooks of the editors
 
 /// A file on its way into a mod: remembers what was there.
@@ -380,17 +493,19 @@ pub struct Before {
     target: PathBuf,
     name: String,
     old: Option<Vec<u8>>,
+    forza: bool,
 }
 
 /// A file on the disk; `None` if it belongs to no car.
 pub fn before_file(path: &Path) -> Option<Before> {
     let extension = path.extension()?.to_string_lossy().to_lowercase();
-    if OTHER.contains(&extension.as_str()) || extension == "zip" || !on() {
+    if extension == "zip" || !on() {
         return None;
     }
-    let target = car_folder(path)?;
-    let name = path.strip_prefix(&target).ok()?.to_string_lossy().into_owned();
-    Some(Before { target, name, old: fs::read(path).ok() })
+    let forza = if OTHER.contains(&extension.as_str()) { None } else { car_folder(path) };
+    let target = forza.clone().or_else(|| other_mod(path))?;
+    let name = if target == path { kit::file_name(path) } else { path.strip_prefix(&target).ok()?.to_string_lossy().into_owned() };
+    Some(Before { target, name, old: fs::read(path).ok(), forza: forza.is_some() })
 }
 
 pub fn before_entry(archive: &Path, entry: &str) -> Option<Before> {
@@ -398,7 +513,7 @@ pub fn before_entry(archive: &Path, entry: &str) -> Option<Before> {
         return None;
     }
     let old = Archive::open(archive).ok().and_then(|a| a.extract(a.find(entry)?).ok());
-    Some(Before { target: archive.into(), name: entry.into(), old })
+    Some(Before { target: archive.into(), name: entry.into(), old, forza: true })
 }
 
 impl Before {
@@ -406,7 +521,11 @@ impl Before {
         match result {
             Ok(()) => {
                 update(&self.target, &change(&self.name, self.old.as_deref(), Some(new)));
-                check(self.target);
+                if self.forza {
+                    check(self.target);
+                } else {
+                    check_other(self.target, self.name);
+                }
             }
             Err(e) => errors(&self.target, &[Entry::failure(e, &self.name)], true),
         }
@@ -429,6 +548,31 @@ mod tests {
         let path = std::env::temp_dir().join(format!("fc-journal-{}-{name}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn lines_of_texts_are_named() {
+        let of = |a: &str, b: &str| change("handling.cfg", Some(a.as_bytes()), Some(b.as_bytes())).join("\n");
+        let text = of("; x\nINFERNUS 1400\nend", "; x\nINFERNUS 1200\nend");
+        assert!(text.contains("Line 2: `INFERNUS 1400` → `INFERNUS 1200`") && text.lines().count() == 2, "{text}");
+        let text = of("a\nb", "a\nnew\nb");
+        assert!(text.contains("Line 2 new: `new`") && !text.contains("Removed"), "{text}");
+        assert!(of("a", "a").is_empty());
+    }
+
+    #[test]
+    fn mods_of_other_games_are_found() {
+        let folder = folder("others");
+        fs::create_dir_all(folder.join("car/stream")).unwrap();
+        fs::write(folder.join("car/fxmanifest.lua"), "x").unwrap();
+        fs::write(folder.join("handling.cfg"), "x").unwrap();
+        fs::write(folder.join("a.dff"), "x").unwrap();
+        assert_eq!(other_mod(&folder.join("car/stream/new.yft")), Some(folder.join("car")));
+        assert_eq!(other_mod(&folder.join("handling.cfg")), Some(folder.join("handling.cfg")));
+        // Taking a file out of an archive is no change to a mod.
+        assert_eq!(other_mod(&folder.join("new.dff")), None);
+        assert_eq!(found(&folder.join("a.dff"), "a.dff").len(), 1);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

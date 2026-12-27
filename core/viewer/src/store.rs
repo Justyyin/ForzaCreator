@@ -45,6 +45,8 @@ pub struct Settings {
     pub vault_log: bool,
     /// Programs of the assistants that were chosen by hand
     pub assistants: BTreeMap<String, String>,
+    /// Programs of other makers that were chosen by hand
+    pub tools: BTreeMap<String, String>,
     /// Ask GitHub once a day for a new version
     pub check_updates: bool,
     /// Read files again when another program has saved them
@@ -82,6 +84,7 @@ impl Default for Settings {
             vault: String::new(),
             vault_log: true,
             assistants: BTreeMap::new(),
+            tools: BTreeMap::new(),
             check_updates: true,
             live: true,
             autosave: 60,

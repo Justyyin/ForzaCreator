@@ -2,6 +2,8 @@
 //! which this program starts as a process of its own.
 
 mod archive_page;
+mod auto_page;
+pub mod cars;
 mod character_page;
 pub mod code;
 pub mod engine;
@@ -10,6 +12,7 @@ mod glb;
 mod mod_bar;
 mod mods;
 mod mods_page;
+mod parts_page;
 mod samples;
 mod scripts_page;
 mod setup_page;
@@ -18,9 +21,11 @@ mod vehicle_page;
 
 pub use glb::load as load_gltf;
 pub use archive_page::ArchivePage;
+pub use auto_page::AutoPage;
 pub use character_page::CharacterPage;
 pub use files_page::FilesPage;
 pub use mods_page::ModsPage;
+pub use parts_page::PartsPage;
 pub use scripts_page::ScriptsPage;
 pub use setup_page::SetupPage;
 pub use swap_page::SwapPage;
@@ -32,7 +37,7 @@ use crate::{
 };
 use eframe::egui::{self, Rect, Ui};
 use egui_phosphor::regular as icon;
-use engine::Gta;
+pub use engine::Gta;
 use std::sync::Mutex;
 
 /// Something a page gives to another one, such as an entry to edit
