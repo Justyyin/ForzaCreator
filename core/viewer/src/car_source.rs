@@ -180,6 +180,20 @@ pub fn most(game: torqsmith_formats::games::Game) -> usize {
     match game { Game::Minecraft => 40_000, Game::DayZ | Game::Arma => 90_000, Game::GarrysMod => 100_000, _ => 150_000 }
 }
 
+/// Height of the body without an antenna: hardly any of its surface lies above.
+fn roof(car: &Car) -> f32 {
+    let mut faces: Vec<(f32, f32)> = Vec::new();
+    for g in car.pieces.iter().map(|p| &p.geometry) {
+        faces.extend(g.indices.as_chunks::<3>().0.iter().map(|t| {
+            let [a, b, c] = t.map(|i| g.positions[i as usize]);
+            (a.y.max(b.y).max(c.y), (b - a).cross(c - a).length())
+        }));
+    }
+    faces.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut left = faces.iter().map(|f| f.1).sum::<f32>() * 0.002;
+    faces.iter().find(|f| { left -= f.1; left <= 0.0 }).map_or(1.0, |f| f.0)
+}
+
 /// Puts the car on the ground, finds the places of its wheels and gives each part of a wheel its number.
 pub fn settle(car: &mut Car, mut wheels: Vec<(Vec3, Vec3)>) {
     let all = bounds(car.pieces.iter().flat_map(|p| &p.geometry.positions));
@@ -187,6 +201,7 @@ pub fn settle(car: &mut Car, mut wheels: Vec<(Vec3, Vec3)>) {
     car.pieces.iter_mut().for_each(|p| p.geometry.positions.iter_mut().for_each(|v| *v += shift));
     wheels.iter_mut().for_each(|w| *w = (w.0 + shift, w.1 + shift));
     (car.low, car.high) = (all.0 + shift, all.1 + shift);
+    car.high.y = roof(car).min(car.high.y);
     let size = car.high - car.low;
     let found = wheel_places(&wheels, (car.low, car.high));
     car.has_wheels = found.is_some();

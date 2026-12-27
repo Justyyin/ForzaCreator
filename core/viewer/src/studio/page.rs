@@ -322,8 +322,9 @@ impl ToolPage for StudioPage {
     }
 
     #[cfg(test)]
-    fn demo(&mut self, what: &str) {
-        self.mode = match what { "drive" => Mode::Drive, "lights" => Mode::Lights, "livery" => Mode::Livery, _ => Mode::Paint };
+    fn demo(&mut self, _what: &str) {
+        let what = std::env::var("TORQSMITH_DEMO").unwrap_or_default();
+        self.mode = match what.as_str() { "drive" => Mode::Drive, "lights" => Mode::Lights, "livery" => Mode::Livery, "mod" => Mode::Mod, "wheels" => Mode::Wheels, "textures" => Mode::Textures, _ => Mode::Paint };
         self.design.drive.lights.neon = Some([40, 120, 255]);
         for surface in &mut self.design.surfaces {
             match surface.area {
@@ -432,7 +433,7 @@ impl StudioPage {
                     if count == 0 {
                         continue;
                     }
-                    if kit::list_row(ui, self.area == area && self.chosen.is_none(), name, &format!("{count} surfaces")).clicked() {
+                    if kit::list_row(ui, self.area == area && self.chosen.is_none(), name, &if count == 1 { "1 surface".to_owned() } else { format!("{count} surfaces") }).clicked() {
                         (self.area, self.chosen) = (area, None);
                     }
                     if self.area != area {

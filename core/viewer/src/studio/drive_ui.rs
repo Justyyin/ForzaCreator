@@ -182,7 +182,7 @@ pub fn lights(ui: &mut Ui, d: &mut Drive) -> bool {
     let l = &mut d.lights;
     let mut changed = false;
     kit::heading(ui, "Headlights");
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         changed |= ui.color_edit_button_srgb(&mut l.head).changed();
         for (name, color) in [("Halogen", [255, 214, 160]), ("White", [255, 247, 230]), ("Xenon", [214, 230, 255]), ("Yellow", [255, 205, 60])] {
             if ui.selectable_label(l.head == color, name).clicked() {
@@ -198,7 +198,7 @@ pub fn lights(ui: &mut Ui, d: &mut Drive) -> bool {
         (l.neon, changed) = (on.then_some([40, 120, 255]), true);
     }
     if let Some(color) = &mut l.neon {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             changed |= ui.color_edit_button_srgb(color).changed();
             for (name, new) in [("Blue", [40, 120, 255]), ("Red", [255, 30, 30]), ("Green", [40, 255, 90]), ("Violet", [170, 50, 255]), ("White", [240, 245, 255])] {
                 if ui.selectable_label(*color == new, name).clicked() {

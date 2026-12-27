@@ -22,7 +22,8 @@ fn area(frame: &str, m: &dff::Material) -> Area {
     } else if has(&["carplate", "carpback", "plate"]) {
         Area::Plate
     } else if frame.starts_with("wheel") {
-        if has(&["tyre", "tire", "tread"]) { Area::Tires } else { Area::Rims }
+        // Rubber without a picture is nearly black.
+        if has(&["tyre", "tire", "tread", "rubber"]) || m.texture.is_none() && m.color[..3].iter().all(|c| *c < 48) { Area::Tires } else { Area::Rims }
     } else if m.color[3] < 250 || frame.contains("windscreen") && m.color[3] < 255 || has(&["glass", "window"]) {
         Area::Glass
     } else if has(&["interior", "seat", "steer", "dash", "inside", "cabin", "leather"]) || ["interior", "steer", "seat", "dash"].iter().any(|w| frame.contains(w)) {

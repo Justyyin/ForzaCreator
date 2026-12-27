@@ -54,7 +54,7 @@ pub fn from(car: &plain::Car, path: &Path) -> Car {
         }
         let number = *numbers.entry((paint, wheel)).or_insert_with(|| {
             let p = &car.paints[paint];
-            out.surfaces.push(Surface { name: p.name.clone(), area: area(p.kind, &p.name, wheel), color: if p.picture.is_some() && p.kind != Kind::Paint { [255; 3] } else { p.color }, alpha: p.alpha, texture: p.picture.clone().filter(|_| !matches!(p.kind, Kind::Paint | Kind::Glass)), finish: Finish::Stock, slot: None });
+            out.surfaces.push(Surface { name: if p.kind == Kind::Paint { "Car paint".into() } else { p.name.clone() }, area: area(p.kind, &p.name, wheel), color: if p.picture.is_some() && p.kind != Kind::Paint { [255; 3] } else { p.color }, alpha: p.alpha, texture: p.picture.clone().filter(|_| !matches!(p.kind, Kind::Paint | Kind::Glass)), finish: Finish::Stock, slot: None });
             out.kinds.push(p.kind);
             out.surfaces.len() - 1
         });
@@ -243,14 +243,8 @@ pub fn drives(g: Goal) -> &'static str {
 
 /// Weight from the size, before the user sets one
 pub fn usual(car: &Car) -> Drive {
-    let (mut a, mut b) = (Vec3::MAX, Vec3::MIN);
-    for part in car.parts.iter().filter(|p| !p.hidden) {
-        for p in &part.geometry.positions {
-            let p = part.place.transform_point3(*p);
-            (a, b) = (a.min(p), b.max(p));
-        }
-    }
-    Drive { mass: games::weight(&plain::Car { low: a, high: b, ..plain::Car::default() }), ..Drive::default() }
+    let whole = to(car, &car.design());
+    Drive { mass: games::weight(&whole), ..Drive::default() }
 }
 
 /// Name for folders and files, and one for players

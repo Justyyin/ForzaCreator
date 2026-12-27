@@ -97,7 +97,9 @@ pub fn convert(loaded: &Loaded, s: &Settings) -> Result<Made, String> {
                 keys.push(key);
                 let name = texture.as_ref().map(|t| {
                     names.entry(t.clone()).or_insert_with(|| {
-                        let name = short_name(t, &pictures);
+                        // The name tells the studio later that this is a tire.
+                        let rubber = matches!(look.finish, torqsmith_formats::material::Finish::Tire | torqsmith_formats::material::Finish::Rubber) && !t.contains("tire");
+                        let name = if rubber { short_name(&format!("tire_{}", t.replace('\\', "/").rsplit('/').next().unwrap_or(t)), &pictures) } else { short_name(t, &pictures) };
                         let levels = &loaded.textures[t];
                         let level = levels.iter().find(|l| l.width.max(l.height) <= s.texture).unwrap_or(&levels[levels.len() - 1]);
                         pictures.insert(name.clone(), Image { width: level.width, height: level.height, rgba: level.rgba.clone() });
@@ -138,8 +140,13 @@ pub fn convert(loaded: &Loaded, s: &Settings) -> Result<Made, String> {
     let triangles: usize = pieces.iter().map(|p| p.geometry.indices.len() / 3).sum();
     // Tires and rims are counted once: only one wheel is kept.
     if triangles > s.most {
-        let share = s.most as f32 / triangles as f32;
-        pieces.iter_mut().filter(|p| p.geometry.indices.len() > 300).for_each(|p| p.geometry = simplify::simplify(&p.geometry, share));
+        use torqsmith_formats::car::{Kind, shares, weight};
+        // Smooth paint shows missing triangles first.
+        let painted = |m: usize| if keys[m].1 == "paint" { Kind::Paint } else { Kind::Plain };
+        let list: Vec<(usize, f32)> = pieces.iter().map(|p| (p.geometry.indices.len() / 3, weight(painted(p.material), p.part == "wheel"))).collect();
+        for (p, share) in pieces.iter_mut().zip(shares(&list, s.most)).filter(|p| p.0.geometry.indices.len() > 300) {
+            p.geometry = simplify::simplify(&p.geometry, share);
+        }
         let now: usize = pieces.iter().map(|p| p.geometry.indices.len() / 3).sum();
         notes.push(format!("Simplified from {triangles} to {now} triangles"));
     }
