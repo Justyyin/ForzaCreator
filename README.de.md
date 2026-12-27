@@ -3,42 +3,66 @@
 <p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <b>Deutsch</b></p>
 
 <p align="center">
-<a href="https://github.com/Justyyin/ForzaCreator/releases/latest"><img src="https://img.shields.io/github/v/release/Justyyin/ForzaCreator?style=flat-square&color=0a84ff&label=Version" alt="Version"></a>
+<img src="https://img.shields.io/badge/Version-0.8.0-0a84ff?style=flat-square" alt="Version 0.8.0">
 <img src="https://img.shields.io/badge/macOS-12%2B-48484c?style=flat-square&logo=apple&logoColor=white" alt="macOS 12%2B">
 <img src="https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-48484c?style=flat-square&logo=linux&logoColor=white" alt="Linux x86__64 %7C ARM64">
 <img src="https://img.shields.io/badge/Rust-open%20source-48484c?style=flat-square&logo=rust&logoColor=white" alt="Rust open source">
-<a href="#credits-und-lizenzen"><img src="https://img.shields.io/badge/license-MIT%20%2B%20AGPL--3.0-48484c?style=flat-square" alt="license MIT %2B AGPL--3.0"></a>
+<a href="#credits-und-lizenzen"><img src="https://img.shields.io/badge/license-MIT%20%2B%20GPL%20%2B%20AGPL--48484c?style=flat-square" alt="license MIT %2B AGPL--3.0"></a>
 </p>
 
-<p align="center"><b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/Torqsmith-macos.zip">Für Mac laden</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/ForzaCreator/releases">Alle Versionen</a></p>
+<p align="center"><b><a href="https://github.com/Justyyin/Torqsmith/raw/main/MacOS%20Torqsmith/Torqsmith-macos.zip">Für Mac laden</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/Torqsmith/releases">Alle Versionen</a></p>
 
-Torqsmith öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Datenbanken der Forza-Spiele, zeigt sie in 3D, ändert sie und schreibt sie zurück. Eine App, mehr als 30 Werkzeuge, ohne weitere Installation. Es ist der Neubau von ForzaTech Studio EXT in Rust. Die Oberfläche der App ist Englisch.
+Torqsmith ist eine App, um Mods anzusehen, zu ändern und zu bauen. Angefangen hat sie als Neubau von ForzaTech Studio EXT in Rust für die Forza-Spiele. Jetzt gibt es eigene Menüs für **GTA 6, GTA 5 und FiveM, GTA 4, GTA San Andreas und MTA, Assetto Corsa, Assetto Corsa Rally, Assetto Corsa EVO, BeamNG.drive, ETS 2 und ATS, Minecraft, Garry's Mod, Arma 3, DayZ und Cyberpunk 2077**.
+
+Sie zeigt Autos in 3D, lackiert sie, setzt eigene Bilder, Felgen, Scheinwerfer und Neon darauf, stellt ein, wie sie fahren, klingen und kaputtgehen, und schreibt sie im Format des Spiels. Aus einem Forza-Auto kann ein Mod für die anderen Spiele werden. Die Oberfläche der App ist Englisch.
+
+**Auf dieser Seite:** was für welches Spiel geht, wie du die App installierst, jedes Werkzeug mit Bildern, und offen, was noch nicht getestet ist.
 
 > [!IMPORTANT]
-> Dies ist ein inoffizielles Fanprojekt ohne Verbindung zu Playground Games, Turn 10 Studios, Xbox Game Studios oder Microsoft. Es enthält keine Spieldateien und keine Schlüssel und entschlüsselt nichts. Du brauchst dein eigenes Spiel. Mods können gegen die Nutzungsbedingungen verstoßen; du verwendest sie auf eigenes Risiko.
+> Dies ist ein inoffizielles Fanprojekt ohne Verbindung zu Playground Games, Turn 10 Studios, Xbox Game Studios oder Microsoft. Es enthält keine Spieldateien und keine geheimen Schlüssel. Verschlüsselte Archive bleiben zu, mit einer Ausnahme: Für GTA VI liest die App den Schlüssel zur Laufzeit aus dem Programm deines eigenen Spiels. Die Pakete von Assetto Corsa EVO sind nur mit einem öffentlich dokumentierten Muster verwürfelt. Du brauchst jedes Spiel selbst. Mods können gegen die Nutzungsbedingungen verstoßen; du verwendest sie auf eigenes Risiko.
 
 ## Inhalt
 
-| Start | Werkzeuge | Details |
-| :-- | :-- | :-- |
-| [Neu in 0.7.0](#neu-in-070) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
-| [Installieren](#installieren) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
-| [Dein erster Mod](#dein-erster-mod) | [Light Editor](#light-editor) · [Lampen und Lacke](#lampen-displays-und-lacke) · [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
-| [Fragen](#fragen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) | [Bekannte Grenzen](#bekannte-grenzen) |
-| [Credits und Lizenzen](#credits-und-lizenzen) | [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) |
+| Start | Andere Spiele | Forza | Details |
+| :-- | :-- | :-- | :-- |
+| [Unterstützte Spiele](#unterstützte-spiele) | [Überblick](#mods-für-andere-spiele) | [Projekte und Notizen](#projekte-und-notizen) | [Spiele und Dateien](#spiele-und-dateien) |
+| [Neu in 0.8.0](#neu-in-080) | [Car Studios](#car-studios) | [3D Viewer](#3d-viewer) | [Deine Dateien sind sicher](#deine-dateien-sind-sicher) |
+| [Installieren](#installieren) | [Von Forza in andere Spiele](#von-forza-in-andere-spiele) | [Light Editor](#light-editor) · [Lampen und Lacke](#lampen-displays-und-lacke) | [Tastenkürzel und Befehlszeile](#tastenkürzel-und-befehlszeile) |
+| [Dein erster Mod](#dein-erster-mod) | [Mod-Seiten](#mod-seiten) | [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Bekannte Grenzen](#bekannte-grenzen) |
+| [Fragen](#fragen) | [Jedes Spiel im Einzelnen](#jedes-spiel-im-einzelnen) | [Assistant](#assistant) · [Auto-Datenbank](#auto-datenbank-und-spielstände) · [Alle Werkzeuge](#alle-werkzeuge) | [Für Entwickler](#für-entwickler) · [Credits](#credits-und-lizenzen) |
 
-## Neu in 0.7.0
+## Unterstützte Spiele
 
-Geprüft sind die neuen Seiten mit einem echten Auto-Mod für Forza Horizon 6, einem Porsche 911 Turbo S: Die Dateien werden richtig geschrieben und wieder gelesen. Im Spiel sind sie noch nicht ausprobiert.
+| Spiel | 3D Viewer | Car Studio | Auto aus Forza | Außerdem |
+| :-- | :-- | :-- | :-- | :-- |
+| **Forza Horizon** 2 bis 6, **Forza Motorsport** 5, 6, 7, 2023 | ja | ja | ja | alle Forza-Werkzeuge weiter unten |
+| **GTA 6** | ja | Teile und Lampen | ja | Archive, Fahrzeuge, Figuren, Skripte, Mod Manager |
+| **GTA 5 und FiveM** | ja | ja | ja | Texturen, Handling, fertige FiveM-Ressourcen |
+| **GTA 4** (PC) | ja | ja | ja | Archive, Texturen, Handling |
+| **GTA San Andreas und MTA** | ja | ja | ja | Archive, Texturen, Handling, MTA-Ressourcen |
+| **Assetto Corsa** | ja | ja | ja | Autos, Skins, Strecken, Anzüge, Apps, Wetter |
+| **Assetto Corsa Rally** | nein | nur Liveries | nein | das Spiel nimmt noch keine neuen Autos an |
+| **Assetto Corsa EVO** | ja | ja | braucht das SDK | Pakete öffnen, ändern und packen |
+| **BeamNG.drive** | ja | ja | ja | Autos, Skins, Objekte, Skripte, Bildschirm-Apps |
+| **ETS 2 und ATS** | ja | ja | nur das Modell | Lackierungen, Motoren, Getriebe, Zubehör |
+| **Minecraft** Java und Bedrock | ja | ja | ja | Datenpakete, Ressourcenpakete, Add-ons, Skins |
+| **Garry's Mod** | ja | ja | ja | Waffen, Objekte, Skripte, Materialien |
+| **Arma 3** | ja | ja | ja | Uniformen, Helme, Westen, Flaggen, Skripte |
+| **DayZ** | ja | ja | stehendes Objekt | Aussehen, Kleidung, Objekte, Skripte |
+| **Cyberpunk 2077** | ja | ja | vorbereitet | Tweaks, Skripte, Konsolen-Mods, Kleidung |
+
+## Neu in 0.8.0
+
+ForzaCreator heißt jetzt **Torqsmith**. Einstellungen, Backups und Notizen werden übernommen.
 
 | | |
 | :-- | :-- |
-| **Lampen, Nummernschild, Displays** | Drei Seiten für das Glas der Lampen, Lichter ums Nummernschild und die Farben der Displays. |
-| **Innenraum und Felgen** | Der Innenraum folgt dem Lack der Haube oder bekommt Leder, Alcantara, Carbon und mehr. Die Felgen nehmen jeden Lack des Spiels an. |
-| **Eigene Bilder** | Setze jedes Bild aufs Auto und sieh es sofort in 3D. Fürs Spiel wird es aus Formen gebaut. |
-| **Felgen in 3D** | Der Wheel Maker zeigt Felgen mit ihren Materialien, Reifen und Bremse und nennt alle Felgen von Forza Horizon 6. |
-| **3D Viewer** | Weiche Schatten, glatte Kanten, Vergleich zweier Modelle sowie bewegliche Lichter und Knochen. |
-| **Garage** | Der Save Editor zeigt Bilder der Autos. |
+| **Fünfzehn weitere Spiele** | Eigene Menüs für GTA, Assetto Corsa, BeamNG.drive, die Truck-Simulatoren, Minecraft, Garry's Mod, Arma 3, DayZ und Cyberpunk 2077. |
+| **Car Studios** | Livery mit eigenen Bildern, Lack, Felgen, Texturen, Scheinwerfer und Neon für die Autos dieser Spiele. |
+| **Physik und Sound** | Motor, Gänge, Haftung, Schaden, Motorsound und Auspuffrauch, oder die Werte eines Autos aus dem Spiel. |
+| **Car Converter** | Aus einem Forza-Auto wird mit einem Klick ein Mod für ein anderes Spiel: vereinfacht, geprüft und gepackt. |
+| **3D Viewer überall** | Derselbe Viewer mit Szenen, Licht und Wetter für jedes Spiel. |
+| **Notizen überall** | `Update.md` und `Error.md` für jeden Mod in jedem Spiel. |
 
 Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelogs.md) (Englisch).
 
@@ -50,7 +74,7 @@ Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelog
 
 **Mac** · ab macOS 12, Apple und Intel
 
-1. Lade [Torqsmith-macos.zip](https://github.com/Justyyin/ForzaCreator/releases/latest/download/Torqsmith-macos.zip) und öffne es.
+1. Lade [Torqsmith-macos.zip](https://github.com/Justyyin/Torqsmith/raw/main/MacOS%20Torqsmith/Torqsmith-macos.zip) und öffne es.
 2. Lege die App in den Ordner *Programme*.
 3. Öffne sie einmal und erlaube sie unter *Systemeinstellungen > Datenschutz & Sicherheit > Dennoch öffnen*. Die App hat kein kostenpflichtiges Apple-Zertifikat.
 
@@ -61,7 +85,7 @@ Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelog
 
 **Linux** · ab glibc 2.28, Vulkan oder OpenGL
 
-1. Lade das Paket für [x86_64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-x86_64.tar.gz) oder [ARM64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-aarch64.tar.gz).
+1. Lade das Paket für [x86_64](https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-x86_64.tar.gz) oder [ARM64](https://github.com/Justyyin/Torqsmith/raw/main/Linux%20Torqsmith/torqsmith-linux-aarch64.tar.gz).
 2. Entpacke es.
 3. Starte im Ordner `./install.sh`. Root ist nicht nötig.
 
@@ -88,9 +112,152 @@ Einmal am Tag fragt die App bei GitHub nach der neuesten Versionsnummer. Gibt es
 > [!TIP]
 > Ziehe eine beliebige Datei auf das Fenster, und sie öffnet sich im passenden Werkzeug. Cmd+K (Strg+K unter Linux) findet jedes Werkzeug und die letzten Dateien.
 
-## Projekte und Notizen
+## Mods für andere Spiele
 
-![Projects](docs/pictures/projects.png)
+> [!NOTE]
+> Die Dateien werden geschrieben, wieder gelesen und geprüft, und ein echtes Auto, ein Porsche 911 Turbo S, lief für zehn Spiele durch den Umwandler. **In diesen Spielen selbst ist noch nichts ausprobiert**, weil keines davon auf dem Rechner läuft, auf dem Torqsmith entsteht. Schreib bitte ein [Issue](https://github.com/Justyyin/Torqsmith/issues/new/choose), wenn etwas nicht geht.
+
+### Car Studios
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/studio-livery.png" alt="Livery"><br><b>Livery</b><br>Eigene Bilder links, rechts, oben, vorn und hinten, hier für BeamNG.drive</td>
+<td width="50%" valign="top"><img src="docs/pictures/studio-lights.png" alt="Scheinwerfer und Neon"><br><b>Scheinwerfer und Neon</b><br>Farbe und Helligkeit, sofort zu sehen, hier für Garry's Mod</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/studio-physics.png" alt="Physik, Schaden und Sound"><br><b>Physik, Schaden und Sound</b><br>Motorkurve, Gänge, Antrieb, Gewicht, Haftung und Schaden, hier für Arma 3</td>
+<td width="50%" valign="top"><img src="docs/pictures/studio-san-andreas.png" alt="San Andreas und MTA"><br><b>San Andreas und MTA</b><br>Ein umgewandeltes Auto mit seinem Lack, dazu eine fertige MTA-Ressource</td>
+</tr>
+</table>
+
+Beim Lack gibt es matt, seidenmatt, glänzend, metallic, Perl, Chrom, gebürstetes Metall, Carbon, Forged Carbon, Holz, Leder, Alcantara, Gummi und Camouflage, dazu rund 1000 Lacke aus Forza. Felgen aus Forza oder jedes andere Felgenmodell passen sich dem Auto an.
+
+Was jedes Spiel annimmt:
+
+| Spiel | Fahren und Schaden | Motorsound | Rauch | Scheinwerfer | Neon |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| GTA 5, FiveM | ja | der ähnlichste des Spiels | Basisauto | ja | ja |
+| GTA 4 | Zeile für `handling.dat` | Basisauto | Basisauto | nein | nein |
+| San Andreas | Zeile für `handling.cfg` | Spiel | Spiel | nein | nein |
+| MTA | ja | ja, folgt der Drehzahl | Spiel | ja | ja |
+| Assetto Corsa | ja | von einem Auto deiner Wahl | Auspuffflammen | ja * | ja * |
+| BeamNG.drive | ja | ja, Klänge des Spiels | ja | ja | ja |
+| Garry's Mod | ja | ja, folgt der Drehzahl | ja | ja | ja |
+| Arma 3 | ja | ja, folgt der Drehzahl | ja | ja | ja |
+| Minecraft Bedrock | Tempo, Leben | ja | ja | nein | nein |
+| Cyberpunk 2077 | Fahren, kein Schaden | Basisauto | Basisauto | Basisauto | nein |
+| ETS 2, ATS, DayZ | Auto steht still | nein | nein | nein | nein |
+
+\* mit der Grafik-Erweiterung, die die meisten Spieler nutzen. GTA 6 hat Teile, Lampen und Auto Car, aber kein Car Studio; das Fahrverhalten bleibt das des Basisautos.
+
+### Von Forza in andere Spiele
+
+![Forza Car Converter](docs/pictures/car-converter.png)
+
+Wähle ein Auto und ein Spiel. Torqsmith findet Räder, Türen, Haube, Kofferraum, Stoßstangen und Glas, nimmt Dreiecke weg, bis das Spiel das Auto zeichnen kann, macht aus Carbon ein Bild, schreibt Modelle, Texturen und alle Dateien, die das Spiel braucht, prüft das Ergebnis und packt es. Der Porsche geht in wenigen Sekunden von rund 700.000 auf 150.000 Dreiecke.
+
+GTA 6, GTA 5 und GTA 4 brauchen ein Auto des Spiels als Basis. Es gibt Skelett, Kollision, Türen und Schaden.
+
+> [!WARNING]
+> Wandle nur Autos um, die du gemacht hast oder verwenden darfst. Inhalte eines Spiels gehören ohne Erlaubnis nicht in ein anderes.
+
+### Mod-Seiten
+
+![Mod-Seite](docs/pictures/mods-page.png)
+
+Eine Seite je Spiel: Vorlagen, ein umgewandeltes Auto, Modelle, Figuren, Kleidung und Gegenstände, Liveries, alle Dateien mit Editor, Prüfung mit einer Lösung für jedes Problem und Packen als `.zip`, `.scs`, `.gma`, `.pbo`, `.kspkg` oder `.mcaddon`. *Modding Tools* listet nach Funktion auf, was eingebaut ist und welcher Schritt ein anderes Programm braucht.
+
+### Der Viewer für jedes Spiel
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/viewer-assetto-corsa.png" alt="Assetto Corsa"><br><b>Assetto Corsa</b><br>Das umgewandelte Auto als `.kn5`, mit Szenen, Licht und Wetter</td>
+<td width="50%" valign="top"><img src="docs/pictures/viewer-minecraft.png" alt="Minecraft"><br><b>Minecraft</b><br>Dasselbe Auto aus kleinen Würfeln</td>
+</tr>
+</table>
+
+Er öffnet `.kn5`, `.dae`, `.pim`, `.p3d`, `.smd`, Bedrock-Geometrie, `.yft`, `.ydr`, `.ydd`, `.wft`, `.wdr`, `.wdd`, `.dff`, `.col`, `.glb`, `.fbx` und `.obj`.
+
+### Jedes Spiel im Einzelnen
+
+<details>
+<summary><b>GTA 6</b></summary>
+
+Vice City Studio ist eingebaut: *3D Viewer*, *Auto Car*, *Part Editor*, *Archive Browser*, *Vehicle Browser*, *Character Browser*, *File & Texture Editor*, *Scripts*, *Model Swap*, *Mod Manager* und *Setup*. Es braucht dein eigenes Spiel, das nur gelesen wird.
+
+</details>
+
+<details>
+<summary><b>GTA 5 und FiveM</b></summary>
+
+*3D Viewer*, *Auto Car*, *Car Studio*, *Files* für Mods und offene Archive, *YTD Textures*, *Handling & Data* und *FiveM Resource*. Auto Car schreibt eine Ressource, die fertig für einen Server ist, mit einem Befehl, der das Auto neben dich stellt. Verschlüsselte Archive des Spiels und von ihrem Ersteller gesperrte Dateien bleiben zu.
+
+</details>
+
+<details>
+<summary><b>GTA 4</b></summary>
+
+*3D Viewer*, *Auto Car*, *Car Studio*, *Archives*, *WTD Textures* und *Handling & Data* für die PC-Version. Die Archive des Spiels müssen vorher ohne Verschlüsselung gespeichert werden.
+
+</details>
+
+<details>
+<summary><b>GTA San Andreas und MTA</b></summary>
+
+*3D Viewer*, *Car Studio*, *Model Converter* für Autos, Objekte, Waffen und Räder, *IMG Archives*, *TXD Textures*, *Handling & Vehicles* und *MTA Resource*.
+
+</details>
+
+<details>
+<summary><b>Assetto Corsa, Rally und EVO</b></summary>
+
+Autos mit Physik, Skins, Strecken, Fahreranzüge, Helme, Python-Apps und Wetter für Assetto Corsa. Liveries für Rally. Pakete von EVO werden geöffnet, geändert und gepackt; ein neues Auto für EVO geht durch das SDK des Spiels.
+
+</details>
+
+<details>
+<summary><b>BeamNG.drive</b></summary>
+
+Ein Auto mit einem Rahmen aus Knoten und Streben, Motor, Getriebe, Lenkung, Bremsen, Licht und Auspuff. Skins, Gegenstände, Objekte für Karten, Lua-Erweiterungen und Bildschirm-Apps.
+
+</details>
+
+<details>
+<summary><b>ETS 2 und ATS</b></summary>
+
+Lackierungen, Motoren, Getriebe, Zubehör für die Kabine und Anbauteile. Neue 3D-Modelle gehen einmal durch die kostenlosen Werkzeuge des Herstellers, die unter Windows laufen.
+
+</details>
+
+<details>
+<summary><b>Minecraft</b></summary>
+
+Java: Datenpakete, Ressourcenpakete, Spieler-Skins, Gegenstände und Gebäude, auch das Auto als Gebäude. Bedrock: Add-ons mit einem Auto zum Fahren, Wesen und Skin-Pakete. Mods in Java-Code entstehen hier nicht.
+
+</details>
+
+<details>
+<summary><b>Garry's Mod</b></summary>
+
+Ein Auto im Spawnmenü mit Schaden, Drehzahlanzeige, Motorsound, Rauch, Scheinwerfern und Neon, ohne Modell-Compiler. Waffen, Objekte, Figuren, Aussehen für Spieler und Materialien.
+
+</details>
+
+<details>
+<summary><b>Arma 3 und DayZ</b></summary>
+
+Arma 3: ein Auto mit Schaden für jedes Teil, Sound, Rauch, Licht und Neon, dazu Uniformen, Helme, Westen, Flaggen und Skripte. Drehende Räder brauchen den Addon-Builder des Spiels. DayZ: Aussehen, Kleidung, Objekte und Skripte; ein neues Auto steht dort still.
+
+</details>
+
+<details>
+<summary><b>Cyberpunk 2077</b></summary>
+
+Tweaks, Skripte, Konsolen-Mods, Kleidung, Varianten von Waffen sowie Teile und Einträge eines Autos. Die Modelle müssen noch mit einem anderen Programm in ein `.archive`; eine Liste der Schritte liegt im Mod.
+
+</details>
+
+## Projekte und Notizen
 
 Ein Projekt hält Modelle, Texturen, ihre Einstellungen und das zugehörige Auto in einer Datei zusammen. *Build Mod* macht aus FBX, OBJ und GLB Modelbins und aus Bildern Texturen, schreibt den Mod und prüft ihn. Auf Wunsch baut die App neu, sobald dein 3D-Programm speichert.
 
@@ -106,8 +273,6 @@ Ein Projekt hält Modelle, Texturen, ihre Einstellungen und das zugehörige Auto
 Erledigte Probleme wandern zu *solved*. Die Dateien liegen neben dem ZIP, nie darin. Ihr Text ist Englisch.
 
 ### Auto Carbin
-
-![Auto Carbin](docs/pictures/auto-carbin.png)
 
 Ein Auto zeigt nur Modelle, die in seiner `.carbin` stehen. Auto Carbin trägt sie für dich ein: Es liest alle Modelbins eines Autos, ordnet neue dem passenden Teil zu, übernimmt Knochen und Wetter-Schalter von verwandten Modellen ergänzt fehlende Materialien und berichtigt falsche Pfade. Es entfernt nie etwas, und deine übrigen Einstellungen bleiben.
 
@@ -150,8 +315,6 @@ Acht Szenen, in denen sich alles einzeln einstellen lässt: Himmel, Horizont, Bo
 <details>
 <summary><b>Animationen</b></summary>
 
-![Animation](docs/pictures/animation.png)
-
 Öffne zuerst ein Auto, dann *Settings > Animation > Open animation*. `.clipd` und `.gr2` enthalten die Bewegung, `.skeld` das Skelett. Die Seite zeigt, wie viele Spuren einen Knochen des Autos gefunden haben und welche Knochen der Clip bewegt. Du kannst abspielen, anhalten, wiederholen und verlangsamen. Das Bild zeigt den Drehzahlmesser des Autos mit seiner eigenen Animation.
 
 </details>
@@ -165,13 +328,12 @@ Cockpit-Licht, einzelne Lichter und Streifen am Auto, mit Farben, Verläufen und
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/pictures/lamps.png" alt="Lamps: eigene Lampen"><br><b>Lamps: eigene Lampen</b><br>Funktionierendes Licht für selbst gebaute Scheinwerfer und Rücklichter. Es sind Kopien der eigenen Lichter des Autos, und sie schalten mit ihnen.</td>
-<td width="50%" valign="top"><img src="docs/pictures/star-dots.png" alt="Star dots: Sternenhimmel"><br><b>Star dots: Sternenhimmel</b><br>Ein Sternenhimmel im Dach, dein Logo aus Punkten oder beides. Das Ergebnis ist eine OBJ für den Modelbin Creator.</td>
 </tr>
 </table>
 
 ## Lampen, Displays und Lacke
 
-Neu in 0.7.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speichert sie ins Auto. Die Dateien werden richtig geschrieben und wieder gelesen, im Spiel sind sie noch nicht ausprobiert.
+Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speichert sie ins Auto. Die Dateien werden richtig geschrieben und wieder gelesen, im Spiel sind sie noch nicht ausprobiert.
 
 <table>
 <tr>
@@ -194,7 +356,7 @@ Neu in 0.7.0. Jede Seite ändert eine Sache am Auto, zeigt sie in 3D und speiche
 Öffnet und speichert Vinylgruppen (`C_group`), Lackierungen ganzer Autos (`C_livery`) und `.3so`-Projekte.
 
 - **Zeichnen:** Formen, Stift, Linien, Kurven, gefüllte Flächen, Bilder als Formen
-- **Eigene Bilder:** jedes Bild aufs Auto setzen und in 3D mit einem Klick verschieben. Fürs Spiel wird es aus Formen gebaut (neu in 0.7.0)
+- **Eigene Bilder:** jedes Bild aufs Auto setzen und in 3D mit einem Klick verschieben. Fürs Spiel wird es aus Formen gebaut
 - **Anordnen:** Ebenen, Gruppen, Masken, Ausrichten, Verteilen, Einrasten, Kopieren zwischen den Seiten
 - **Ansehen:** jede Änderung sofort auf einem 3D-Auto
 - **Exportieren:** für das Spiel, als SVG oder direkt in Spielstände der Microsoft-Store-Version (FH3, FH4, FH5, FM7) und von Azimuth (FH2, FH3, FM5, FM6)
@@ -207,7 +369,7 @@ Seiten, die du nicht änderst, bleiben Byte für Byte gleich. Vor dem Schreiben 
 
 Macht aus einem Felgenmodell (FBX, OBJ oder GLB) einen Ersatz für eine Serienfelge aus Forza Horizon 6. Er findet die Achse, teilt die Felge in Zonen, ergänzt Oberflächen, Logos, Gravuren und gebackene Schatten und gestaltet das Menübild mit deinem eigenen Text.
 
-Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner eingestellt, öffnen sich die Felgen von Forza Horizon 5 und 6 in 3D, und aus einer von Forza Horizon 5 lässt sich eine neue Felge für 6 machen (neu in 0.7.0).
+Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner eingestellt, öffnen sich die Felgen von Forza Horizon 5 und 6 in 3D, und aus einer von Forza Horizon 5 lässt sich eine neue Felge für 6 machen.
 
 ## Assistant
 
@@ -219,8 +381,6 @@ Chatte mit Claude, Codex oder Gemini oder gib ihnen eine Liste von Aufgaben für
 > Was du schreibst und die Dateien, die der Assistent liest, gehen an diesen Anbieter. Dateien ändert er nur, wenn du es erlaubst.
 
 ## Auto-Datenbank und Spielstände
-
-![Save Editor](docs/pictures/save-editor.png)
 
 | Werkzeug | Zweck |
 | :-- | :-- |
@@ -309,6 +469,9 @@ torqsmith --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 > [!NOTE]
 > Dies ist eine Beta. Was nicht getestet ist, steht hier offen.
 
+- **Andere Spiele:** In GTA, Assetto Corsa, BeamNG.drive, ETS 2, ATS, Minecraft, Garry's Mod, Arma 3, DayZ und Cyberpunk 2077 ist noch nichts ausprobiert. Fahrwerte werden nach Erfahrung umgerechnet und brauchen Feinabstimmung.
+- Motorsounds sind einfache Schleifen aus der App, keine Aufnahmen.
+
 - Getestet mit einem vollständigen Auto-Mod für Forza Horizon 6 und mit Dateien, die das ursprüngliche C#-Programm für neun Spiele erzeugt hat, noch nicht mit vielen echten Spieldateien.
 - Der 3D Viewer führt die Shader des Spiels nicht aus. Er zeichnet Oberflächen aus ihren Texturen und Werten; das Bild kommt dem Spiel nahe, ist aber nicht identisch.
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
@@ -327,14 +490,14 @@ torqsmith --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 
 ## Für Entwickler
 
-Der komplette Quelltext liegt in diesem Repository: rund 70.000 Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts nachgeladen, und es gibt keine geschlossenen Teile.
+Der komplette Quelltext liegt in diesem Repository: rund 153.000 eigene Zeilen Rust und eine kleine C++-Brücke für Animationen. Zur Laufzeit wird nichts nachgeladen, und es gibt keine geschlossenen Teile.
 
 ### Selbst bauen
 
 Du brauchst [Rust](https://rustup.rs), auf dem Mac dazu die Xcode Command Line Tools, unter Linux einen C-Compiler.
 
 ```bash
-git clone https://github.com/Justyyin/ForzaCreator.git
+git clone https://github.com/Justyyin/Torqsmith.git
 ```
 
 ```bash
@@ -364,6 +527,7 @@ flowchart LR
     viewer --> formats["core/formats<br>Dateiformate"]
     viewer --> gamedb["core/gamedb<br>Auto-Datenbank"]
     viewer --> livery["core/livery<br>Lackierungen"]
+    viewer --> gta6["core/gta6<br>GTA VI"]
     viewer --> acl["core/acl<br>Animationen"]
 ```
 
@@ -375,6 +539,7 @@ flowchart LR
 | `core/formats` | Dateiformate: lesen, schreiben, umwandeln, prüfen. Kennt weder Fenster noch Grafikkarte |
 | `core/gamedb` | Die Auto-Datenbank: ansehen, ändern, zusammenführen |
 | `core/livery` | Lackierungen und Vinylgruppen (AGPL-3.0) |
+| `core/gta6` | Der Motor für GTA VI, mit Code anderer Projekte in `vendor` (GPL-3.0) |
 | `core/acl` | Liest komprimierte Animationen (C++, MIT) |
 | `core/viewer` | Fenster, Seiten, 3D-Ansicht, Befehlszeile, Hilfetexte |
 | `mac`, `linux` | Kleine Startprogramme mit dem, was sich je System unterscheidet, und das Packen |
@@ -413,6 +578,8 @@ flowchart LR
 | Lackierung auf dem Auto | `livery/src/sides.rs`, `viewer/src/livery_car.rs` |
 | Animationen | `formats/src/animation.rs`, `viewer/src/motion_panel.rs` |
 | Umwandeln zwischen Spielen | `formats/src/convert.rs` |
+| Mods für andere Spiele | `formats/src/games`, `gtav`, `gtaiv`, `gtasa`, `viewer/src/games` |
+| Car Studios, Physik und Licht | `viewer/src/studio`, `formats/src/games/drive.rs`, `sound.rs` |
 | Updates | `viewer/src/update.rs` |
 
 </details>
@@ -443,7 +610,7 @@ flowchart LR
 cargo test --workspace
 ```
 
-Mehr als 170 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/tests/data` enthalten keine Spieldaten; das ursprüngliche C#-Programm hat sie geschrieben, und die Tests vergleichen beide Programme miteinander.
+Mehr als 250 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/tests/data` enthalten keine Spieldaten; das ursprüngliche C#-Programm hat sie geschrieben, und die Tests vergleichen beide Programme miteinander.
 
 </details>
 
@@ -452,7 +619,7 @@ Mehr als 170 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/t
 <details>
 <summary><b>Wird es eine Windows-Version geben?</b></summary>
 
-Nein. Torqsmith gibt es nur für Mac und Linux, eine Windows-Version ist nicht geplant.
+Sie ist in Vorbereitung. Bis dahin gibt es Pakete für Mac und Linux.
 
 </details>
 
@@ -466,7 +633,7 @@ Nein. Torqsmith gibt es nur für Mac und Linux, eine Windows-Version ist nicht g
 <details>
 <summary><b>Eine Datei wird als verschlüsselt gemeldet.</b></summary>
 
-Dateien direkt aus dem Spielordner sind das oft. Torqsmith entschlüsselt nichts.
+Dateien direkt aus dem Spielordner sind das oft und bleiben zu. Nimm die Dateien eines Mods.
 
 </details>
 
@@ -487,7 +654,7 @@ Prüfe es mit dem *Mod Validator* und behalte den Namen der Originaldatei.
 <details>
 <summary><b>Etwas ist kaputt oder fehlt.</b></summary>
 
-Öffne bitte ein [Issue](https://github.com/Justyyin/ForzaCreator/issues/new/choose) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
+Öffne bitte ein [Issue](https://github.com/Justyyin/Torqsmith/issues/new/choose) mit Spiel, Dateiname und dem, was du getan hast. Bitte keine Spieldateien anhängen.
 
 </details>
 
@@ -497,7 +664,8 @@ Torqsmith wird von [Justyn](https://github.com/Justyyin) entwickelt · [justyin-
 
 Es baut auf der Arbeit anderer auf: ForzaTech Studio von D3FEKT, ForzaTools von Nenkai, Forschung von Doliman100, Tests von DYXiCZ, das [Forza Mod Tool](https://github.com/HTTPJXRDN/Forza-Mod-Tool) von JXRDN und Draff (mit Erlaubnis) und [Forza Livery Studio](https://github.com/Arstz/ForzaLiveryStudio) von Arstz. Einzelheiten stehen in [third-party.txt](core/viewer/assets/third-party.txt).
 
-- Der Code steht unter der [MIT-Lizenz](LICENSE), außer `core/livery` und `livery_page.rs` und `livery_car.rs` in `core/viewer/src`; diese stehen unter der [AGPL-3.0](core/livery/LICENSE).
-- Die fertige App enthält beides und wird deshalb unter der AGPL-3.0 weitergegeben.
+- `core/gta6` steht unter der GPL-3.0. Die Lizenzdateien des verwendeten Codes liegen in [core/gta6/vendor](core/gta6/vendor) und in jedem Paket.
+- Der übrige Code steht unter der [MIT-Lizenz](LICENSE), außer `core/livery` und `livery_page.rs` und `livery_car.rs` in `core/viewer/src`; diese stehen unter der [AGPL-3.0](core/livery/LICENSE).
+- Die fertige App enthält alles davon und wird deshalb unter der AGPL-3.0 weitergegeben.
 
-Forza, Forza Horizon und Forza Motorsport sind Marken von Microsoft.
+Forza, Forza Horizon und Forza Motorsport sind Marken von Microsoft. Alle anderen Spielnamen gehören ihren Inhabern. Torqsmith steht mit keinem von ihnen in Verbindung.

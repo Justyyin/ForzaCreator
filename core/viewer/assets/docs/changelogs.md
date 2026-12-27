@@ -1,3 +1,17 @@
+## Torqsmith 0.8.0
+
+- ForzaCreator is now called **Torqsmith**, with a new logo. Settings, backups and notes are taken over.
+- New menus: **GTA 6**, **GTA 5** and FiveM, **GTA 4**, **GTA San Andreas** and MTA, **Assetto Corsa** with Rally and EVO, **BeamNG.drive**, **ETS 2 and ATS**, **Minecraft**, **Garry's Mod**, **Arma 3**, **DayZ** and **Cyberpunk 2077**.
+- GTA 6: Vice City Studio is built in, with archives, vehicles, characters, parts, textures, scripts and a mod manager.
+- **Forza Car Converter** and **Auto Car**: a car of Forza becomes a mod for another game, checked and packed with one press.
+- Car studios for the other games: paint, livery with own pictures, rims, textures, headlights and neon.
+- Physics and sound for the other games: engine, gears, grip, damage, engine sound, smoke, or the values of a car of the game.
+- The full 3D viewer for every game, with scenes, light and weather.
+- Mods pages for the new games: templates, models, characters, clothes, items, liveries, all files with an editor, checks and repair.
+- `Update.md` and `Error.md` are written for the mods of every game.
+- Textures: gray and carbon no longer turn green when they are saved in small formats.
+- Help: pages for all new menus.
+
 ## ForzaCreator 0.7.0
 
 - Lamp Glass: changes the glass and lamp color of headlights, reverse lights and taillights, in 3D.

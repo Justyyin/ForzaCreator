@@ -43,7 +43,7 @@ pub fn home(ui: &mut Ui, shared: &mut Shared) {
     let p = palette(ui);
     let (banner, _) = ui.allocate_exact_size(vec2(ui.available_width(), 152.0), Sense::hover());
     theme::hero(ui, banner, egui::CornerRadius::ZERO);
-    let tagline = "Multi asset tooling for Forza Horizon";
+    let tagline = "Mods for Forza, GTA and eleven more games";
     let brand = theme::brand(ui, pos2(0.0, 0.0), 36.0, Color32::WHITE, p.hero_highlight, false);
     let left = banner.center().x - (80.0 + 24.0 + brand) / 2.0;
     let logo = egui::Rect::from_min_size(pos2(left, banner.center().y - 40.0), vec2(80.0, 80.0));
@@ -216,7 +216,7 @@ pub fn contact_row(ui: &mut Ui, shared: &mut Shared, centered: bool) {
         (icon::DISCORD_LOGO, data::DISCORD, "Copy the Discord name jsyxn"),
         (icon::ENVELOPE_SIMPLE, data::EMAIL, "Write an email to info@justyin-dev.de"),
         (icon::GLOBE, "justyin-dev.de", "Open https://justyin-dev.de/"),
-        (icon::GITHUB_LOGO, "Justyyin/ForzaCreator", "Open the source code on GitHub"),
+        (icon::GITHUB_LOGO, "Justyyin/Torqsmith", "Open the source code on GitHub"),
     ];
     let tile = if centered { 150.0 } else { 120.0 };
     ui.horizontal(|ui| {

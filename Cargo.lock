@@ -3365,14 +3365,14 @@ dependencies = [
 
 [[package]]
 name = "torqsmith-acl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "torqsmith-formats"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "flate2",
  "glam",
@@ -3387,7 +3387,7 @@ dependencies = [
 
 [[package]]
 name = "torqsmith-gamedb"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "fallible-iterator",
  "rusqlite",
@@ -3395,7 +3395,7 @@ dependencies = [
 
 [[package]]
 name = "torqsmith-gta6"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -3418,14 +3418,14 @@ dependencies = [
 
 [[package]]
 name = "torqsmith-linux"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "torqsmith-viewer",
 ]
 
 [[package]]
 name = "torqsmith-livery"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "flate2",
  "glam",
@@ -3436,14 +3436,14 @@ dependencies = [
 
 [[package]]
 name = "torqsmith-mac"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "torqsmith-viewer",
 ]
 
 [[package]]
 name = "torqsmith-viewer"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bytemuck",
  "eframe",

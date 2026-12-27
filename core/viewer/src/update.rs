@@ -10,8 +10,8 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-const LATEST: &str = "https://api.github.com/repos/Justyyin/ForzaCreator/releases/latest";
-/// Files are only loaded from here: the repository under its present and its future name.
+const LATEST: &str = "https://api.github.com/repos/Justyyin/Torqsmith/releases/latest";
+/// Files are only loaded from here: the repository under its name and its earlier one.
 const DOWNLOADS: [&str; 2] = ["https://github.com/Justyyin/ForzaCreator/releases/download/", "https://github.com/Justyyin/Torqsmith/releases/download/"];
 /// Largest download that is accepted
 const LIMIT: u64 = 500_000_000;

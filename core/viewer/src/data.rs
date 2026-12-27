@@ -191,11 +191,11 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::IvViewer, "GTA 4 3D Viewer", icon::CUBE, "The full 3D viewer for cars, people and objects of GTA IV", "gta iv 4 wft wdr wdd view model scene light weather", true),
     tool(Page::IvAuto, "GTA 4 Auto Car", icon::MAGIC_WAND, "Any car becomes a mod for GTA IV on the PC with one press", "gta iv 4 convert forza car automatic one click", true),
     tool(Page::IvStudio, "GTA 4 Car Studio", icon::PAINT_BUCKET, "Paint, rims, cabin, glass, lamps and pictures of a car", "gta iv 4 wft paint livery rims interior glass lamp carbon chrome matte", true),
-    tool(Page::IvArchives, "GTA 4 Archives", icon::ARCHIVE, "Open archives of GTA IV: extract, replace, add and rebuild", "gta iv 4 img vehicles.img archive openiv", true),
+    tool(Page::IvArchives, "GTA 4 Archives", icon::ARCHIVE, "Open archives of GTA IV: extract, replace, add and rebuild", "gta iv 4 img vehicles.img archive", true),
     tool(Page::IvTextures, "WTD Textures", icon::IMAGES, "Look at, replace and export textures of GTA IV", "gta iv 4 wtd texture livery png", true),
     tool(Page::IvData, "GTA 4 Handling & Data", icon::GAUGE, "handling.dat, vehicles.ide and carcols.dat", "gta iv 4 handling speed vehicles colors ide dat", true),
     tool(Page::CarConverter, "Forza Car Converter", icon::ARROWS_LEFT_RIGHT, "Car mods of Forza Horizon for every other game", "convert forza car gta assetto beamng truck minecraft gmod arma dayz cyberpunk", true),
-    tool(Page::ModdingTools, "Modding Tools", icon::TOOLBOX, "The known tools for every game, and what is built in here", "openiv codewalker blender crowbar blockbench program", true),
+    tool(Page::ModdingTools, "Modding Tools", icon::TOOLBOX, "The known tools for every game, and what is built in here", "program external modeling archive sound", true),
     tool(Page::AcViewer, "Assetto Corsa 3D Viewer", icon::CUBE, "The full 3D viewer for cars and tracks of Assetto Corsa", "ac kn5 view model scene light weather", true),
     tool(Page::AcStudio, "Assetto Corsa Car Studio", icon::PAINT_BUCKET, "Paint, rims, cabin, glass, lamps and pictures of a car", "ac kn5 paint livery rims interior glass lamp carbon chrome matte", true),
     tool(Page::AcMods, "Assetto Corsa Mods", icon::FLAG_CHECKERED, "Cars, skins, apps and weathers for Assetto Corsa", "ac kn5 convert skin physics ini app python", true),
@@ -207,10 +207,10 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::BeamStudio, "BeamNG Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for BeamNG.drive", "beamng jbeam livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::TruckViewer, "ETS 2 & ATS 3D Viewer", icon::CUBE, "The full 3D viewer for models of ETS 2 & ATS", "euro truck american ets2 ats scs pim view model scene light weather", true),
     tool(Page::TruckMods, "Truck Mods", icon::TRUCK, "Paint jobs, engines, gearboxes and models for the truck simulators", "euro truck simulator american ets2 ats scs sii paint job engine", true),
-    tool(Page::TruckStudio, "Truck Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for ETS 2 & ATS", "euro truck american ets2 ats scs livery paint rims neon headlight handling damage engine sound", true),
+    tool(Page::TruckStudio, "Truck Car Studio", icon::PAINT_BUCKET, "Livery, paint and wheels of a car as a model for ETS 2 & ATS", "euro truck american ets2 ats scs livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::MinecraftViewer, "Minecraft 3D Viewer", icon::CUBE, "The full 3D viewer for models of Minecraft", "bedrock geometry entity view model scene light weather", true),
     tool(Page::MinecraftMods, "Minecraft Mods", icon::CUBE, "Data packs, resource packs and add-ons for Java and Bedrock", "java bedrock datapack resourcepack addon mcaddon", true),
-    tool(Page::MinecraftStudio, "Minecraft Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for Minecraft", "bedrock addon livery paint rims neon headlight handling damage engine sound", true),
+    tool(Page::MinecraftStudio, "Minecraft Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, speed and sound of a car for Minecraft", "bedrock addon livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::GmodViewer, "Garry's Mod 3D Viewer", icon::CUBE, "The full 3D viewer for models of Garry's Mod", "gmod source smd view model scene light weather", true),
     tool(Page::GmodMods, "Garry's Mod Addons", icon::WRENCH, "Cars, weapons, objects and scripts for Garry's Mod", "gmod gma lua addon workshop vtf vmt", true),
     tool(Page::GmodStudio, "Garry's Mod Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for Garry's Mod", "gmod source livery paint rims neon headlight handling damage engine sound", true),
@@ -219,10 +219,10 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::ArmaStudio, "Arma 3 Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for Arma 3", "p3d bohemia livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::DayzViewer, "DayZ 3D Viewer", icon::CUBE, "The full 3D viewer for models of DayZ", "bohemia p3d mlod view model scene light weather", true),
     tool(Page::DayzMods, "DayZ Mods", icon::FIRST_AID_KIT, "Looks, objects and scripts for DayZ", "p3d paa pbo config bohemia server", true),
-    tool(Page::DayzStudio, "DayZ Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for DayZ", "p3d bohemia livery paint rims neon headlight handling damage engine sound", true),
+    tool(Page::DayzStudio, "DayZ Car Studio", icon::PAINT_BUCKET, "Livery, paint and wheels of a car as an object for DayZ", "p3d bohemia livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::CyberViewer, "Cyberpunk 2077 3D Viewer", icon::CUBE, "The full 3D viewer for models of Cyberpunk 2077", "glb view model scene light weather", true),
     tool(Page::CyberMods, "Cyberpunk Mods", icon::ROBOT, "Tweaks, scripts, console mods and cars for Cyberpunk 2077", "redscript cet lua redmod archive", true),
-    tool(Page::CyberStudio, "Cyberpunk Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels, lights, physics and sound of a car for Cyberpunk 2077", "redmod tweak livery paint rims neon headlight handling damage engine sound", true),
+    tool(Page::CyberStudio, "Cyberpunk Car Studio", icon::PAINT_BUCKET, "Livery, paint, wheels and driving of a car for Cyberpunk 2077", "redmod tweak livery paint rims neon headlight handling damage engine sound", true),
     tool(Page::Project, "Projects", icon::BRIEFCASE, "A whole mod in one file, built at the press of a button", "project mod build package fcproject workspace", true),
     tool(Page::Assistant, "Assistant", icon::CHAT_CIRCLE_DOTS, "Chat with Claude, Codex or Gemini, give them tasks and keep notes in Obsidian", "ai chat claude codex gemini obsidian vault notes task agent", true),
     tool(Page::Bake, "Texture Baker", icon::CUBE_FOCUS, "Normal map and shadows from a finer model", "bake normal map ao ambient occlusion high poly low poly", true),
@@ -474,7 +474,7 @@ pub const TILES: [(Page, &str); 6] = [
 pub const EMAIL: &str = "info@justyin-dev.de";
 pub const WEBSITE: &str = "https://justyin-dev.de/";
 pub const DISCORD: &str = "jsyxn";
-pub const GITHUB: &str = "https://github.com/Justyyin/ForzaCreator";
+pub const GITHUB: &str = "https://github.com/Justyyin/Torqsmith";
 pub const DMCA: &str = "https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy";
 
 pub const LICENSES: &str = concat!(include_str!("../assets/third-party.txt"), "\n\n", include_str!("../../../LICENSE"));
@@ -557,6 +557,14 @@ pub const DOCS: &[(&str, &str, &str, &str)] = &[
     doc!("Physics Definition", icon::LIGHTNING, "physics-definition.md"),
     doc!("FXB Viewer", icon::CHART_BAR, "fxb-viewer.md"),
     doc!("BXML Editor", icon::FILE_CODE, "bxml-editor.md"),
+    doc!("Car studios for other games", icon::PAINT_BUCKET, "car-studio.md"),
+    doc!("Auto Car and Car Converter", icon::MAGIC_WAND, "car-converter.md"),
+    doc!("GTA 6", icon::TREE_PALM, "gta6.md"),
+    doc!("GTA 5 and FiveM", icon::CITY, "gta5.md"),
+    doc!("GTA 4", icon::BRIDGE, "gta4.md"),
+    doc!("GTA San Andreas and MTA", icon::ROAD_HORIZON, "gta-sa.md"),
+    doc!("Assetto Corsa", icon::FLAG_CHECKERED, "assetto-corsa.md"),
+    doc!("More games", icon::GAME_CONTROLLER, "more-games.md"),
     doc!("Forza Mod Tool", icon::WRENCH, "mod-tool.md"),
     doc!("More tools", icon::STACK_PLUS, "tools-more.md"),
     doc!("Car Scene XML", icon::FILE_TEXT, "car-scene-xml.md"),

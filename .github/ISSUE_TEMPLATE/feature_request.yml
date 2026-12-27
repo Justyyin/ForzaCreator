@@ -14,7 +14,7 @@ body:
     attributes:
       label: Before you start
       options:
-        - label: I searched the [existing requests](https://github.com/Justyyin/ForzaCreator/issues?q=is%3Aissue+label%3Aenhancement).
+        - label: I searched the [existing requests](https://github.com/Justyyin/Torqsmith/issues?q=is%3Aissue+label%3Aenhancement).
           required: true
   - type: dropdown
     id: kind
@@ -67,6 +67,66 @@ body:
         - Rim Paint
         - Livery
         - String Tables
+        - Forza Car Converter
+        - Modding Tools
+        - GTA 6 3D Viewer
+        - Auto Car
+        - Part Editor
+        - Archive Browser
+        - Vehicle Browser
+        - Character Browser
+        - File & Texture Editor
+        - Scripts
+        - Model Swap
+        - Mod Manager
+        - GTA 6 Setup
+        - GTA 5 3D Viewer
+        - GTA 5 Auto Car
+        - GTA 5 Car Studio
+        - GTA V Files
+        - YTD Textures
+        - Handling & Data
+        - FiveM Resource
+        - GTA 4 3D Viewer
+        - GTA 4 Auto Car
+        - GTA 4 Car Studio
+        - GTA 4 Archives
+        - WTD Textures
+        - GTA 4 Handling & Data
+        - San Andreas 3D Viewer
+        - San Andreas Car Studio
+        - Model Converter
+        - IMG Archives
+        - TXD Textures
+        - Handling & Vehicles
+        - MTA Resource
+        - Assetto Corsa 3D Viewer
+        - Assetto Corsa Car Studio
+        - Assetto Corsa Mods
+        - Assetto Corsa Rally
+        - AC EVO Car Studio
+        - Assetto Corsa EVO
+        - BeamNG.drive 3D Viewer
+        - BeamNG Car Studio
+        - BeamNG Mods
+        - ETS 2 & ATS 3D Viewer
+        - Truck Car Studio
+        - Truck Mods
+        - Minecraft 3D Viewer
+        - Minecraft Car Studio
+        - Minecraft Mods
+        - Garry's Mod 3D Viewer
+        - Garry's Mod Car Studio
+        - Garry's Mod Addons
+        - Arma 3 3D Viewer
+        - Arma 3 Car Studio
+        - Arma 3 Mods
+        - DayZ 3D Viewer
+        - DayZ Car Studio
+        - DayZ Mods
+        - Cyberpunk 2077 3D Viewer
+        - Cyberpunk Car Studio
+        - Cyberpunk Mods
         - Projects
         - Assistant
         - Texture Baker
@@ -111,6 +171,20 @@ body:
         - Forza Motorsport 7
         - Forza Motorsport 6
         - Forza Motorsport 5
+        - GTA 6
+        - GTA 5 or FiveM
+        - GTA 4
+        - GTA San Andreas or MTA
+        - Assetto Corsa
+        - Assetto Corsa Rally
+        - Assetto Corsa EVO
+        - BeamNG.drive
+        - Euro Truck Simulator 2 or American Truck Simulator
+        - Minecraft
+        - Garry's Mod
+        - Arma 3
+        - DayZ
+        - Cyberpunk 2077
         - All games or none
   - type: textarea
     id: today
