@@ -383,7 +383,7 @@ mod tests {
         design.drive = Drive { mass: 1717.0, ..Drive::default() };
         design.drive.lights.neon = Some([1, 2, 3]);
         let out = game.write(&car, &design, &[], &folder.join("sa")).unwrap();
-        let find = |end: &str| out.iter().find(|p| p.to_string_lossy().ends_with(end)).unwrap().clone();
+        let find = |end: &str| out.iter().find(|p| p.to_string_lossy().replace('\\', "/").ends_with(end)).unwrap().clone();
         assert!(text(find("_handling.txt")).contains("1717.0") && text(find("client.lua")).contains("{1, 2, 3}") && text(find("server.lua")).contains("1717"));
         assert!(std::fs::read(find("engine.wav")).unwrap().starts_with(b"RIFF"));
         assert!(text(find("moonloader/sample.lua")).contains("{1, 2, 3}") && find("moonloader/sample/6.wav").is_file());

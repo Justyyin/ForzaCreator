@@ -184,8 +184,11 @@ impl Vault {
 
 /// Opens a note in Obsidian.
 pub fn link(vault: &str, note: &str) -> String {
-    let path = Path::new(vault).join(note);
-    let encoded: String = path.to_string_lossy().bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+    let mut path = Path::new(vault).join(note).to_string_lossy().into_owned();
+    if cfg!(windows) {
+        path = path.replace('\\', "/");
+    }
+    let encoded: String = path.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
     format!("obsidian://open?path={encoded}")
 }
 

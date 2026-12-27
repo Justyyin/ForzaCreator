@@ -504,7 +504,7 @@ pub fn before_file(path: &Path) -> Option<Before> {
     }
     let forza = if OTHER.contains(&extension.as_str()) { None } else { car_folder(path) };
     let target = forza.clone().or_else(|| other_mod(path))?;
-    let name = if target == path { kit::file_name(path) } else { path.strip_prefix(&target).ok()?.to_string_lossy().into_owned() };
+    let name = if target == path { kit::file_name(path) } else { path.strip_prefix(&target).ok()?.to_string_lossy().replace('\\', "/") };
     Some(Before { target, name, old: fs::read(path).ok(), forza: forza.is_some() })
 }
 

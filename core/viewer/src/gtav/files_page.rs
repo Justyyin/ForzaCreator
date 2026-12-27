@@ -60,7 +60,7 @@ fn list(root: &Path) -> Listed {
     while let Some((folder, depth)) = folders.pop() {
         for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
             let (path, Ok(kind)) = (entry.path(), entry.file_type()) else { continue };
-            let name = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().into_owned();
+            let name = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
             if kind.is_dir() && depth < 12 {
                 folders.push((path, depth + 1));
             } else if kind.is_file() && kit::has_extension(&path, "rpf") {
