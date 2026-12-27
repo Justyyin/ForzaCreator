@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/pictures
-          unzip -q "Windows Torqsmith/torqsmith-windows-x86_64.zip" -d released
+          powershell -NoProfile -Command "Expand-Archive -Path 'Windows Torqsmith/torqsmith-windows-x86_64.zip' -DestinationPath released"
           for exe in dist/torqsmith-windows-x86_64/Torqsmith.exe released/torqsmith-windows-x86_64/Torqsmith.exe; do
             "$exe" --version | tee version.txt
             grep -q "[0-9]" version.txt
