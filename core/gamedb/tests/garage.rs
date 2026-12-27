@@ -1,7 +1,7 @@
 //! Tests with game databases of the user. They hold empty tables for new saves, which become the save here.
-//! Set FORZACREATOR_TEST_DB (FH6) and FORZACREATOR_TEST_DB_FH2 to run them.
+//! Set TORQSMITH_TEST_DB (FH6) and TORQSMITH_TEST_DB_FH2 to run them.
 
-use forzacreator_gamedb::{Database, fh2};
+use torqsmith_gamedb::{Database, fh2};
 
 /// An empty save with the tables the game creates
 fn new_save(variable: &str) -> Option<(Database, Database)> {
@@ -44,14 +44,14 @@ fn use_garage(game: &Database, mut save: Database) -> Database {
 
 #[test]
 fn a_garage_of_fh6() {
-    let Some((game, save)) = new_save("FORZACREATOR_TEST_DB") else { return };
+    let Some((game, save)) = new_save("TORQSMITH_TEST_DB") else { return };
     let mut save = use_garage(&game, save);
     assert_eq!((save.photograph(&[1, 2, 2]).unwrap(), save.photograph(&[2, 3]).unwrap()), (2, 1));
 }
 
 #[test]
 fn a_career_of_fh2() {
-    let Some((game, save)) = new_save("FORZACREATOR_TEST_DB_FH2") else { return };
+    let Some((game, save)) = new_save("TORQSMITH_TEST_DB_FH2") else { return };
     let mut save = use_garage(&game, save);
     assert!(save.win_championships(None, 0, 0).unwrap_err().0.contains("offline drivers"));
     for table in ["Career", "IslandCareer"] {

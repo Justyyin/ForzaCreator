@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn missing_materials_are_copied_and_layouts_fit_the_shader() {
-        let base = std::env::temp_dir().join(format!("forzacreator-assets-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("torqsmith-assets-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (old, new) = (base.join("old"), base.join("new"));
         // The shader reads all five texture channels, three tangents and the color.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Torqsmith
+Comment=View and export Forza models and textures
+Comment[de]=Forza-Modelle und Texturen ansehen und exportieren
+Exec="@BIN@" %f
+Icon=de.justyin-dev.torqsmith
+Categories=Graphics;3DGraphics;Viewer;
+Terminal=false

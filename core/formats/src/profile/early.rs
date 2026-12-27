@@ -335,7 +335,7 @@ mod tests {
         ];
         let mut settings = 4u32.to_le_bytes().to_vec();
         groups.iter().for_each(|g| g.write(&mut settings, true));
-        let base = std::env::temp_dir().join(format!("forzacreator-early-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("torqsmith-early-{}", std::process::id()));
         revision::tests::sample(&base, &settings);
         let mut save = Profile::open(&base).unwrap().1;
         std::fs::remove_dir_all(&base).unwrap();

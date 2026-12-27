@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     codec::Guid,
     glam::Vec3,
     lights::{self, Attachment, FLAGS, Light, Lights, Placement, Preset, Presets},
@@ -244,7 +244,7 @@ impl LightsPage {
             for i in rows {
                 let light = &f.data.lights[i];
                 let path = f.data.model_path(light);
-                let name = forzacreator_formats::carbin::file_name(path);
+                let name = torqsmith_formats::carbin::file_name(path);
                 let id = format!("0x{:08X}", light.id);
                 let mut flags: Vec<&str> = FLAGS.iter().filter(|x| light.flags & x.0 != 0 && !x.2.is_empty()).map(|x| x.2).collect();
                 if flags.is_empty() {

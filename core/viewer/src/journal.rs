@@ -6,7 +6,7 @@ use crate::{
     store::{self, Settings},
     vault::local_time,
 };
-use forzacreator_formats::{
+use torqsmith_formats::{
     carbin::Scene,
     lights::Lights,
     model,
@@ -128,7 +128,7 @@ fn facts(name: &str, data: &[u8]) -> Option<String> {
 /// Models that came, went or were changed in a carbin
 fn carbin_changes(old: &[u8], new: &[u8]) -> Vec<String> {
     let (Ok(old), Ok(new)) = (Scene::parse(old), Scene::parse(new)) else { return Vec::new() };
-    let list = |s: &Scene| -> BTreeMap<String, Vec<forzacreator_formats::carbin::Model>> {
+    let list = |s: &Scene| -> BTreeMap<String, Vec<torqsmith_formats::carbin::Model>> {
         let mut all: BTreeMap<String, Vec<_>> = BTreeMap::new();
         s.models().for_each(|m| all.entry(m.path.to_lowercase()).or_default().push(m.clone()));
         all
@@ -181,7 +181,7 @@ fn add_update(folder: &Path, name: &str, time: u64, lines: &[String]) -> std::io
     let path = folder.join("Update.md");
     let mut text = old_text(&path)?;
     if text.is_empty() {
-        text = "# Update\n\nEvery change to the mods in this folder, written by ForzaCreator. The newest is at the end.\n".into();
+        text = "# Update\n\nEvery change to the mods in this folder, written by Torqsmith. The newest is at the end.\n".into();
     }
     let (date, clock) = local_time(time);
     let heading = format!("## {name} · {date} {clock}");
@@ -337,7 +337,7 @@ fn write_errors(folder: &Path, name: &str, time: u64, now: &[Entry], more: bool)
     let text = match part {
         Some((a, b)) => format!("{}{block}{}", &old[..a], &old[b..]),
         None if old.is_empty() => {
-            format!("# Error\n\nProblems of the mods in this folder and how to solve them, written by ForzaCreator. Solved ones move to the end of their mod by themselves.\n\n{block}\n")
+            format!("# Error\n\nProblems of the mods in this folder and how to solve them, written by Torqsmith. Solved ones move to the end of their mod by themselves.\n\n{block}\n")
         }
         None => format!("{}\n\n{block}\n", old.trim_end()),
     };
@@ -365,7 +365,7 @@ fn check(target: PathBuf) {
         if LAST.load(Ordering::SeqCst) != number {
             return;
         }
-        let report = forzacreator_formats::validate::run(&target, None, None, &mut |_, _, _| LAST.load(Ordering::SeqCst) == number);
+        let report = torqsmith_formats::validate::run(&target, None, None, &mut |_, _, _| LAST.load(Ordering::SeqCst) == number);
         if LAST.load(Ordering::SeqCst) == number {
             let list: Vec<Entry> = report.findings.iter().filter_map(Entry::finding).collect();
             errors(&target, &list, false);

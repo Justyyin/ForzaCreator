@@ -19,6 +19,8 @@ pub mod fbx;
 pub mod geometry;
 pub mod fxb;
 pub mod gltf;
+pub mod gtasa;
+pub mod gtav;
 pub mod import;
 pub mod inspect;
 pub mod library;

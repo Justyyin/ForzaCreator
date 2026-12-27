@@ -1,6 +1,6 @@
 //! Compares the Rust readers with the results of the original C# code.
 
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::Bundle,
     carbin::{self, Series},
     glam::{Mat4, Vec2, Vec3, Vec4},
@@ -21,7 +21,7 @@ fn data(name: &str) -> Vec<u8> {
 struct TempDir(PathBuf);
 impl TempDir {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("forzacreator-test-{}-{name}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("torqsmith-test-{}-{name}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         Self(path)
     }
@@ -301,8 +301,8 @@ fn damaged_files_do_not_crash() {
             let _ = Bundle::parse(&bytes);
             let _ = model::parse(&bytes);
             let _ = carbin::parse(&bytes);
-            let _ = forzacreator_formats::bxml::open(&bytes);
-            let _ = forzacreator_formats::strings::StringTable::parse(&bytes);
+            let _ = torqsmith_formats::bxml::open(&bytes);
+            let _ = torqsmith_formats::strings::StringTable::parse(&bytes);
             let _ = Texture::parse(&bytes).and_then(|t| t.decode());
         }
     }
@@ -333,7 +333,7 @@ fn materials_give_color_and_texture() {
 
 #[test]
 fn zip_files_can_be_built_and_replaced() {
-    use forzacreator_formats::zip_write;
+    use torqsmith_formats::zip_write;
     let dir = TempDir::new("write");
     let folder = dir.0.join("scene");
     fs::create_dir_all(folder.join("exterior")).unwrap();
@@ -396,7 +396,7 @@ fn minizip_is_read() {
     let path = dir.0.join("GeoChunk7.minizip");
     fs::write(&path, out).unwrap();
     fs::write(dir.0.join("ChunkMap7.dat"), [0, 0, 0, 5, 0, 0, 0, 4]).unwrap();
-    let archive = forzacreator_formats::minizip::MiniZip::open(&path).unwrap();
+    let archive = torqsmith_formats::minizip::MiniZip::open(&path).unwrap();
     assert_eq!((archive.entries[0].kind, archive.entries[1].name.as_str()), ("Texture", "1.modelbin"));
     assert_eq!(archive.extract(0).unwrap(), text);
     assert_eq!(archive.extract(1).unwrap(), b"abc");
@@ -404,7 +404,7 @@ fn minizip_is_read() {
 
 #[test]
 fn bxml_is_byte_identical() {
-    use forzacreator_formats::{bxml, xml};
+    use torqsmith_formats::{bxml, xml};
     for name in ["scene.bxml", "small.bxml"] {
         let original = data(name);
         let root = bxml::parse(&original).unwrap();
@@ -425,7 +425,7 @@ fn bxml_is_byte_identical() {
 
 #[test]
 fn string_tables_are_byte_identical() {
-    use forzacreator_formats::strings::{StringTable, hash};
+    use torqsmith_formats::strings::{StringTable, hash};
     for (name, version) in [("table_utf16.str", 0x0400), ("table_utf8.str", 0x0800)] {
         let original = data(name);
         let table = StringTable::parse(&original).unwrap();
@@ -439,7 +439,7 @@ fn string_tables_are_byte_identical() {
 /// Files of the original must come out of a read and write exactly as they went in.
 #[test]
 fn unchanged_files_are_written_byte_identical() {
-    use forzacreator_formats::{bundle::OwnedBundle, carbin::Scene, colors::Colors, lights, physics::Physics};
+    use torqsmith_formats::{bundle::OwnedBundle, carbin::Scene, colors::Colors, lights, physics::Physics};
     let mut checked = 0;
     for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data")).unwrap() {
         let path = file.unwrap().path();
@@ -476,8 +476,8 @@ fn unchanged_files_are_written_byte_identical() {
 }
 
 /// The spheres of tools/reference/Program.cs.
-fn shape(name: &str, material: &str, c: Vec3, r: Vec3, seg: usize, uv_scale: f32) -> forzacreator_formats::geometry::Geometry {
-    use forzacreator_formats::geometry::Geometry;
+fn shape(name: &str, material: &str, c: Vec3, r: Vec3, seg: usize, uv_scale: f32) -> torqsmith_formats::geometry::Geometry {
+    use torqsmith_formats::geometry::Geometry;
     let mut g = Geometry { name: name.into(), material: material.into(), uvs: vec![vec![], vec![]], colors: Some(vec![]), ..Default::default() };
     let pi = std::f32::consts::PI;
     for y in 0..=seg {
@@ -505,7 +505,7 @@ fn shape(name: &str, material: &str, c: Vec3, r: Vec3, seg: usize, uv_scale: f32
 
 #[test]
 fn built_models_match_the_original() {
-    use forzacreator_formats::{builder::*, bundle::{OwnedBundle, tag}, mesh};
+    use torqsmith_formats::{builder::*, bundle::{OwnedBundle, tag}, mesh};
     for (game, id, _) in Game::ALL {
         let file = std::fs::read(format!("{}/tests/data/ref_{}.modelbin", env!("CARGO_MANIFEST_DIR"), id.to_lowercase())).unwrap();
         let expected = OwnedBundle::parse(&file).unwrap();
@@ -541,14 +541,14 @@ fn built_models_match_the_original() {
             let differing = a.data.iter().zip(&b.data).filter(|(x, y)| x != y).count();
             assert!(differing * 1000 <= a.data.len(), "{what}: {differing} of {} bytes differ", a.data.len());
         }
-        let again = forzacreator_formats::model::parse(&built.write().unwrap()).unwrap();
+        let again = torqsmith_formats::model::parse(&built.write().unwrap()).unwrap();
         assert!(again.meshes.len() >= 4, "{id}");
     }
 }
 
 #[test]
 fn models_keep_their_shape_in_other_games() {
-    use forzacreator_formats::{builder::Game, bundle::OwnedBundle, convert};
+    use torqsmith_formats::{builder::Game, bundle::OwnedBundle, convert};
     for source in ["fh3", "fh4", "fh5", "fm2023", "fh6"] {
         let file = data(&format!("ref_{source}.modelbin"));
         let before = model::parse(&file).unwrap();
@@ -572,7 +572,7 @@ fn models_keep_their_shape_in_other_games() {
 
 #[test]
 fn swatchbins_are_written_like_the_original() {
-    use forzacreator_formats::{codec::Guid, texture_write::swatchbin};
+    use torqsmith_formats::{codec::Guid, texture_write::swatchbin};
     let original = data("tex.swatchbin");
     let texture = Texture::parse(&original).unwrap();
     let guid = Guid::parse(&texture.details.as_ref().unwrap().guid).unwrap();
@@ -581,7 +581,7 @@ fn swatchbins_are_written_like_the_original() {
 
 #[test]
 fn moved_and_turned_meshes_land_where_they_should() {
-    use forzacreator_formats::{bundle::OwnedBundle, glam::Vec3, model, transform::{self, Edit}};
+    use torqsmith_formats::{bundle::OwnedBundle, glam::Vec3, model, transform::{self, Edit}};
     let mut turned = 0;
     for file in ["ref_fh6.modelbin", "ref_fh5.modelbin", "ref_fh3.modelbin"] {
         let original = data(file);
@@ -621,7 +621,7 @@ fn moved_and_turned_meshes_land_where_they_should() {
 
 #[test]
 fn damage_moves_the_vertices() {
-    use forzacreator_formats::{
+    use torqsmith_formats::{
         bundle::{OwnedBlob, OwnedBundle, tag},
         mesh::{Buffer, Mesh},
     };

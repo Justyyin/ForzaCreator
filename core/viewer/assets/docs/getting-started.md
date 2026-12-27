@@ -1,10 +1,10 @@
 # Getting Started
 
-ForzaCreator is an app for macOS and Linux for making mods for Forza Horizon and Forza Motorsport.
+Torqsmith is an app for macOS and Linux for making mods for Forza Horizon and Forza Motorsport.
 
 ## Installing
 
-- **macOS 12 or newer:** move `ForzaCreator.app` to Applications. For the first start right-click it and choose Open, because it is not signed with an Apple certificate.
+- **macOS 12 or newer:** move `Torqsmith.app` to Applications. For the first start right-click it and choose Open, because it is not signed with an Apple certificate.
 - **Linux (x86_64 or aarch64, glibc 2.28 or newer):** unpack the archive and run `./install.sh`. No root is needed. `./install.sh --remove` removes it again.
 
 ## First start
@@ -18,7 +18,7 @@ ForzaCreator is an app for macOS and Linux for making mods for Forza Horizon and
 - Drop a file anywhere: it opens in the tool that fits.
 - **Ctrl+K** (Cmd+K on a Mac) searches tools and recent files. **F1** lists all shortcuts.
 - A right click on a tool pins it to the start page.
-- The files of the games have to be decrypted. ForzaCreator cannot do that.
+- The files of the games have to be decrypted. Torqsmith cannot do that.
 
 ## Your files are safe
 

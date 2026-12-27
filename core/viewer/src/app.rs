@@ -220,6 +220,8 @@ pub struct App {
     search: String,
     focus_search: bool,
     viewer: ViewerPage,
+    /// The same viewer in the menus of the other games, each with its own open files
+    more_viewers: HashMap<Page, ViewerPage>,
     /// Editors, created when they are first used and kept while the app runs
     tools: HashMap<Page, Box<dyn ToolPage>>,
     docs: pages::Docs,
@@ -273,7 +275,8 @@ impl App {
             pane_open: true,
             search: String::new(),
             focus_search: false,
-            viewer: ViewerPage::new(gpu),
+            viewer: ViewerPage::new(gpu, Page::Viewer),
+            more_viewers: HashMap::new(),
             tools: HashMap::new(),
             docs: Default::default(),
             connected: None,
@@ -293,12 +296,21 @@ impl App {
     /// For pictures: does what a user would do next.
     #[cfg(test)]
     pub fn act(&mut self, page: Page, what: &str) {
-        if page == Page::Viewer {
-            self.viewer.demo();
+        if let Some(viewer) = self.viewer_of(page) {
+            viewer.demo();
         }
         if let Some(tool) = tool(&mut self.tools, page) {
             tool.demo(what);
         }
+    }
+
+    /// The 3D viewer of a page, if the page is one
+    fn viewer_of(&mut self, page: Page) -> Option<&mut ViewerPage> {
+        if page == Page::Viewer {
+            return Some(&mut self.viewer);
+        }
+        let gpu = self.shared.gpu.as_ref().filter(|_| data::OTHER_VIEWERS.contains(&page))?;
+        Some(self.more_viewers.entry(page).or_insert_with(|| ViewerPage::new(gpu.clone(), page)))
     }
 
     fn navigate(&mut self, page: Page) {
@@ -346,13 +358,10 @@ impl App {
         if let Some((page, file)) = self.shared.next.take() {
             self.navigate(page);
             if let Some(file) = file {
-                match page {
-                    Page::Viewer => self.viewer.open(ctx, file),
-                    page => {
-                        if let Some(tool) = tool(&mut self.tools, page) {
-                            tool.open(ctx, &mut self.shared, file);
-                        }
-                    }
+                if let Some(viewer) = self.viewer_of(page) {
+                    viewer.open(ctx, file);
+                } else if let Some(tool) = tool(&mut self.tools, page) {
+                    tool.open(ctx, &mut self.shared, file);
                 }
             }
         }
@@ -412,9 +421,10 @@ impl App {
             });
             self.game_status(ui);
             ui.label(RichText::new(self.page.tool().title).font(FontId::new(13.0, theme::semibold())).color(p.text));
-            if self.page == Page::Viewer {
+            if self.viewer_of(self.page).is_some() {
                 ui.add_space(12.0);
-                self.viewer.commands(ui, &mut self.shared);
+                let viewer = if self.page == Page::Viewer { Some(&mut self.viewer) } else { self.more_viewers.get_mut(&self.page) };
+                viewer.expect("just made").commands(ui, &mut self.shared);
             }
         });
     }
@@ -732,7 +742,7 @@ impl App {
             Dialog::Changelog => {
                 keep = !window(ui, "Change Logs", 640.0, |ui| {
                     ScrollArea::vertical().max_height(ui.ctx().content_rect().height() * 0.6).show(ui, |ui| {
-                        caption(ui, "First ForzaCreator, then the versions of ForzaTech Studio EXT for Windows it is based on.", 12.0);
+                        caption(ui, "First Torqsmith, then the versions of ForzaTech Studio EXT for Windows it is based on.", 12.0);
                         markdown::show(ui, data::CHANGELOG);
                     });
                 });
@@ -834,6 +844,25 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::Livery => Box::<LiveryPage>::default(),
             Page::WheelMaker => Box::<WheelPage>::default(),
             Page::Fxb => Box::<FxbPage>::default(),
+            Page::GtaSetup => Box::<crate::gta6::SetupPage>::default(),
+            Page::GtaArchives => Box::<crate::gta6::ArchivePage>::default(),
+            Page::GtaVehicles => Box::<crate::gta6::VehiclePage>::default(),
+            Page::GtaCharacters => Box::<crate::gta6::CharacterPage>::default(),
+            Page::GtaFiles => Box::<crate::gta6::FilesPage>::default(),
+            Page::GtaScripts => Box::<crate::gta6::ScriptsPage>::default(),
+            Page::GtaSwap => Box::<crate::gta6::SwapPage>::default(),
+            Page::GtaMods => Box::<crate::gta6::ModsPage>::default(),
+            Page::SaStudio => Box::new(crate::studio::page::StudioPage::new(page, Page::SaViewer, &crate::studio::sa::SanAndreas)),
+            Page::SaConvert => Box::<crate::gtasa::ConvertPage>::default(),
+            Page::SaArchives => Box::<crate::gtasa::ArchivePage>::default(),
+            Page::SaTextures => Box::<crate::gtasa::TexturesPage>::default(),
+            Page::SaHandling => Box::<crate::gtasa::HandlingPage>::default(),
+            Page::SaMta => Box::<crate::gtasa::MtaPage>::default(),
+            Page::VStudio => Box::new(crate::studio::page::StudioPage::new(page, Page::VViewer, &crate::studio::v::FiveM)),
+            Page::VFiles => Box::<crate::gtav::FilesPage>::default(),
+            Page::VTextures => Box::<crate::gtav::TexturesPage>::default(),
+            Page::VMeta => Box::<crate::gtav::MetaPage>::default(),
+            Page::VFiveM => Box::<crate::gtav::FiveMPage>::default(),
             Page::ModValidator => Box::<ValidatorPage>::default(),
             _ => return None,
         }),
@@ -1098,6 +1127,7 @@ impl App {
         let ctx = ui.ctx().clone();
         theme::apply(&ctx, &self.shared.settings.theme, &self.shared.settings.accent);
         self.viewer.receive(&ctx, &mut self.shared);
+        self.more_viewers.values_mut().for_each(|v| v.receive(&ctx, &mut self.shared));
         if let Some(text) = crate::journal::problem() {
             self.shared.status = text;
         }
@@ -1146,11 +1176,14 @@ impl App {
         let bottom = egui::Panel::bottom("status").exact_size(STATUS_BAR).resizable(false);
         bottom.frame(plain(Color32::TRANSPARENT)).show(ui, |ui| self.status_bar(ui));
 
+        // Made here when the page is shown for the first time
+        self.viewer_of(self.page);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let shared = &mut self.shared;
             match self.page {
                 Page::Home => pages::home(ui, shared),
                 Page::Viewer => self.viewer.show(ui, shared),
+                page if data::OTHER_VIEWERS.contains(&page) => self.more_viewers.get_mut(&page).expect("just made").show(ui, shared),
                 Page::Tutorials => pages::docs(ui, shared, &mut self.docs),
                 Page::Update => pages::update(ui, shared),
                 Page::Support => pages::support(ui, shared),

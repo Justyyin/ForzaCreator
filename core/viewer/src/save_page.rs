@@ -9,14 +9,14 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::profile::{
+use torqsmith_formats::profile::{
     Balance, Profile, Property,
     early::{self, Won},
     journal::{Completed, WRISTBANDS},
     playlist::SEASONS,
     unlocks::{Items, driver_level, driver_points, online_level},
 };
-use forzacreator_gamedb::{Database, fh2, garage, names};
+use torqsmith_gamedb::{Database, fh2, garage, names};
 use std::{collections::BTreeSet, path::PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +94,7 @@ impl Default for SavePage {
         let view = View::Values;
         // Pictures show another view on request.
         #[cfg(test)]
-        let view = std::env::var("FORZACREATOR_SAVE_VIEW").ok().and_then(|v| VIEWS.iter().chain(&EARLY_VIEWS).find(|w| w.1 == v)).map_or(view, |v| v.0);
+        let view = std::env::var("TORQSMITH_SAVE_VIEW").ok().and_then(|v| VIEWS.iter().chain(&EARLY_VIEWS).find(|w| w.1 == v)).map_or(view, |v| v.0);
         Self {
             file: None,
             save: None,
@@ -232,7 +232,7 @@ impl SavePage {
         ui.label(strong("Database", 15.0));
         caption(ui, "The save holds a database with cars, parts and more. The page Garage changes the cars. For everything else open it in the DB Browser and take it back here.", 12.0);
         if theme::button(ui, icon::DATABASE, "Open in the DB Browser", Kind::Standard).clicked() {
-            let file = std::env::temp_dir().join(format!("forzacreator-garage-{}.sqlite", std::process::id()));
+            let file = std::env::temp_dir().join(format!("torqsmith-garage-{}.sqlite", std::process::id()));
             match std::fs::write(&file, save.database()) {
                 Ok(()) => {
                     open(shared, &file);
@@ -246,7 +246,7 @@ impl SavePage {
         if kit::command(ui, icon::ARROW_LINE_DOWN, "Take over the changes", "Puts the database of the DB Browser into this save", self.lent)
             && let Some(database) = &mut shared.shop.database
         {
-            let file = std::env::temp_dir().join(format!("forzacreator-garage-back-{}.sqlite", std::process::id()));
+            let file = std::env::temp_dir().join(format!("torqsmith-garage-back-{}.sqlite", std::process::id()));
             let _ = std::fs::remove_file(&file);
             let result = match database.has("Career_Garage", "Id") || database.tables().is_ok_and(|t| t.iter().any(|t| t.0 == "Career_Garage")) {
                 true => database.export(&file).map_err(|e| e.0),
@@ -360,19 +360,19 @@ impl SavePage {
         Ok(match self.view {
             View::Things(kind) => {
                 let list = save.items(kind).ok_or("This save stores the list in a way this program does not know. It stays as it is.")?;
-                let line = |i: forzacreator_formats::profile::unlocks::Item| Line { id: i.id, title: i.name, detail: String::new(), group: i.group, done: Some(i.unlocked), can_change: true };
+                let line = |i: torqsmith_formats::profile::unlocks::Item| Line { id: i.id, title: i.name, detail: String::new(), group: i.group, done: Some(i.unlocked), can_change: true };
                 list.into_iter().map(line).collect()
             }
             View::Badges => {
                 let list = save.badges().ok_or("This save stores the badges in a way this program does not know. They stay as they are.")?;
-                let line = |b: forzacreator_formats::profile::unlocks::BadgeState| {
+                let line = |b: torqsmith_formats::profile::unlocks::BadgeState| {
                     let earned = b.earned.filter(|_| b.unlocked).map(|d| format!("Earned {}. ", show_date(d))).unwrap_or_default();
                     Line { id: b.number.into(), title: b.name, detail: format!("{earned}{}", b.description), group: b.category, done: Some(b.unlocked), can_change: b.known }
                 };
                 list.into_iter().map(line).collect()
             }
             View::Journal => {
-                let line = |r: forzacreator_formats::profile::journal::Row| {
+                let line = |r: torqsmith_formats::profile::journal::Row| {
                     let bonus = if r.automatic { "Bonus, completes itself. " } else { "" };
                     let group = format!("{}: {}", if r.festival { "Festival" } else { "Japan" }, r.category);
                     Line { id: r.id, title: r.name, detail: format!("{} points. {bonus}{}", r.points, r.description), group, done: r.completed, can_change: r.can_change && !r.automatic }
@@ -572,7 +572,7 @@ impl SavePage {
     fn change_garage<T>(
         &mut self,
         shared: &mut Shared,
-        work: impl FnOnce(&mut Database, &[i64]) -> forzacreator_gamedb::Result<T>,
+        work: impl FnOnce(&mut Database, &[i64]) -> torqsmith_gamedb::Result<T>,
         more: impl FnOnce(&mut Profile, &T) -> Result<(), String>,
     ) -> Option<T> {
         let mut garage = self.garage.take()?;
@@ -823,8 +823,8 @@ impl SavePage {
             let (boards, cameras, roads) = (save.boards(island), save.cameras(island), save.early_roads(island));
             ui.horizontal_wrapped(|ui| {
                 kit::label(ui, place);
-                let open = |v: &forzacreator_formats::Result<(usize, usize)>| v.as_ref().is_ok_and(|v| v.0 < v.1);
-                let text = |v: &forzacreator_formats::Result<(usize, usize)>| v.as_ref().map_or_else(|e| e.0.clone(), |v| format!("{} of {}", v.0, v.1));
+                let open = |v: &torqsmith_formats::Result<(usize, usize)>| v.as_ref().is_ok_and(|v| v.0 < v.1);
+                let text = |v: &torqsmith_formats::Result<(usize, usize)>| v.as_ref().map_or_else(|e| e.0.clone(), |v| format!("{} of {}", v.0, v.1));
                 if kit::command(ui, icon::SIGNPOST, "Boards", &text(&boards), open(&boards)) {
                     self.change(shared, |s| s.collect_boards(island).map_err(|e| e.0));
                 }

@@ -6,7 +6,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::texture::Image;
+use torqsmith_formats::texture::Image;
 use skrifa::{
     FontRef, MetadataProvider,
     instance::Size,

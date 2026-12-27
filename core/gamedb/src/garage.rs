@@ -328,7 +328,7 @@ impl Database {
     pub fn from_bytes(data: &[u8]) -> Result<Self> {
         use std::sync::atomic::{AtomicU32, Ordering};
         static NUMBER: AtomicU32 = AtomicU32::new(0);
-        let path = std::env::temp_dir().join(format!("forzacreator-save-{}-{}.sqlite", std::process::id(), NUMBER.fetch_add(1, Ordering::Relaxed)));
+        let path = std::env::temp_dir().join(format!("torqsmith-save-{}-{}.sqlite", std::process::id(), NUMBER.fetch_add(1, Ordering::Relaxed)));
         std::fs::write(&path, data)?;
         let database = Self::open(&path);
         std::fs::remove_file(&path)?;

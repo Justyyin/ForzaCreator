@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Key, Modifiers, Rect, ScrollArea, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     codec::Guid,
     scene::{Location, Scene, file_name},
     texture::{Image, Texture},
@@ -764,7 +764,7 @@ mod tests {
 
     #[test]
     fn pictures_are_read_and_become_textures() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-swatch-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-swatch-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let picture = image::RgbImage::from_fn(16, 8, |x, y| image::Rgb([(x * 16) as u8, (y * 32) as u8, 90]));
         for extension in ["png", "tga", "bmp", "jpg"] {

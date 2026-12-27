@@ -1,6 +1,6 @@
 [package]
-name = "forzacreator-viewer"
-description = "Window and 3D view of ForzaCreator"
+name = "torqsmith-viewer"
+description = "Window and 3D view of Torqsmith"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,10 @@ license.workspace = true
 bytemuck = { version = "1", features = ["derive"] }
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 egui-phosphor = "0.15"
-forzacreator-formats.workspace = true
-forzacreator-gamedb.workspace = true
-forzacreator-livery.workspace = true
+torqsmith-formats.workspace = true
+torqsmith-gamedb.workspace = true
+torqsmith-gta6.workspace = true
+torqsmith-livery.workspace = true
 glam = "0.30"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "tga", "webp"] }
 rfd = "0.18"

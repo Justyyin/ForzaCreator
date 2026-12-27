@@ -1,5 +1,5 @@
 [package]
-name = "forzacreator-acl"
+name = "torqsmith-acl"
 description = "Reads animations packed with the Animation Compression Library"
 version.workspace = true
 edition.workspace = true

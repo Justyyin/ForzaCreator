@@ -8,7 +8,7 @@ use crate::{
     update::{self, State},
     theme::{self, ACCENTS, Kind, button, caption, card, palette, strong},
 };
-use forzacreator_formats::assets::Index;
+use torqsmith_formats::assets::Index;
 use std::sync::{Arc, Mutex};
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Layout, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui,
@@ -166,7 +166,7 @@ fn footer(ui: &mut Ui, shared: &mut Shared) {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
             let lines = [
-                ("ForzaCreator is a free, open source community project by Justyn.", 12.0, p.secondary),
+                ("Torqsmith is a free, open source community project by Justyn.", 12.0, p.secondary),
                 ("Free to use. If anyone asks you to pay for it, it is not from me.", 11.0, p.tertiary),
                 ("Not affiliated with Playground Games, Turn 10 Studios, Xbox Game Studios or Microsoft.", 11.0, p.tertiary),
             ];
@@ -389,7 +389,7 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
                     }
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(format!("ForzaCreator v{} (BETA)", env!("CARGO_PKG_VERSION")));
+                        ui.label(format!("Torqsmith v{} (BETA)", env!("CARGO_PKG_VERSION")));
                         caption(ui, "By Justyn. Open source community project.", 12.0);
                     });
                 });
@@ -398,7 +398,7 @@ pub fn settings(ui: &mut Ui, shared: &mut Shared) {
         if setup {
             shared.go(Page::Setup);
         }
-        if addon && let Some(path) = kit::pick_save("forzacreator.py", "Blender add-on", "py") {
+        if addon && let Some(path) = kit::pick_save("torqsmith.py", "Blender add-on", "py") {
             match kit::write_file(&path, crate::blender::ADDON.as_bytes()) {
                 Ok(()) => shared.saved(&path),
                 Err(e) => shared.error(e),
@@ -579,7 +579,7 @@ pub fn docs(ui: &mut Ui, shared: &mut Shared, state: &mut Docs) {
         });
         ui.horizontal(|ui| {
             ui.add_space(8.0);
-            ui.label(RichText::new("ForzaCreator").size(12.0).color(p.tertiary));
+            ui.label(RichText::new("Torqsmith").size(12.0).color(p.tertiary));
         });
         ui.add_space(4.0);
         theme::line(ui);
@@ -621,7 +621,7 @@ pub fn docs(ui: &mut Ui, shared: &mut Shared, state: &mut Docs) {
         .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(32, 12)))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("ForzaCreator").size(13.0).color(p.tertiary));
+                ui.label(RichText::new("Torqsmith").size(13.0).color(p.tertiary));
                 ui.label(RichText::new(icon::CARET_RIGHT).size(10.0).color(p.tertiary));
                 ui.label(strong(title, 13.0));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -657,7 +657,7 @@ pub fn support(ui: &mut Ui, shared: &mut Shared) {
         ui.label(strong("Support", 28.0));
         copyright(ui, shared);
         ui.label(strong("Need help or found a bug?", 20.0));
-        caption(ui, "ForzaCreator is a community project. If something does not work, or you have questions about materials, modelbins or conversion, message me directly on Discord.", 14.0);
+        caption(ui, "Torqsmith is a community project. If something does not work, or you have questions about materials, modelbins or conversion, message me directly on Discord.", 14.0);
         card(ui, 24, |ui| {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
@@ -700,7 +700,7 @@ pub fn support(ui: &mut Ui, shared: &mut Shared) {
         });
         card(ui, 24, |ui| {
             ui.label(strong("Licenses", 18.0));
-            caption(ui, "The projects and libraries ForzaCreator is built on, with their authors.", 13.0);
+            caption(ui, "The projects and libraries Torqsmith is built on, with their authors.", 13.0);
             if theme::link(ui, "Third-party licenses", 14.0).clicked() {
                 shared.dialog = Some(crate::app::Dialog::Licenses);
             }
@@ -817,7 +817,7 @@ pub fn update_actions(ui: &mut Ui, shared: &mut Shared) -> bool {
             }
         }
         State::Known(_) => {
-            ui.label(strong("ForzaCreator is up to date", 15.0));
+            ui.label(strong("Torqsmith is up to date", 15.0));
             check = button(ui, icon::ARROW_CLOCKWISE, "Check again", Kind::Standard).clicked();
         }
         State::Checking(_) => drop(ui.horizontal(|ui| (ui.spinner(), ui.label("Asking GitHub...")))),

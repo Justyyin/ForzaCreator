@@ -135,7 +135,7 @@ fn total(save: &Profile, bucket: &str) -> i32 {
 #[test]
 fn experience_and_things_are_changed() {
     let data = sample();
-    if let Some(file) = std::env::var_os("FORZACREATOR_FULL_SAVE") {
+    if let Some(file) = std::env::var_os("TORQSMITH_FULL_SAVE") {
         std::fs::write(file, &data).unwrap();
     }
     let mut save = Profile::parse(&data).unwrap();

@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::Vec3,
     lights::{Lights, Presets},
     lamps,

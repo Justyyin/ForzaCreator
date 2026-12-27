@@ -876,7 +876,7 @@ mod tests {
         put(&mut project, 1, vec![bar(0.0, 0.0, 900.0, 60.0, 0.0, red)]);
         let file = project.livery.as_ref().unwrap().0.write(&project).unwrap();
         equal(&project, &open(&file, None).unwrap());
-        if let Ok(path) = std::env::var("FORZACREATOR_LIVERY") {
+        if let Ok(path) = std::env::var("TORQSMITH_LIVERY") {
             std::fs::write(path, file).unwrap();
         }
     }

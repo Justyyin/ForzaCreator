@@ -2,7 +2,7 @@
 //! This file is under the GNU Affero General Public License 3.0, see core/livery/LICENSE.
 
 use super::*;
-use forzacreator_livery::{sides, svg};
+use torqsmith_livery::{sides, svg};
 
 /// A picture to draw over. It only helps while drawing and is not part of the project.
 pub(super) struct Guide {
@@ -120,7 +120,7 @@ impl LiveryPage {
         self.copied = copies.collect();
         self.copied_pictures.clone_from(&self.project.pictures);
         // The system only reports a paste when there is something in the clipboard.
-        ctx.copy_text(format!("{} ForzaCreator layers", self.copied.len()));
+        ctx.copy_text(format!("{} Torqsmith layers", self.copied.len()));
     }
 
     /// Puts copies where they were, also on another side or in another project.

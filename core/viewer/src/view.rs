@@ -7,7 +7,7 @@ use crate::{
     loader::Loaded,
     render::{Draw, Lamp, LineVertex, Renderer, Scenery, Shading, Studio},
 };
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::{Mat4, Quat, Vec2, Vec3, Vec4},
     material::{Finish, Look, Maps},
     lamps,
@@ -343,7 +343,7 @@ impl View {
         })
     }
 
-    fn instance_listed(&self, instance: &forzacreator_formats::scene::Instance) -> bool {
+    fn instance_listed(&self, instance: &torqsmith_formats::scene::Instance) -> bool {
         (instance.wheel.is_none() || self.options.tires) && (instance.stock || self.options.upgrades) && (!instance.helper || self.options.helpers)
     }
 

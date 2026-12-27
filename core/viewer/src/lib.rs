@@ -1,4 +1,4 @@
-//! ForzaCreator: window, 3D view and command line. The `mac` and `linux` programs only add
+//! Torqsmith: window, 3D view and command line. The `mac` and `linux` programs only add
 //! what differs between the systems, see [`Platform`].
 
 mod animation_page;
@@ -31,6 +31,9 @@ mod motion_panel;
 mod neon_panel;
 mod fxb_page;
 mod glass_page;
+mod gta6;
+mod gtasa;
+mod gtav;
 mod journal;
 mod kit;
 mod logos;
@@ -53,6 +56,7 @@ mod rim_pictures;
 mod report;
 mod scene_xml_page;
 mod store;
+mod studio;
 mod stage;
 mod strings_page;
 mod swatch_page;
@@ -74,7 +78,7 @@ mod page_tests;
 use eframe::egui;
 use std::{ffi::OsStr, path::Path, process::ExitCode};
 
-pub const NAME: &str = "ForzaCreator";
+pub const NAME: &str = "Torqsmith";
 
 /// What the operating system does differently.
 pub struct Platform {
@@ -91,10 +95,11 @@ pub fn run(platform: Platform) -> ExitCode {
         cli::Outcome::Exit(code) => return code,
         cli::Outcome::Window(file) => file,
     };
+    store::take_over();
     let viewport = egui::ViewportBuilder::default()
         .with_title(NAME)
         .with_transparent(true)
-        .with_app_id("de.justyin-dev.forzacreator")
+        .with_app_id("de.justyin-dev.torqsmith")
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([820.0, 520.0]);
     // The Mac's title bar is part of the app's own bar, as on Windows.

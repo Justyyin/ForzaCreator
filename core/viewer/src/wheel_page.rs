@@ -15,7 +15,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Rect, RichText, ScrollArea, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     geometry::Geometry,
     glam::Vec3,
     library as materials,
@@ -363,7 +363,7 @@ impl WheelPage {
 
     /// Opens a rim of the game to change it.
     fn edit_stock(&mut self, shared: &mut Shared, info: &Info) {
-        let read = Stock::load(info).and_then(|stock| Ok((forzacreator_formats::model::parse(&stock.modelbin)?, stock)));
+        let read = Stock::load(info).and_then(|stock| Ok((torqsmith_formats::model::parse(&stock.modelbin)?, stock)));
         match read {
             // One of Forza Horizon 5 becomes a new rim for Forza Horizon 6, in place of its namesake if there is one.
             Ok((model, _)) if self.older.contains(info) => {
@@ -814,7 +814,7 @@ fn show_wheel(stage: &mut Stage, wheel: &Wheel, analysis: &Analysis, frame: bool
         let count = part.positions.len();
         let place = |p: &Vec3| Vec3::new(p.x * width, p.y * scale + lift, p.z * scale);
         let positions: Vec<Vec3> = part.positions.iter().map(place).collect();
-        let smooth = || forzacreator_formats::geometry::smooth_normals(&positions, &part.indices, forzacreator_formats::geometry::CREASE_ANGLE);
+        let smooth = || torqsmith_formats::geometry::smooth_normals(&positions, &part.indices, torqsmith_formats::geometry::CREASE_ANGLE);
         let normals = match &part.normals {
             Some(n) if n.len() == count => n.iter().map(|n| Vec3::new(n.x / width, n.y / scale, n.z / scale).normalize_or(Vec3::X)).collect(),
             _ => smooth(),

@@ -9,7 +9,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     builder::Game,
     bundle::{OwnedBundle, tag},
     codec,

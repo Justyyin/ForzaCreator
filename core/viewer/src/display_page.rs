@@ -10,7 +10,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::{OwnedBundle, tag},
     display::{self, Display, Role},
     glam::Vec3,
@@ -148,7 +148,7 @@ impl DisplayPage {
                     continue;
                 }
                 let color = material.parameters.iter().find_map(|p| match &p.value {
-                    forzacreator_formats::material::Value::Vector(v) if EMISSIVE.contains(&p.hash) => Some(v.truncate()),
+                    torqsmith_formats::material::Value::Vector(v) if EMISSIVE.contains(&p.hash) => Some(v.truncate()),
                     _ => None,
                 });
                 let color = lamp_bytes(color.unwrap_or(Vec3::ONE));
@@ -439,7 +439,7 @@ fn to_bytes(c: Vec3) -> [u8; 3] {
     c.to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 fn lamp_bytes(c: Vec3) -> [u8; 3] {
-    to_bytes(forzacreator_formats::lamp_glass::shown(c))
+    to_bytes(torqsmith_formats::lamp_glass::shown(c))
 }
 
 /// The color a dial or a needle glows in, by the place of its material
@@ -509,7 +509,7 @@ impl ToolPage for DisplayPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let Ok(car) = std::env::var("FORZACREATOR_CAR") else { return };
+        let Ok(car) = std::env::var("TORQSMITH_CAR") else { return };
         let loaded = self.car.wait(None, car.into());
         self.show_car(loaded);
         for i in 0..5 {
@@ -523,7 +523,7 @@ impl ToolPage for DisplayPage {
             self.set(&Target::Glow(g.0, g.1), Some([255, 60, 60]), "");
         }
         self.target = Some(Target::AllShift);
-        if let (Ok(folder), Some(image)) = (std::env::var("FORZACREATOR_OUT"), self.screen_picture()) {
+        if let (Ok(folder), Some(image)) = (std::env::var("TORQSMITH_OUT"), self.screen_picture()) {
             image::RgbaImage::from_raw(image.width, image.height, image.rgba).unwrap().save(Path::new(&folder).join("screen.png")).unwrap();
         }
         for (source, bytes) in self.files().unwrap() {

@@ -5,7 +5,7 @@ use crate::{
     render::{Renderer, headless_device},
     view::{Options, SCENES, View},
 };
-use forzacreator_formats::obj;
+use torqsmith_formats::obj;
 use std::{
     ffi::OsString,
     fs,
@@ -14,13 +14,13 @@ use std::{
 };
 
 const HELP: &str = "\
-ForzaCreator
+Torqsmith
 
-  forzacreator [FILE]                       open the window
-  forzacreator --info FILE                  list models, meshes and textures
-  forzacreator --export-obj OUT.obj FILE    export the visible model with MTL and PNG textures
-  forzacreator --render OUT.png FILE [SCENE]  save a picture of the 3D view
-  forzacreator --extract FOLDER FILE.zip    unpack a car archive
+  torqsmith [FILE]                       open the window
+  torqsmith --info FILE                  list models, meshes and textures
+  torqsmith --export-obj OUT.obj FILE    export the visible model with MTL and PNG textures
+  torqsmith --render OUT.png FILE [SCENE]  save a picture of the 3D view
+  torqsmith --extract FOLDER FILE.zip    unpack a car archive
 
 FILE is a car ZIP, a .modelbin, .swatchbin, .dds or an unpacked folder.";
 
@@ -31,13 +31,19 @@ pub enum Outcome {
 
 pub fn run(arguments: &[OsString]) -> Outcome {
     let command = arguments.first().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+    // The GTA VI engine runs as a process of its own: it may stop in the middle of its work without harm to the window.
+    if let engine @ ("--gta6-core" | "--gta6-archives") = command.as_str() {
+        let rest = arguments[1..].iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        let code = if engine == "--gta6-core" { torqsmith_gta6::core(rest) } else { torqsmith_gta6::archives(rest) };
+        return Outcome::Exit(ExitCode::from(code.clamp(0, 255) as u8));
+    }
     let result = match (command.as_str(), &arguments[arguments.len().min(1)..]) {
         ("--help" | "-h", _) => {
             println!("{HELP}");
             Ok(())
         }
         ("--version" | "-V", _) => {
-            println!("ForzaCreator {}", env!("CARGO_PKG_VERSION"));
+            println!("Torqsmith {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         ("--info", [file]) => info(file.as_ref()),
@@ -126,7 +132,7 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
     let numbers = |name: &str| -> Vec<f32> {
         std::env::var(name).unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect()
     };
-    let size = match numbers("FORZACREATOR_SIZE")[..] {
+    let size = match numbers("TORQSMITH_SIZE")[..] {
         [w, h] => [w.clamp(64.0, 8192.0) as u32, h.clamp(64.0, 8192.0) as u32],
         _ => [1280, 800],
     };
@@ -135,22 +141,22 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
         return Err("The file has no visible model".into());
     }
     view.frame_all(size[0] as f32 / size[1] as f32);
-    if let [disc] = numbers("FORZACREATOR_DISC")[..] {
+    if let [disc] = numbers("TORQSMITH_DISC")[..] {
         view.options.disc = disc as u8;
     }
     // One of the wheels alone, counted from 0
     let mut turned = None;
-    if let [wheel] = numbers("FORZACREATOR_WHEEL")[..]
+    if let [wheel] = numbers("TORQSMITH_WHEEL")[..]
         && let Some((wheel, _)) = view.wheels().get(wheel as usize)
     {
         turned = Some(view.show_wheel(*wheel, size[0] as f32 / size[1] as f32));
     }
     // Degrees around and above the car, distance, and the point to look at
-    if let [yaw, pitch, distance, x, y, z] = numbers("FORZACREATOR_CAMERA")[..] {
+    if let [yaw, pitch, distance, x, y, z] = numbers("TORQSMITH_CAMERA")[..] {
         view.camera.yaw = yaw.to_radians();
         view.camera.pitch = pitch.to_radians();
         view.camera.distance = distance;
-        view.camera.target = forzacreator_formats::glam::Vec3::new(x, y, z);
+        view.camera.target = torqsmith_formats::glam::Vec3::new(x, y, z);
     }
     if let Some(name) = scene {
         // "Night:0.3,0.8,0" adds fog, rain and snow.
@@ -159,9 +165,9 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
             *slot = value;
         }
         view.options.time = 7.3;
-        if let Some(layout) = std::env::var_os("FORZACREATOR_LAYOUT") {
+        if let Some(layout) = std::env::var_os("TORQSMITH_LAYOUT") {
             let text = fs::read_to_string(&layout).map_err(|e| e.to_string())?;
-            view.neon = forzacreator_formats::neon::from_json(&text).map_err(|e| e.to_string())?;
+            view.neon = torqsmith_formats::neon::from_json(&text).map_err(|e| e.to_string())?;
         }
         let index = SCENES.iter().position(|s| s.0.eq_ignore_ascii_case(name));
         view.options.choose_scene(index.ok_or("Unknown scene")?);
@@ -185,7 +191,7 @@ fn render(out: &Path, file: &Path, scene: Option<&str>) -> Result<(), String> {
 }
 
 fn extract(out: &Path, file: &Path) -> Result<(), String> {
-    let archive = forzacreator_formats::zip::Archive::open(file).map_err(|e| e.to_string())?;
+    let archive = torqsmith_formats::zip::Archive::open(file).map_err(|e| e.to_string())?;
     let (mut written, mut failed) = (0, 0);
     for entry in &archive.entries {
         let result = target_path(out, &entry.name).and_then(|path| {

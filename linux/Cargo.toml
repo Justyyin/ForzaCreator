@@ -1,13 +1,13 @@
 [package]
-name = "forzacreator-linux"
-description = "ForzaCreator for linux"
+name = "torqsmith-linux"
+description = "Torqsmith for linux"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "forzacreator"
+name = "torqsmith"
 path = "src/main.rs"
 
 [dependencies]
-forzacreator-viewer.workspace = true
+torqsmith-viewer.workspace = true

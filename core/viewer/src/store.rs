@@ -95,17 +95,34 @@ impl Default for Settings {
     }
 }
 
-/// Folder for settings and backups. FORZACREATOR_DATA_DIR replaces it, for tests.
+/// Folder for settings and backups. TORQSMITH_DATA_DIR replaces it, for tests.
 pub fn folder() -> PathBuf {
-    if let Some(path) = std::env::var_os("FORZACREATOR_DATA_DIR") {
+    folder_of("Torqsmith")
+}
+
+/// Takes over settings and backups from versions before 0.8, when the app had another name.
+pub fn take_over() {
+    if std::env::var_os("TORQSMITH_DATA_DIR").is_none() {
+        move_folder(&folder_of("ForzaCreator"), &folder());
+    }
+}
+
+fn move_folder(old: &Path, new: &Path) {
+    if old.is_dir() && !new.exists() {
+        let _ = std::fs::rename(old, new);
+    }
+}
+
+fn folder_of(name: &str) -> PathBuf {
+    if let Some(path) = std::env::var_os("TORQSMITH_DATA_DIR") {
         return path.into();
     }
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     if cfg!(target_os = "macos") {
-        return home.join("Library/Application Support/ForzaCreator");
+        return home.join("Library/Application Support").join(name);
     }
     let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    config.unwrap_or_else(|| home.join(".config")).join("ForzaCreator")
+    config.unwrap_or_else(|| home.join(".config")).join(name)
 }
 
 pub fn file() -> PathBuf {

@@ -83,11 +83,11 @@ pub fn disc_choice(ui: &mut Ui, disc: &mut u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_formats::texture::Image;
+    use torqsmith_formats::texture::Image;
 
     #[test]
     fn a_mask_comes_from_transparency_or_brightness() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-logo-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-logo-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let read = |name: &str, rgba: Vec<u8>| {
             let file = folder.join(name);

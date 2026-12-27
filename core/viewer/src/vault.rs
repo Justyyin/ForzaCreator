@@ -1,7 +1,8 @@
-//! Notes in the Obsidian vault of the user. Everything lies in one folder named ForzaCreator; notes are only added
+//! Notes in the Obsidian vault of the user. Everything lies in one folder named Torqsmith; notes are only added
 //! to, so what the user writes there stays. The settings of Obsidian are never touched.
 
-use forzacreator_formats::zip_write::civil_time;
+use crate::NAME;
+use torqsmith_formats::zip_write::civil_time;
 use serde_json::Value;
 use std::{
     fs,
@@ -12,7 +13,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-const FOLDER: &str = "ForzaCreator";
+const FOLDER: &str = "Torqsmith";
+/// Folder of versions before 0.8, when the app had another name. Its notes link to each other, so it stays.
+const EARLIER: &str = "ForzaCreator";
 const MARKS: [&str; 2] = ["<!-- tasks -->", "<!-- end of tasks -->"];
 
 /// Date and time where the user is
@@ -88,15 +91,26 @@ impl Vault {
         (!folder.is_empty()).then(|| Self(folder.into()))
     }
 
+    /// Name of the folder inside the vault
+    fn name(&self) -> &'static str {
+        if !self.0.join(FOLDER).exists() && self.0.join(EARLIER).is_dir() { EARLIER } else { FOLDER }
+    }
+
+    /// The note everything is linked from, as a path inside the vault
+    pub fn index_note(&self) -> String {
+        format!("{0}/{0}.md", self.name())
+    }
+
     fn folder(&self) -> Result<PathBuf, String> {
         // A vault on a drive that is not connected must not be created anew.
-        if self.0.is_dir() { Ok(self.0.join(FOLDER)) } else { Err(format!("The Obsidian vault {} was not found.", self.0.display())) }
+        if self.0.is_dir() { Ok(self.0.join(self.name())) } else { Err(format!("The Obsidian vault {} was not found.", self.0.display())) }
     }
 
     /// The note everything is linked from
     fn index(&self, line: &str) -> Result<(), String> {
-        let start = "---\ntags: [forzacreator]\n---\n# ForzaCreator\n\nWritten by ForzaCreator. You can add your own text everywhere.\n\n- [[ForzaCreator/Tasks|Tasks]]\n\n";
-        append(&self.folder()?.join("ForzaCreator.md"), start, line)
+        let start = format!("---\ntags: [torqsmith]\n---\n# {NAME}\n\nWritten by {NAME}. You can add your own text everywhere.\n\n- [[{}/Tasks|Tasks]]\n\n", self.name());
+        self.folder()?;
+        append(&self.0.join(self.index_note()), &start, line)
     }
 
     /// Picks a free note for a new chat and links it. Returns its path inside the vault.
@@ -106,10 +120,11 @@ impl Vault {
         let base = format!("{date} {}", note_name(title));
         let name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base} {n}") });
         let name = name.into_iter().find(|n| !folder.join("Chats").join(format!("{n}.md")).exists()).expect("endless");
-        let inside = format!("{FOLDER}/Chats/{name}.md");
-        let start = format!("---\ntags: [forzacreator, chat]\nassistant: {provider}\ndate: {date}\n---\n# {}\n", note_name(title));
+        let place = self.name();
+        let inside = format!("{place}/Chats/{name}.md");
+        let start = format!("---\ntags: [torqsmith, chat]\nassistant: {provider}\ndate: {date}\n---\n# {}\n", note_name(title));
         append(&self.0.join(&inside), &start, "")?;
-        self.index(&format!("- {date} {clock} {provider}: [[{FOLDER}/Chats/{name}|{}]]\n", note_name(title)))?;
+        self.index(&format!("- {date} {clock} {provider}: [[{place}/Chats/{name}|{}]]\n", note_name(title)))?;
         Ok(inside)
     }
 
@@ -137,7 +152,7 @@ impl Vault {
         let path = self.folder()?.join("Tasks.md");
         let old = match fs::read_to_string(&path) {
             Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => format!("---\ntags: [forzacreator]\n---\n# Tasks\n\n{}\n{}\n", MARKS[0], MARKS[1]),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => format!("---\ntags: [torqsmith]\n---\n# Tasks\n\n{}\n{}\n", MARKS[0], MARKS[1]),
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
         let mut list = String::from("\n");
@@ -166,9 +181,9 @@ impl Vault {
         let (date, clock) = local_time(time);
         let path = self.folder()?.join("Log").join(format!("{date}.md"));
         if !path.exists() {
-            self.index(&format!("- [[{FOLDER}/Log/{date}|Log {date}]]\n"))?;
+            self.index(&format!("- [[{}/Log/{date}|Log {date}]]\n", self.name()))?;
         }
-        append(&path, &format!("---\ntags: [forzacreator, log]\n---\n# {date}\n\n"), &format!("- {clock} {text}\n"))
+        append(&path, &format!("---\ntags: [torqsmith, log]\n---\n# {date}\n\n"), &format!("- {clock} {text}\n"))
     }
 }
 
@@ -202,14 +217,17 @@ mod tests {
             assert!(read(&note).contains(part), "{part}");
         }
         vault.write_tasks(&[(false, "Paint\nit".into(), None)]).unwrap();
-        let tasks = folder.join("ForzaCreator/Tasks.md");
+        let tasks = folder.join("Torqsmith/Tasks.md");
         fs::write(&tasks, fs::read_to_string(&tasks).unwrap().replace("# Tasks", "# Tasks\n\nMy text")).unwrap();
         vault.write_tasks(&[(true, "Paint it".into(), Some(note.clone()))]).unwrap();
-        let text = read("ForzaCreator/Tasks.md");
-        assert!(text.contains("My text") && text.contains("- [x] Paint it [[ForzaCreator/Chats/") && !text.contains("[ ]"), "{text}");
+        let text = read("Torqsmith/Tasks.md");
+        assert!(text.contains("My text") && text.contains("- [x] Paint it [[Torqsmith/Chats/") && !text.contains("[ ]"), "{text}");
         vault.log(0, "Saved a").unwrap();
         vault.log(0, "Saved b").unwrap();
-        assert_eq!(read("ForzaCreator/ForzaCreator.md").matches("|Log ").count(), 1);
+        assert_eq!(read("Torqsmith/Torqsmith.md").matches("|Log ").count(), 1);
+        // A vault of an earlier version keeps its folder.
+        fs::rename(folder.join("Torqsmith"), folder.join("ForzaCreator")).unwrap();
+        assert_eq!(Vault(folder.clone()).index_note(), "ForzaCreator/ForzaCreator.md");
         fs::remove_dir_all(&folder).unwrap();
         assert!(vault.log(0, "x").is_err() && !folder.exists());
         assert_eq!(listed(r#"{"vaults":{"1":{"path":"/a b"}}}"#), [PathBuf::from("/a b")]);

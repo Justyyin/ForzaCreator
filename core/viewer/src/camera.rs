@@ -1,6 +1,6 @@
 //! Orbit camera. Forza uses a left-handed system with Y up.
 
-use forzacreator_formats::glam::{Mat4, Vec2, Vec3};
+use torqsmith_formats::glam::{Mat4, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

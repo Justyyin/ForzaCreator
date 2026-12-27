@@ -166,7 +166,7 @@ impl Database {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         check_file(path)?;
         let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-        let copy = std::env::temp_dir().join(format!("forzacreator-db-{}-{number}.sqlite", std::process::id()));
+        let copy = std::env::temp_dir().join(format!("torqsmith-db-{}-{number}.sqlite", std::process::id()));
         std::fs::copy(path, &copy)?;
         let mut permissions = std::fs::metadata(&copy)?.permissions();
         #[cfg(unix)]

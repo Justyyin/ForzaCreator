@@ -11,8 +11,8 @@ use std::{
 };
 
 const LATEST: &str = "https://api.github.com/repos/Justyyin/ForzaCreator/releases/latest";
-/// Files are only loaded from here.
-const DOWNLOADS: &str = "https://github.com/Justyyin/ForzaCreator/releases/download/";
+/// Files are only loaded from here: the repository under its present and its future name.
+const DOWNLOADS: [&str; 2] = ["https://github.com/Justyyin/ForzaCreator/releases/download/", "https://github.com/Justyyin/Torqsmith/releases/download/"];
 /// Largest download that is accepted
 const LIMIT: u64 = 500_000_000;
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -35,7 +35,7 @@ pub struct Package {
 
 /// Name of the package in a release for the system this program was built for
 fn package_name() -> String {
-    if cfg!(target_os = "macos") { "ForzaCreator-macos.zip".into() } else { format!("forzacreator-linux-{}.tar.gz", std::env::consts::ARCH) }
+    if cfg!(target_os = "macos") { "Torqsmith-macos.zip".into() } else { format!("torqsmith-linux-{}.tar.gz", std::env::consts::ARCH) }
 }
 
 /// "v1.2.3" as numbers
@@ -52,7 +52,7 @@ pub fn newer(version: &str, than: &str) -> bool {
 fn read_release(answer: &Value, package: &str) -> Result<Release, String> {
     let version = answer["tag_name"].as_str().filter(|v| numbers(v).is_some()).ok_or("The answer of GitHub has no version number")?;
     let find = |asset: &Value| {
-        let url = asset["browser_download_url"].as_str().filter(|u| u.starts_with(DOWNLOADS) && !u.contains(".."))?;
+        let url = asset["browser_download_url"].as_str().filter(|u| DOWNLOADS.iter().any(|d| u.starts_with(d)) && !u.contains(".."))?;
         let sha256 = asset["digest"].as_str()?.strip_prefix("sha256:").filter(|d| d.len() == 64)?;
         let size = asset["size"].as_u64().filter(|s| (1..LIMIT).contains(s))?;
         Some(Package { name: package.into(), url: url.into(), size, sha256: sha256.to_lowercase() })
@@ -87,9 +87,9 @@ fn installed() -> Result<PathBuf, String> {
         return Ok(program);
     }
     let bundle = program.ancestors().nth(3).filter(|p| p.extension().is_some_and(|e| e == "app"));
-    let bundle = bundle.ok_or("ForzaCreator does not run from its app, so it cannot replace itself. Load the new version from GitHub.")?;
+    let bundle = bundle.ok_or("Torqsmith does not run from its app, so it cannot replace itself. Load the new version from GitHub.")?;
     if bundle.components().any(|c| c.as_os_str() == "AppTranslocation") {
-        return Err("macOS runs the app from a protected place. Move ForzaCreator to the Applications folder, open it there and try again.".into());
+        return Err("macOS runs the app from a protected place. Move Torqsmith to the Applications folder, open it there and try again.".into());
     }
     Ok(bundle.to_owned())
 }
@@ -115,8 +115,8 @@ fn replace(archive: &Path, target: &Path, work: &Path) -> Result<(), String> {
     std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
     let new = if archive.extension().is_some_and(|e| e == "zip") {
         run("/usr/bin/ditto", &["-x".as_ref(), "-k".as_ref(), archive.as_ref(), unpacked.as_ref()])?;
-        let app = unpacked.join("ForzaCreator.app");
-        if !app.join("Contents/MacOS/forzacreator").is_file() {
+        let app = unpacked.join("Torqsmith.app");
+        if !app.join("Contents/MacOS/torqsmith").is_file() {
             return Err("The package does not contain the app.".into());
         }
         run("/usr/bin/codesign", &["--verify".as_ref(), "--deep".as_ref(), app.as_ref()])?;
@@ -124,7 +124,7 @@ fn replace(archive: &Path, target: &Path, work: &Path) -> Result<(), String> {
     } else {
         run("tar", &["-xzf".as_ref(), archive.as_ref(), "-C".as_ref(), unpacked.as_ref()])?;
         let folder = archive.file_name().unwrap_or_default().to_string_lossy().trim_end_matches(".tar.gz").to_owned();
-        unpacked.join(folder).join("forzacreator")
+        unpacked.join(folder).join("torqsmith")
     };
     if !new.exists() {
         return Err("The package does not contain the program.".into());
@@ -142,7 +142,7 @@ fn install(package: &Package) -> Result<PathBuf, String> {
     let target = installed()?;
     // Next to the app, because renaming only works on the same drive.
     let parent = target.parent().ok_or("The app has no folder")?;
-    let work = parent.join(format!(".forzacreator-update-{}", std::process::id()));
+    let work = parent.join(format!(".torqsmith-update-{}", std::process::id()));
     std::fs::create_dir(&work).map_err(|e| format!("No permission to change {}: {e}", parent.display()))?;
     let archive = work.join(&package.name);
     let load = || {
@@ -256,13 +256,13 @@ mod tests {
     #[test]
     fn only_checked_packages_of_this_project_are_offered() {
         let asset = |url: &str, digest: &str| serde_json::json!({"name": "a.zip", "browser_download_url": url, "size": 5, "digest": digest});
-        let good = format!("{DOWNLOADS}v9.0.0/a.zip");
+        let good = format!("{}v9.0.0/a.zip", DOWNLOADS[0]);
         let sum = format!("sha256:{}", "a".repeat(64));
         for (url, digest, offered) in [
             (good.as_str(), sum.as_str(), true),
             (&good, "", false),
             ("https://example.com/a.zip", &sum, false),
-            (&format!("{DOWNLOADS}../../other/a.zip"), &sum, false),
+            (&format!("{}../../other/a.zip", DOWNLOADS[1]), &sum, false),
         ] {
             let answer = serde_json::json!({"tag_name": "v9.0.0", "body": "News", "assets": [asset(url, digest)]});
             assert_eq!(read_release(&answer, "a.zip").unwrap().package.is_some(), offered, "{url}");
@@ -272,12 +272,12 @@ mod tests {
 
     #[test]
     fn packages_replace_the_program_only_when_complete() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-update-{}", std::process::id()));
-        let (target, work) = (folder.join("forzacreator"), folder.join("work"));
+        let folder = std::env::temp_dir().join(format!("torqsmith-update-{}", std::process::id()));
+        let (target, work) = (folder.join("torqsmith"), folder.join("work"));
         std::fs::create_dir_all(folder.join("p/pack")).unwrap();
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(&target, "old").unwrap();
-        std::fs::write(folder.join("p/pack/forzacreator"), "new").unwrap();
+        std::fs::write(folder.join("p/pack/torqsmith"), "new").unwrap();
         let archive = work.join("pack.tar.gz");
         run("tar", &["-czf".as_ref(), archive.as_ref(), "-C".as_ref(), folder.join("p").as_ref(), "pack".as_ref()]).unwrap();
         let data = std::fs::read(&archive).unwrap();

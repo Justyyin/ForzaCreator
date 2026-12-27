@@ -1,6 +1,6 @@
-//! Checks with a small made-up database, and with a real one when FORZACREATOR_TEST_DB names it.
+//! Checks with a small made-up database, and with a real one when TORQSMITH_TEST_DB names it.
 
-use forzacreator_gamedb::{Database, Request, cars::Fitment, handling::Suspension, merge::merge, parse_value};
+use torqsmith_gamedb::{Database, Request, cars::Fitment, handling::Suspension, merge::merge, parse_value};
 use rusqlite::{Connection, types::Value};
 use std::{
     collections::BTreeSet,
@@ -8,7 +8,7 @@ use std::{
 };
 
 fn folder(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("forzacreator-gamedb-{name}-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("torqsmith-gamedb-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     path
 }
@@ -216,7 +216,7 @@ fn mods_move_to_a_new_version() {
 
 #[test]
 fn a_real_database_works_too() {
-    let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) else { return };
+    let Some(file) = std::env::var_os("TORQSMITH_TEST_DB").map(PathBuf::from) else { return };
     let mut db = Database::open(&file).unwrap();
     db.set_reference(&file).unwrap();
     let cars = db.cars().unwrap();
@@ -261,7 +261,7 @@ fn a_real_database_works_too() {
 
 #[test]
 fn everything_else_about_cars() {
-    use forzacreator_gamedb::extras::{Drive, Geometry};
+    use torqsmith_gamedb::extras::{Drive, Geometry};
     let folder = folder("extras");
     let file = folder.join("a.sqlite");
     sample(&file);
@@ -358,7 +358,7 @@ fn everything_else_about_cars() {
 
 #[test]
 fn sharing_with_a_real_database() {
-    let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) else { return };
+    let Some(file) = std::env::var_os("TORQSMITH_TEST_DB").map(PathBuf::from) else { return };
     let folder = folder("share");
     let mut db = Database::open(&file).unwrap();
     db.set_reference(&file).unwrap();
@@ -425,7 +425,7 @@ fn files_scripts_and_steps_back() {
 #[test]
 fn kits_and_drift_with_real_databases() {
     let folder = folder("kits");
-    if let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB").map(PathBuf::from) {
+    if let Some(file) = std::env::var_os("TORQSMITH_TEST_DB").map(PathBuf::from) {
         let mut donor = Database::open(&file).unwrap();
         donor.set_reference(&file).unwrap();
         let car = donor.cars().unwrap()[20].id;
@@ -448,7 +448,7 @@ fn kits_and_drift_with_real_databases() {
         db.run(&format!("UPDATE Data_CarBody SET ModelWheelbase=1 WHERE Id={body}")).unwrap();
         assert!(db.import_kits(&made, car, true).unwrap() == 1 && db.changed_cars().unwrap().is_empty());
     }
-    if let Some(file) = std::env::var_os("FORZACREATOR_TEST_DB_FH2").map(PathBuf::from) {
+    if let Some(file) = std::env::var_os("TORQSMITH_TEST_DB_FH2").map(PathBuf::from) {
         let mut db = Database::open(&file).unwrap();
         db.set_reference(&file).unwrap();
         let cars = db.cars().unwrap();

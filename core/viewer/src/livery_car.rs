@@ -11,8 +11,8 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Rect, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{carbin::Kit, glam::Vec2, material::Look, model::Mesh, texture::Image};
-use forzacreator_livery::{
+use torqsmith_formats::{carbin::Kit, glam::Vec2, material::Look, model::Mesh, texture::Image};
+use torqsmith_livery::{
     Layer,
     shapes::Library,
     sides::{Anchors, BODY, COUNT, Mask, Part, Piece, Sides},
@@ -476,7 +476,7 @@ fn dress(loaded: &mut Loaded, model: usize, mesh: usize, pieces: &[Piece]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_formats::{geometry::Geometry, glam::Vec3, scene::Scene};
+    use torqsmith_formats::{geometry::Geometry, glam::Vec3, scene::Scene};
     use std::path::Path;
 
     #[test]

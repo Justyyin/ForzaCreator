@@ -1,0 +1,23 @@
+[package]
+name = "vicerpf"
+version = "0.3.0"
+edition = "2021"
+description = "Reads, converts and rebuilds GTA VI RPF9 archives, by Ethan Aldrich. In Torqsmith a library, see TORQSMITH-CHANGES.md"
+repository = "https://github.com/0x000NULL/vicerpf"
+license = "MIT"
+publish = false
+
+[dependencies]
+vicerpf-core = { path = "core" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rayon = "1.12.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+flate2 = "1"
+ogg = "0.9"
+png = "0.18"
+bcpack-rs = { git = "https://github.com/Ahmet-Dedeler/bcpack-rs", rev = "c23cf5c", default-features = false, features = ["ttpf"] }
+block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
+memmap2 = "0.9"
+roxmltree = "0.21.2"

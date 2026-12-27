@@ -125,7 +125,7 @@ fn keys(data: &[u8], depth: usize) -> Vec<u64> {
 fn clip(object: &Object, name: &str) -> Result<Clip> {
     let field = |i: usize| object.fields.get(i).copied().unwrap_or_default();
     let Some((_, packed)) = list(field(0), &[1]) else { return err("the animation data is missing") };
-    let samples = forzacreator_acl::read(packed).map_err(Error)?;
+    let samples = torqsmith_acl::read(packed).map_err(Error)?;
     let bones = identifiers(field(6));
     if bones.len() != samples.tracks {
         return err(format!("{} bones are named, but {} are animated", bones.len(), samples.tracks));
@@ -137,7 +137,7 @@ fn clip(object: &Object, name: &str) -> Result<Clip> {
         n => (0..n).map(|i| duration * i as f32 / (n - 1) as f32).collect(),
     };
     let tracks = bones.iter().enumerate().map(|(t, hash)| {
-        let curve = |width, get: &dyn Fn(&forzacreator_acl::Transform) -> Vec<f32>| {
+        let curve = |width, get: &dyn Fn(&torqsmith_acl::Transform) -> Vec<f32>| {
             let controls = samples.rows.iter().skip(t).step_by(samples.tracks).flat_map(get).collect();
             Curve { degree: 1, width, knots: knots.clone(), controls }
         };
@@ -217,7 +217,7 @@ pub fn read_bundle(data: &[u8], name: &str) -> Result<Content> {
 #[cfg(test)]
 mod tests {
     use super::{super::name_hash, *};
-    use forzacreator_acl::Transform;
+    use torqsmith_acl::Transform;
 
     fn pack(kind: u64, fields: &[Vec<u8>]) -> Vec<u8> {
         let body: Vec<u8> = fields.iter().flat_map(|f| [&(f.len() as u32).to_le_bytes()[..], f].concat()).collect();
@@ -237,7 +237,7 @@ mod tests {
             Transform { translation: [0.0, s as f32 * 0.1, 0.0], rotation: [0.0, sin, 0.0, cos], scale: [1.0; 3] }
         };
         let rows: Vec<Transform> = (0..11).map(row).collect();
-        let packed = forzacreator_acl::write(1, 10.0, &rows);
+        let packed = torqsmith_acl::write(1, 10.0, &rows);
         let id = name_hash("anchor_brake").to_le_bytes();
         let empty = || many(0, &[]);
         let animation = pack(ANIMATION, &[

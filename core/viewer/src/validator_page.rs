@@ -9,7 +9,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     builder::Game,
     validate::{self, Finding, Found, RULES, Report, Severity},
     zip::Archive,
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn a_broken_mod_gives_the_right_findings() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-validate-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-validate-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("scene/exterior")).unwrap();
         let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data/");
         std::fs::copy(format!("{data}scene_fh6.carbin"), folder.join("car.carbin")).unwrap();

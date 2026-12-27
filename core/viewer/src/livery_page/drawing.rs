@@ -2,7 +2,7 @@
 //! This file is under the GNU Affero General Public License 3.0, see core/livery/LICENSE.
 
 use super::*;
-use forzacreator_livery::{Result, fill, sides};
+use torqsmith_livery::{Result, fill, sides};
 use serde_json::{Value, json};
 
 /// Fields in the project file. Other programs ignore them.
@@ -542,7 +542,7 @@ impl LiveryPage {
     /// For pictures of the page
     #[cfg(test)]
     pub(super) fn demo_drawing(&mut self) {
-        if std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("drawing") {
+        if std::env::var("TORQSMITH_DEMO").as_deref() != Ok("drawing") {
             return;
         }
         let wave: Vec<DVec2> = (0..7).map(|i| DVec2::new(f64::from(i) * 60.0 - 180.0, if i % 2 == 0 { -40.0 } else { 60.0 })).collect();
@@ -559,7 +559,7 @@ mod tests {
     use super::*;
 
     fn page() -> LiveryPage {
-        let folder = std::env::temp_dir().join(format!("forzacreator-groups-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-groups-{}", std::process::id()));
         LiveryPage { groups: Groups { folder, list: None }, ..LiveryPage::default() }
     }
 

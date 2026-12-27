@@ -35,14 +35,14 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, car_paint: [f32; 3]) -
     let stem = path.file_stem().map(|s| clean(&s.to_string_lossy())).unwrap_or_else(|| "model".into());
     let folder = path.parent().unwrap_or(Path::new("."));
     let mut summary = Summary::default();
-    let mut mtl = String::from("# Exported by ForzaCreator\n");
+    let mut mtl = String::from("# Exported by Torqsmith\n");
     // Two materials can share a name but look different, so the name is made unique per look.
     let mut materials: HashMap<String, String> = HashMap::new();
     let mut used_names = HashSet::new();
     let mut textures: HashMap<String, Option<String>> = HashMap::new();
 
     let mut out = BufWriter::new(fs::File::create(path).map_err(|e| Error(format!("{}: {e}", path.display())))?);
-    writeln!(out, "# Exported by ForzaCreator\nmtllib {stem}.mtl\n")?;
+    writeln!(out, "# Exported by Torqsmith\nmtllib {stem}.mtl\n")?;
     let (mut v_base, mut vt_base) = (1, 1);
     for (number, item) in items.iter().enumerate() {
         let source = &scene.models[item.model];
@@ -121,10 +121,10 @@ pub fn export(scene: &Scene, items: &[Item], path: &Path, car_paint: [f32; 3]) -
 /// Writes plain objects with the colors of their materials, one MTL file next to the OBJ.
 pub fn write_objects(path: &Path, objects: &[Geometry], color: impl Fn(&str) -> [f32; 3]) -> Result<()> {
     let stem = path.file_stem().map(|s| clean(&s.to_string_lossy())).unwrap_or_else(|| "model".into());
-    let mut mtl = String::from("# Exported by ForzaCreator\n");
+    let mut mtl = String::from("# Exported by Torqsmith\n");
     let mut known = HashSet::new();
     let mut out = BufWriter::new(fs::File::create(path).map_err(|e| Error(format!("{}: {e}", path.display())))?);
-    writeln!(out, "# Exported by ForzaCreator\nmtllib {stem}.mtl\n")?;
+    writeln!(out, "# Exported by Torqsmith\nmtllib {stem}.mtl\n")?;
     let mut base = 1;
     for g in objects {
         let material = clean(&g.material);

@@ -1,6 +1,6 @@
-ForzaCreator contains work by other people. Their notices have to stay with every copy.
+Torqsmith contains work by other people. Their notices have to stay with every copy.
 
-ForzaTech Studio by D3FEKT: the original program that ForzaTech Studio EXT and ForzaCreator are based on.
+ForzaTech Studio by D3FEKT: the original program that ForzaTech Studio EXT and Torqsmith are based on.
 ForzaTools by Nenkai: file formats. MIT License, Copyright (c) 2023 Nenkai.
 Hash list and research into ForzaTech file formats by Doliman100.
 DYXiCZ: beta tests of ForzaTech Studio EXT.

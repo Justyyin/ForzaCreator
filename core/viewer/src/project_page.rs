@@ -14,7 +14,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     autocarbin, carbin::Scene,
     builder::Game,
     codec::Guid,
@@ -107,9 +107,9 @@ impl Project {
         serde_json::to_string_pretty(&copy).map_err(|e| e.to_string())
     }
     fn from_text(text: &str, folder: &Path) -> Result<Self, String> {
-        let mut project: Self = serde_json::from_str(text).map_err(|e| format!("This is not a project of ForzaCreator: {e}"))?;
+        let mut project: Self = serde_json::from_str(text).map_err(|e| format!("This is not a project of Torqsmith: {e}"))?;
         if project.version > 1 {
-            return Err("This project was made with a newer version of ForzaCreator".into());
+            return Err("This project was made with a newer version of Torqsmith".into());
         }
         project.paths().for_each(|p| *p = folder.join(&*p));
         Ok(project)
@@ -324,14 +324,14 @@ impl Open {
             (Way::Copy, name)
         };
         // A file of the same name in the car is the one to replace.
-        let known = self.entries.iter().find(|e| forzacreator_formats::scene::file_name(e).eq_ignore_ascii_case(&name));
+        let known = self.entries.iter().find(|e| torqsmith_formats::scene::file_name(e).eq_ignore_ascii_case(&name));
         let target = known.cloned().unwrap_or(name);
         self.project.parts.push(Part { source: path.to_owned(), target, way, on: true, recipe: Recipe::default(), format: None });
     }
 
     fn save(&mut self, elsewhere: bool) -> Result<Option<PathBuf>, String> {
         let old = self.path.clone().filter(|_| !elsewhere);
-        let choose = || kit::pick_save(&format!("{}.fcproject", self.project.name), "ForzaCreator project", "fcproject");
+        let choose = || kit::pick_save(&format!("{}.fcproject", self.project.name), "Torqsmith project", "fcproject");
         let Some(path) = old.or_else(choose) else { return Ok(None) };
         let text = self.project.to_text(path.parent().unwrap_or(Path::new("")))?;
         kit::write_file(&path, text.as_bytes())?;
@@ -449,7 +449,7 @@ impl ProjectPage {
         self.message = "Building…".into();
         let folder = shared.settings.game_paths.get(&open.project.game).map(PathBuf::from).filter(|f| f.is_dir());
         let (project, log) = (open.project.clone(), self.log.clone());
-        let work = std::env::temp_dir().join(format!("forzacreator-build-{}", std::process::id()));
+        let work = std::env::temp_dir().join(format!("torqsmith-build-{}", std::process::id()));
         self.job = Some(Job::start(ctx, move || {
             let result = build(&project, &work, folder.as_deref(), &log);
             // Only this folder was made here.
@@ -472,7 +472,7 @@ impl ProjectPage {
                 self.log.lock().expect("log").clear();
             }
             if (command(ui, icon::FOLDER_OPEN, "Open", "Open a project", idle && saved) || keys.open && idle && saved)
-                && let Some(path) = kit::pick("ForzaCreator project", &["fcproject"])
+                && let Some(path) = kit::pick("Torqsmith project", &["fcproject"])
             {
                 shared.remember(&path, Page::Project);
                 self.open(&ui.ctx().clone(), shared, path);
@@ -727,7 +727,7 @@ mod tests {
 
     #[test]
     fn a_project_becomes_a_checked_mod() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-project-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-project-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = |name: &str| folder.join(name);
         std::fs::write(file("hood.obj"), "o hood\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0.5\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl paint\nf 1/1 2/2 3/3 4/4\n").unwrap();
@@ -760,7 +760,7 @@ mod tests {
         assert_eq!(read("notes.txt"), b"original");
         let texture = Texture::parse(&read("textures/Paint.swatchbin")).unwrap();
         assert!(Guid::parse(&texture.details.unwrap().guid) == Some(guid));
-        assert!(!forzacreator_formats::model::parse(&read("scene/exterior/hood.modelbin")).unwrap().meshes.is_empty());
+        assert!(!torqsmith_formats::model::parse(&read("scene/exterior/hood.modelbin")).unwrap().meshes.is_empty());
 
         // The second build names only what changed since the first one.
         let car = std::fs::read(format!("{}/../formats/tests/data/scene_fh6.carbin", env!("CARGO_MANIFEST_DIR"))).unwrap();

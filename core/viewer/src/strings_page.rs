@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, Align2, FontId, Key, Modifiers, RichText, ScrollArea, Sense, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::strings::{Entry, StringTable, hash};
+use torqsmith_formats::strings::{Entry, StringTable, hash};
 use std::{collections::BTreeSet, path::PathBuf};
 
 struct Open {

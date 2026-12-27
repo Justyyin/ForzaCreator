@@ -1,16 +1,16 @@
 #!/bin/bash
-# Builds "dist/ForzaCreator.app". Needs Rust (https://rustup.rs) and the Xcode Command Line Tools.
+# Builds "dist/Torqsmith.app". Needs Rust (https://rustup.rs) and the Xcode Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Cargo cannot build inside a path that contains ":".
 if [[ -z "${CARGO_TARGET_DIR:-}" && "$PWD" == *:* ]]; then
-    export CARGO_TARGET_DIR="$HOME/Library/Caches/forzacreator-build"
+    export CARGO_TARGET_DIR="$HOME/Library/Caches/torqsmith-build"
     echo "The folder path contains ':', building in $CARGO_TARGET_DIR"
 fi
 # Folders of this computer do not belong in the program.
 home="${CARGO_HOME:-$HOME/.cargo}"
-export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home"$'\x1f'"--remap-path-prefix=$PWD=/forzacreator"$'\x1f'"--remap-path-prefix=$home=/cargo"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home"$'\x1f'"--remap-path-prefix=$PWD=/torqsmith"$'\x1f'"--remap-path-prefix=$home=/cargo"
 export MACOSX_DEPLOYMENT_TARGET=12.0
 # One app for Apple and Intel processors, when Rust has both targets:
 # rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -19,20 +19,20 @@ binaries=()
 targets=$(rustup target list --installed 2>/dev/null | grep apple-darwin || true)
 if [[ $(wc -l <<< "$targets") -ge 2 ]]; then
     for target in $targets; do
-        cargo build --release --locked -p forzacreator-mac --target "$target"
-        binaries+=("$out/$target/release/forzacreator")
+        cargo build --release --locked -p torqsmith-mac --target "$target"
+        binaries+=("$out/$target/release/torqsmith")
     done
 else
-    cargo build --release --locked -p forzacreator-mac
-    binaries+=("$out/release/forzacreator")
+    cargo build --release --locked -p torqsmith-mac
+    binaries+=("$out/release/torqsmith")
 fi
 
-app="dist/ForzaCreator.app"
+app="dist/Torqsmith.app"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 # A running copy keeps its old files this way.
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/forzacreator"
+lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/torqsmith"
 cp LICENSE core/viewer/assets/third-party.txt "$app/Contents/Resources/"
 cp core/livery/LICENSE "$app/Contents/Resources/LICENSE-AGPL.txt"
 cp core/viewer/assets/fonts/Inter-LICENSE.txt "$app/Contents/Resources/LICENSE-Inter.txt"
@@ -50,6 +50,6 @@ iconutil -c icns "$work/icon.iconset" -o "$app/Contents/Resources/icon.icns"
 # Signed only for this Mac. Passing the app on without a warning needs an Apple developer certificate.
 codesign --force --sign - "$app"
 # The package for a release; the updater of the app looks for this name.
-rm -f dist/ForzaCreator-macos.zip
-ditto -c -k --keepParent "$app" dist/ForzaCreator-macos.zip
-echo "Done: $PWD/$app and ForzaCreator-macos.zip"
+rm -f dist/Torqsmith-macos.zip
+ditto -c -k --keepParent "$app" dist/Torqsmith-macos.zip
+echo "Done: $PWD/$app and Torqsmith-macos.zip"

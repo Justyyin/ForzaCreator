@@ -118,7 +118,7 @@ impl Palette {
 }
 
 fn palette_id() -> egui::Id {
-    egui::Id::unique("forzacreator-palette")
+    egui::Id::unique("torqsmith-palette")
 }
 
 pub fn palette(ui: &Ui) -> Palette {
@@ -463,10 +463,10 @@ pub fn hero(ui: &Ui, rect: Rect, corners: CornerRadius) {
     ui.painter().rect_filled(rect, corners, color);
 }
 
-/// "ForzaCreator" in its two weights, starting at `at` (left, middle). Returns the width.
+/// "Torqsmith" in its two weights, starting at `at` (left, middle). Returns the width.
 pub fn brand(ui: &Ui, at: egui::Pos2, size: f32, color: Color32, highlight: Color32, paint: bool) -> f32 {
     let mut x = at.x;
-    for (text, family, color) in [("Forza", bold(), color), ("Creator", light(), highlight)] {
+    for (text, family, color) in [("Torq", bold(), color), ("smith", light(), highlight)] {
         let galley = ui.painter().layout_no_wrap(text.into(), FontId::new(size, family), color);
         let (w, h) = (galley.size().x, galley.size().y);
         if paint {

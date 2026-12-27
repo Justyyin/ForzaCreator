@@ -10,7 +10,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     assets::{self, Fitter, Index},
     builder::Game,
     bundle::OwnedBundle,
@@ -101,13 +101,13 @@ fn describe(name: &str, data: &[u8]) -> Result<String, String> {
     let lower = name.to_lowercase();
     if lower.ends_with(".carbin") {
         let s = Scene::parse(data).map_err(|e| e.to_string())?;
-        let game = forzacreator_formats::carbin::GAMES[s.game()].0;
+        let game = torqsmith_formats::carbin::GAMES[s.game()].0;
         return Ok(format!("Carbin: {game}, {} models, {} parts, {} upgrade parts", s.models().count(), s.parts.len(), s.upgradable.len()));
     }
     let bundle = OwnedBundle::parse(data).map_err(|e| e.to_string())?;
     let game = convert::detect(&bundle).map_or("unknown game", Game::title);
     let count = |tag: u32| bundle.blobs.iter().filter(|b| b.tag == tag).count();
-    use forzacreator_formats::bundle::tag;
+    use torqsmith_formats::bundle::tag;
     Ok(format!("Modelbin: {game}, {} meshes, {} materials", count(tag::MESH), count(tag::MATERIAL_INSTANCE)))
 }
 
@@ -233,7 +233,7 @@ fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits, help: &H
             Err(e) => return failed(data, e.to_string()),
         };
         // Files with only a skeleton have nothing that depends on the game.
-        if bundle.first(forzacreator_formats::bundle::tag::MESH).is_none() {
+        if bundle.first(torqsmith_formats::bundle::tag::MESH).is_none() {
             return (data, State::Copied, "no meshes, copied".into());
         }
         let mut notes = Vec::new();
@@ -261,7 +261,7 @@ fn convert_file(name: &str, data: Vec<u8>, target: Game, edits: &Edits, help: &H
         let result = assets::fit_modelbin(&mut bundle, target, &needed).and_then(|mut log| {
             log.append(&mut notes);
             let new = bundle.write()?;
-            forzacreator_formats::model::parse(&new)?;
+            torqsmith_formats::model::parse(&new)?;
             Ok((new, log))
         });
         return match result {
@@ -386,7 +386,7 @@ impl ToolPage for ConvertPage {
                     if let Some(s) = &scene {
                         (self.edits.ordinal, self.edits.name) = (s.ordinal, s.media_name.clone());
                     }
-                    let game = scene.map_or("no carbin", |s| forzacreator_formats::carbin::GAMES[s.game()].0);
+                    let game = scene.map_or("no carbin", |s| torqsmith_formats::carbin::GAMES[s.game()].0);
                     format!("{} files, {game}", a.entries.len())
                 }
                 Err(e) => e.to_string(),
@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_converted_and_the_source_stays() {
-        let base = std::env::temp_dir().join(format!("forzacreator-convert-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("torqsmith-convert-{}", std::process::id()));
         let (source, output) = (base.join("car"), base.join("out"));
         std::fs::create_dir_all(source.join("scene")).unwrap();
         let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data/");

@@ -9,7 +9,7 @@ use crate::{
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
 use crate::carbin_auto::{self, Answer, Auto};
-use forzacreator_formats::{
+use torqsmith_formats::{
     autocarbin::assembly_name,
     bundle::{Bundle, tag},
     carbin::{
@@ -255,13 +255,13 @@ impl ToolPage for CarbinPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("parts")
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("parts")
             && let Some(file) = self.files.first_mut()
         {
             file.view = View::Parts(List::Standard);
         }
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("auto") {
-            self.auto = Some(Auto::demo(std::env::var("FORZACREATOR_AUTO").unwrap().into()));
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("auto") {
+            self.auto = Some(Auto::demo(std::env::var("TORQSMITH_AUTO").unwrap().into()));
         }
     }
 }

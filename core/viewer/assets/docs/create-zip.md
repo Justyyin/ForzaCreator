@@ -21,5 +21,5 @@ Open a ZIP or a MiniZip of a track. Files can be extracted alone, together, or o
 
 ## Good to know
 
-- Encrypted files cannot be opened. ForzaCreator contains no keys and does not decrypt anything.
+- Encrypted files cannot be opened. Torqsmith contains no keys and does not decrypt anything.
 - A single file packed with LZX cannot be replaced inside its ZIP. Extract the ZIP, change the file and build it again.

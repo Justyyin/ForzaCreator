@@ -7,8 +7,8 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::strings::StringTable;
-use forzacreator_gamedb::{
+use torqsmith_formats::strings::StringTable;
+use torqsmith_gamedb::{
     Column, Database, PAGE_SIZE, Page, Request,
     cars::{Car, Engine, Fitment, Power},
     extras::{BODY_PARTS, Bucket, Drive, Geometry},
@@ -38,7 +38,7 @@ impl Shop {
         self.version += 1;
     }
     /// Runs a change; a mistake is shown and changes nothing.
-    pub(crate) fn change<T>(shared: &mut Shared, done: &str, work: impl FnOnce(&mut Database) -> forzacreator_gamedb::Result<T>) -> Option<T> {
+    pub(crate) fn change<T>(shared: &mut Shared, done: &str, work: impl FnOnce(&mut Database) -> torqsmith_gamedb::Result<T>) -> Option<T> {
         let database = shared.shop.database.as_mut()?;
         match work(database) {
             Ok(value) => {
@@ -57,7 +57,7 @@ impl Shop {
 }
 
 /// Runs a change for several cars. A car it does not fit stays as it is, and the status names the reason.
-fn each<T>(shared: &mut Shared, cars: &[i64], done: &str, work: impl Fn(&mut Database, i64) -> forzacreator_gamedb::Result<T>) -> bool {
+fn each<T>(shared: &mut Shared, cars: &[i64], done: &str, work: impl Fn(&mut Database, i64) -> torqsmith_gamedb::Result<T>) -> bool {
     let Some(database) = shared.shop.database.as_mut() else { return false };
     let mut problems = Vec::new();
     for car in cars {

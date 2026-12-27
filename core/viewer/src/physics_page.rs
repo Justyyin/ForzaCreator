@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::Vec3,
     model,
     physics::{self, Definition, Mode, Physics, Shape, TYPES},

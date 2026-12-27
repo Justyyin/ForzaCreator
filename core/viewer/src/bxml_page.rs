@@ -9,7 +9,7 @@ use crate::{
 };
 use eframe::egui::{self, Align2, FontId, Key, Modifiers, RichText, ScrollArea, Sense, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{bxml, xml::Node, zip_write};
+use torqsmith_formats::{bxml, xml::Node, zip_write};
 use std::{
     collections::{BTreeSet, HashSet},
     path::{Path, PathBuf},
@@ -297,7 +297,7 @@ impl BxmlPage {
         if !self.text_edited {
             return Ok(());
         }
-        let root = forzacreator_formats::xml::parse(&self.text).map_err(|e| e.to_string())?;
+        let root = torqsmith_formats::xml::parse(&self.text).map_err(|e| e.to_string())?;
         if let Some(document) = self.document() {
             document.root = root;
             document.history.changed(&document.root, "");
@@ -901,7 +901,7 @@ mod tests {
     use super::*;
 
     fn sample() -> Node {
-        forzacreator_formats::xml::parse(
+        torqsmith_formats::xml::parse(
             "<root><object type='Car'><key value='A'/><properties><property id='mass' value='1'/><property id='x' value='2'/></properties>\
              <child name='c'><object type='Car'/></child></object></root>",
         )

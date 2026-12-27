@@ -2,7 +2,7 @@
 
 use crate::kit::Job;
 use eframe::egui;
-use forzacreator_formats::{texture::Texture, zip::Archive};
+use torqsmith_formats::{texture::Texture, zip::Archive};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -138,7 +138,7 @@ fn collect(root: &Path, chosen: bool) -> Index {
         walk(root, 0, &mut 0, &mut index);
         return index;
     }
-    let locate = |path: &str| forzacreator_formats::assets::locate(root, path).filter(|f| f.1.is_none()).map(|f| f.0);
+    let locate = |path: &str| torqsmith_formats::assets::locate(root, path).filter(|f| f.1.is_none()).map(|f| f.0);
     for place in ["", "stripped\\", "media\\stripped\\", "content\\media\\stripped\\"] {
         if let Some(folder) = locate(&format!("{place}rc0.zip")).as_deref().and_then(Path::parent) {
             let files = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
@@ -239,12 +239,12 @@ mod tests {
         }
         assert!(is_archive("RC0.zip") && is_archive("RC12HiRes.zip") && !is_archive("RCx.zip") && !is_archive("cars.zip"));
 
-        let folder = std::env::temp_dir().join(format!("forzacreator-thumbs-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-thumbs-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("Media/UI/Textures")).unwrap();
         image::RgbaImage::from_pixel(1280, 720, image::Rgba([9, 8, 7, 255])).save(folder.join("385_big.png")).unwrap();
         let source = folder.join("385_big.png");
         let zip = folder.join("Media/UI/Textures/OfflineThumbnails.zip");
-        forzacreator_formats::zip_write::create(&zip, &[(source, "0385_big.png".into())]).unwrap();
+        torqsmith_formats::zip_write::create(&zip, &[(source, "0385_big.png".into())]).unwrap();
         let index = collect(&folder, false);
         assert_eq!(index["385"].entry.as_deref(), Some("0385_big.png"));
         assert_eq!(load(&index["385"]).unwrap().resolution(), [640, 360]);

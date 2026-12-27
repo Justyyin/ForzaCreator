@@ -36,6 +36,28 @@ pub enum Page {
     DisplayLights,
     InteriorPaint,
     RimPaint,
+    GtaViewer,
+    GtaArchives,
+    GtaVehicles,
+    GtaCharacters,
+    GtaFiles,
+    GtaScripts,
+    GtaSwap,
+    GtaMods,
+    GtaSetup,
+    SaViewer,
+    SaStudio,
+    SaArchives,
+    SaTextures,
+    SaConvert,
+    SaHandling,
+    SaMta,
+    VViewer,
+    VStudio,
+    VFiles,
+    VTextures,
+    VMeta,
+    VFiveM,
     Project,
     Assistant,
     Bake,
@@ -103,6 +125,28 @@ pub const TOOLS: &[Tool] = &[
     tool(Page::RimPaint, "Rim Paint", icon::TIRE, "Any paint of the game for the rims of a car", "wheel rim felge paint color matte metallic chrome camouflage candy gold carbon two-tone", true),
     tool(Page::Livery, "Livery", icon::PAINT_BRUSH_BROAD, "Liveries and vinyl groups: open, draw and export them", "vinyl group livery paint logo design 3so c_group c_livery car sticker", true),
     tool(Page::StringTables, "String Tables", icon::FILE, "Text and names shown in game", "strings text names localization", true),
+    tool(Page::GtaViewer, "GTA 6 3D Viewer", icon::CUBE, "The full 3D viewer for vehicles, characters and models of GTA VI", "gta vi 6 view model glb gltf scene light weather", true),
+    tool(Page::GtaArchives, "Archive Browser", icon::ARCHIVE, "Every file of GTA VI, archive by archive", "gta vi 6 rpf archive extract convert files", true),
+    tool(Page::GtaVehicles, "Vehicle Browser", icon::CAR, "All vehicles of GTA VI in 3D, with their paints", "gta vi 6 cars vehicles glb export paint", true),
+    tool(Page::GtaCharacters, "Character Browser", icon::USER, "People and animals of GTA VI in 3D, with their outfits", "gta vi 6 ped character jason lucia outfit", true),
+    tool(Page::GtaFiles, "File & Texture Editor", icon::FILE_CODE, "Data, text tables and textures of GTA VI", "gta vi 6 xml text table texture ztd edit", true),
+    tool(Page::GtaScripts, "Scripts", icon::CODE, "Lua scripts for GTA VI mods", "gta vi 6 lua script", true),
+    tool(Page::GtaSwap, "Model Swap", icon::SWAP, "Replace a file of GTA VI with another or an edited one", "gta vi 6 replace model blender swap", true),
+    tool(Page::GtaMods, "Mod Manager", icon::PACKAGE, "Check, install, order and remove GTA VI mods", "gta vi 6 install uninstall mod loader", true),
+    tool(Page::GtaSetup, "GTA 6 Setup", icon::FOLDER, "Folders of GTA VI, its mods and your projects", "gta vi 6 folder path game setup", true),
+    tool(Page::SaViewer, "San Andreas 3D Viewer", icon::CUBE, "The full 3D viewer for models of San Andreas and MTA", "gta sa mta dff txd col view model scene light weather", true),
+    tool(Page::SaStudio, "San Andreas Car Studio", icon::PAINT_BUCKET, "Paint, rims, cabin, glass, lamps, pictures and wheels of a car", "gta sa mta dff paint livery rims wheel interior glass lamp plate carbon chrome matte", true),
+    tool(Page::SaConvert, "Model Converter", icon::ARROWS_LEFT_RIGHT, "Any model becomes a .dff with textures and collision", "gta sa mta convert forza glb fbx obj dff txd col", true),
+    tool(Page::SaArchives, "IMG Archives", icon::ARCHIVE, "Files of San Andreas: extract, replace, add and rebuild", "gta sa img gta3.img archive", true),
+    tool(Page::SaTextures, "TXD Textures", icon::IMAGES, "Textures of San Andreas and MTA", "gta sa mta txd texture png", true),
+    tool(Page::SaHandling, "Handling & Vehicles", icon::GAUGE, "handling.cfg, vehicles.ide and carcols.dat", "gta sa handling speed vehicles.ide carcols colors", true),
+    tool(Page::SaMta, "MTA Resource", icon::PACKAGE, "Models, handling and Lua scripts for an MTA server", "mta multi theft auto resource meta.xml lua script server", true),
+    tool(Page::VViewer, "GTA 5 3D Viewer", icon::CUBE, "The full 3D viewer for cars, objects and clothes of GTA V and FiveM", "gta v 5 fivem yft ydr ydd view model scene light weather", true),
+    tool(Page::VStudio, "GTA 5 Car Studio", icon::PAINT_BUCKET, "Paint, rims, cabin, glass, lamps and pictures of a FiveM car", "gta v 5 fivem yft paint livery rims interior glass lamp carbon chrome matte", true),
+    tool(Page::VFiles, "GTA V Files", icon::FOLDER_OPEN, "Files of mods, FiveM resources and open archives", "gta v 5 fivem rpf browser extract", true),
+    tool(Page::VTextures, "YTD Textures", icon::IMAGES, "Look at, replace and export textures of GTA V", "gta v 5 fivem ytd texture livery png", true),
+    tool(Page::VMeta, "Handling & Data", icon::GAUGE, "handling.meta, vehicles.meta, carcols.meta and others", "gta v 5 fivem handling speed vehicles carcols carvariations meta xml", true),
+    tool(Page::VFiveM, "FiveM Resource", icon::PACKAGE, "Models, data files and Lua scripts for a FiveM server", "gta v 5 fivem resource fxmanifest lua script server stream", true),
     tool(Page::Project, "Projects", icon::BRIEFCASE, "A whole mod in one file, built at the press of a button", "project mod build package fcproject workspace", true),
     tool(Page::Assistant, "Assistant", icon::CHAT_CIRCLE_DOTS, "Chat with Claude, Codex or Gemini, give them tasks and keep notes in Obsidian", "ai chat claude codex gemini obsidian vault notes task agent", true),
     tool(Page::Bake, "Texture Baker", icon::CUBE_FOCUS, "Normal map and shadows from a finer model", "bake normal map ao ambient occlusion high poly low poly", true),
@@ -156,6 +200,15 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
         Some("modelbin") => &[Page::Viewer, Page::ModelbinEditor, Page::Conversion, Page::ModValidator, Page::Physics, Page::WheelMaker],
         Some("fcproject") => &[Page::Project],
         Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "webp") => &[Page::Batch, Page::Project],
+        Some("yft" | "ydr" | "ydd") => &[Page::VStudio, Page::VViewer, Page::VTextures, Page::VFiveM, Page::SaConvert],
+        Some("ytd") => &[Page::VTextures, Page::VFiveM],
+        Some("rpf") => &[Page::VFiles],
+        Some("meta") => &[Page::VMeta, Page::VFiveM],
+        Some("dff") => &[Page::SaStudio, Page::SaViewer, Page::SaMta, Page::SaConvert],
+        Some("col") => &[Page::SaViewer, Page::SaMta],
+        Some("txd") => &[Page::SaTextures, Page::SaMta],
+        Some("img") => &[Page::SaArchives],
+        Some("cfg" | "ide") => &[Page::SaHandling],
         Some("fbx" | "obj" | "glb" | "gltf") => &[Page::ModelbinCreator, Page::WheelMaker, Page::Viewer, Page::Bake, Page::Batch, Page::Project],
         Some("clipd") => &[Page::AnimationSwap, Page::Viewer],
         Some("skeld" | "gr2" | "gsf") => &[Page::Viewer],
@@ -187,7 +240,7 @@ pub fn tools_for(path: &std::path::Path) -> &'static [Page] {
 }
 
 /// Everything that some tool opens, for file dialogs.
-pub const EXTENSIONS: &[&str] = &["zip", "minizip", "modelbin", "swatchbin", "dds", "bxml", "xml", "avpins", "str", "carbin", "bin", "fbx", "obj", "glb", "gltf", "materialbin", "fxb", "slt", "sqlite", "db", "3so", "fcproject", "png", "jpg", "jpeg", "tga", "bmp", "webp"];
+pub const EXTENSIONS: &[&str] = &["zip", "minizip", "modelbin", "swatchbin", "dds", "bxml", "xml", "avpins", "str", "carbin", "bin", "fbx", "obj", "glb", "gltf", "materialbin", "fxb", "slt", "sqlite", "db", "3so", "fcproject", "png", "jpg", "jpeg", "tga", "bmp", "webp", "dff", "col", "txd", "img", "cfg", "ide", "yft", "ydr", "ydd", "ytd", "rpf", "meta"];
 
 pub enum Nav {
     Item(Page),
@@ -237,11 +290,52 @@ pub const NAVIGATION: &[Nav] = &[
         hint: "The car database: cars, tables and updates",
         pages: &[Page::DbCars, Page::DbBrowser, Page::DbMerge, Page::DbSave, Page::AnimationSwap],
     },
+    Nav::Group {
+        title: "GTA 6",
+        icon: icon::TREE_PALM,
+        hint: "Vice City Studio: look at, edit and build mods for GTA VI",
+        pages: &[
+            Page::GtaViewer,
+            Page::GtaArchives,
+            Page::GtaVehicles,
+            Page::GtaCharacters,
+            Page::GtaFiles,
+            Page::GtaScripts,
+            Page::GtaSwap,
+            Page::GtaMods,
+            Page::GtaSetup,
+        ],
+    },
+    Nav::Group {
+        title: "GTA 5",
+        icon: icon::CITY,
+        hint: "Cars, clothes, textures, handling and FiveM resources",
+        pages: &[Page::VViewer, Page::VStudio, Page::VFiles, Page::VTextures, Page::VMeta, Page::VFiveM],
+    },
+    Nav::Group {
+        title: "GTA San Andreas & MTA",
+        icon: icon::ROAD_HORIZON,
+        hint: "Cars, models, textures, archives and MTA resources",
+        pages: &[Page::SaViewer, Page::SaStudio, Page::SaConvert, Page::SaArchives, Page::SaTextures, Page::SaHandling, Page::SaMta],
+    },
     Nav::Item(Page::Bxml),
     Nav::Item(Page::CarSceneXml),
     Nav::Item(Page::StringTables),
     Nav::Item(Page::Update),
 ];
+
+/// The 3D viewer in the menus of the other games
+pub const OTHER_VIEWERS: &[Page] = &[Page::GtaViewer, Page::VViewer, Page::SaViewer];
+
+/// What the open dialog of a viewer offers
+pub fn viewer_files(page: Page) -> &'static [&'static str] {
+    match page {
+        Page::Viewer => &["zip", "modelbin", "fbx", "obj", "glb", "gltf", "clipd", "skeld", "gr2", "gsf"],
+        Page::VViewer => &["yft", "ydr", "ydd", "glb", "gltf", "fbx", "obj"],
+        Page::SaViewer => &["dff", "col", "glb", "gltf", "fbx", "obj"],
+        _ => &["glb", "gltf", "fbx", "obj"],
+    }
+}
 
 /// Pages that are opened from the settings
 pub const IN_SETTINGS: &[Page] = &[Page::Tutorials, Page::Support];
@@ -264,12 +358,12 @@ pub const DMCA: &str = "https://docs.github.com/en/site-policy/content-removal-p
 
 pub const LICENSES: &str = concat!(include_str!("../assets/third-party.txt"), "\n\n", include_str!("../../../LICENSE"));
 
-pub const COPYRIGHT: &str = "Every fix and every new feature of ForzaCreator is protected by copyright. Code from this project has been used by others without giving credit. ForzaCreator is open source: most of it under the MIT License, the finished app with its Livery page under the AGPL-3.0. Both require every copy and every reuse of the code to keep the copyright notices and credits. If you want to use code from it, contact me first at info@justyin-dev.de. Any use without credits receives a DMCA takedown.";
+pub const COPYRIGHT: &str = "Every fix and every new feature of Torqsmith is protected by copyright. Code from this project has been used by others without giving credit. Torqsmith is open source: most of it under the MIT License, the finished app with its Livery page under the AGPL-3.0. Both require every copy and every reuse of the code to keep the copyright notices and credits. If you want to use code from it, contact me first at info@justyin-dev.de. Any use without credits receives a DMCA takedown.";
 
 pub const ABOUT: [&str; 3] = [
-    "This is ForzaCreator, a purely open source community project. I am Justyn, the developer. I work in computer science and build this tool privately in my free time.",
+    "This is Torqsmith, a purely open source community project. I am Justyn, the developer. I work in computer science and build this tool privately in my free time.",
     "This program is in no way meant to compete with other Forza tools, and it is never meant to be anything better.",
-    "ForzaCreator is free and always will be. If anyone asks you to pay for it, it is not from me.",
+    "Torqsmith is free and always will be. If anyone asks you to pay for it, it is not from me.",
 ];
 
 pub const LEGAL: [(&str, &str); 5] = [

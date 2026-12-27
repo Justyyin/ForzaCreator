@@ -12,7 +12,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea, Stroke, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::Vec3,
     neon::{COLORS, Colors, Neon, Shape},
     scene::{file_name, placed_bounds},
@@ -496,7 +496,7 @@ impl ToolPage for PlatePage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let Ok(car) = std::env::var("FORZACREATOR_CAR") else { return };
+        let Ok(car) = std::env::var("TORQSMITH_CAR") else { return };
         let loaded = self.car.wait(None, car.into());
         self.car.stage.options.choose_scene(crate::view::SCENES.iter().position(|s| s.0 == "Night").unwrap());
         self.show_car(loaded);

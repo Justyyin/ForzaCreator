@@ -1,4 +1,4 @@
-# ForzaCreator help
+# Torqsmith help
 
 These pages are built into the app: **Settings > Help**.
 

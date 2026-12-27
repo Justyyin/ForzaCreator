@@ -71,7 +71,7 @@ fn small_text(path: &Path) -> Result<String> {
 impl Database {
     /// An empty database, to start from a script or with new tables
     pub fn empty() -> Result<Self> {
-        let path = std::env::temp_dir().join(format!("forzacreator-new-{}.sqlite", std::process::id()));
+        let path = std::env::temp_dir().join(format!("torqsmith-new-{}.sqlite", std::process::id()));
         let _ = std::fs::remove_file(&path);
         Connection::open(&path)?.execute_batch("PRAGMA user_version=1; PRAGMA user_version=0;")?;
         let mut database = Self::open(&path)?;
@@ -182,7 +182,7 @@ impl Database {
     /// Goes back to the state that was kept.
     pub fn go_back(&mut self) -> Result<()> {
         let Some(bytes) = &self.kept else { return err("No state was kept") };
-        let path = std::env::temp_dir().join(format!("forzacreator-kept-{}.sqlite", std::process::id()));
+        let path = std::env::temp_dir().join(format!("torqsmith-kept-{}.sqlite", std::process::id()));
         std::fs::write(&path, bytes)?;
         let result = (|| {
             let source = Connection::open(&path)?;

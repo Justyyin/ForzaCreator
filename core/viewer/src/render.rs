@@ -3,7 +3,7 @@
 use crate::{camera::Camera, loader::Loaded};
 use bytemuck::{Pod, Zeroable, cast_slice};
 use eframe::wgpu::{self, util::DeviceExt};
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::{Mat4, Vec3},
     material::{Finish, Maps},
     model::normal_matrix,

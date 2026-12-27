@@ -10,7 +10,7 @@ use eframe::{
     egui::{self, Color32, Rect, Sense, Ui, pos2},
     egui_wgpu, wgpu,
 };
-use forzacreator_formats::{geometry::Geometry, glam::Vec2, material::Look, scene::Scene, texture::Image};
+use torqsmith_formats::{geometry::Geometry, glam::Vec2, material::Look, scene::Scene, texture::Image};
 use std::{collections::HashMap, path::Path};
 
 pub struct Stage {
@@ -104,7 +104,7 @@ impl Stage {
     }
 
     /// Looks from the front of a rim.
-    pub fn look_from(&mut self, direction: forzacreator_formats::glam::Vec3) {
+    pub fn look_from(&mut self, direction: torqsmith_formats::glam::Vec3) {
         if let Some(view) = &mut self.view {
             view.camera.look_from(direction);
             self.redraw = true;

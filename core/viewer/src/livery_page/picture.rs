@@ -153,7 +153,7 @@ impl LiveryPage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_livery::create;
+    use torqsmith_livery::create;
 
     #[test]
     fn a_picture_is_placed_and_moves_to_another_side() {

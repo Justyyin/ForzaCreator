@@ -10,7 +10,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::OwnedBundle,
     carbin,
     glam::Vec3,
@@ -572,7 +572,7 @@ impl InteriorPage {
         let rim = self.groups.values().next().and_then(|g| g.models.first()).copied();
         // The one in front on the left side
         let boxes = scene.instances.iter().filter(|i| Some(i.model) == rim).filter_map(|i| {
-            forzacreator_formats::scene::placed_bounds(scene.models[i.model].model.meshes.iter().filter(|m| !m.shadow).map(|m| (m, i.transform)))
+            torqsmith_formats::scene::placed_bounds(scene.models[i.model].model.meshes.iter().filter(|m| !m.shadow).map(|m| (m, i.transform)))
         });
         if let Some((min, max)) = boxes.max_by(|a, b| a.0.z.total_cmp(&b.0.z)) {
             self.car.look_from_side(min, max);
@@ -691,7 +691,7 @@ impl ToolPage for InteriorPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let Ok(car) = std::env::var("FORZACREATOR_CAR") else { return };
+        let Ok(car) = std::env::var("TORQSMITH_CAR") else { return };
         let loaded = self.car.wait(None, car.into());
         self.show_car(loaded, None);
         for (key, g) in &self.groups {
@@ -715,19 +715,19 @@ impl ToolPage for InteriorPage {
         let wanted = ["leather_smooth_mgl", "p9_fabric"];
         self.selected = self.groups.keys().filter(|k| wanted.contains(&k.as_str())).cloned().collect();
         self.edit("", |l| (l.area, l.surface) = (Some("Hood"), Surface::Cover(0)));
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("covers") {
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("covers") {
             let carbon = Surface::Library(paints::all().iter().position(|p| p.path == "usercustomizable/carbonfiberpolished").unwrap());
             for (key, surface, color) in [("p9_leather_red", Surface::Cover(5), [150, 20, 24]), ("leather_smooth_mgl", Surface::Cover(4), [196, 170, 130]), ("plastic_smooth_c", carbon, [22, 22, 22])] {
                 self.selected = BTreeSet::from([key.to_owned()]);
                 self.edit("", |l| (l.area, l.surface, l.color) = (None, surface, from(color)));
             }
         }
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("outside") {
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("outside") {
             self.car.outside();
         }
         for (source, bytes) in self.files().unwrap() {
             println!("{} {} -> {} bytes", source.name(), source.read().unwrap().len(), bytes.len());
-            if source.name().ends_with(".carbin") && std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("covers") {
+            if source.name().ends_with(".carbin") && std::env::var("TORQSMITH_DEMO").as_deref() != Ok("covers") {
                 let again = carbin::Scene::parse(&bytes).unwrap();
                 for g in self.groups.values().filter(|g| wanted.contains(&g.name.to_lowercase().as_str())) {
                     let path = &self.car.stage.view.as_ref().unwrap().loaded.scene.models[*g.models.first().unwrap()].path;

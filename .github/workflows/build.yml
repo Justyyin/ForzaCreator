@@ -22,11 +22,11 @@ jobs:
           - os: macos-latest
             build: ./mac/build.sh
             result: dist/*.zip
-            app: forzacreator-mac
+            app: torqsmith-mac
           - os: ubuntu-latest
             build: ./linux/build.sh
             result: dist/*.tar.gz
-            app: forzacreator-linux
+            app: torqsmith-linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -43,13 +43,13 @@ jobs:
             target
           key: ${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Check
-        run: cargo clippy --locked --all-targets -p ${{ matrix.app }} -p forzacreator-viewer -p forzacreator-formats -p forzacreator-livery -p forzacreator-gamedb -p forzacreator-acl -- -D warnings
+        run: cargo clippy --locked --all-targets -p ${{ matrix.app }} -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl -- -D warnings
       - name: Test
-        run: cargo test --locked -p forzacreator-viewer -p forzacreator-formats -p forzacreator-livery -p forzacreator-gamedb -p forzacreator-acl
+        run: cargo test --locked -p torqsmith-viewer -p torqsmith-formats -p torqsmith-livery -p torqsmith-gamedb -p torqsmith-acl
       - name: Build the app
         run: ${{ matrix.build }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ForzaCreator-${{ runner.os }}
+          name: Torqsmith-${{ runner.os }}
           path: ${{ matrix.result }}
           if-no-files-found: error

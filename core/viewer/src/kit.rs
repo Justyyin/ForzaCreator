@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{self, Align2, ScrollArea, FontId, Key, Modifiers, Response, RichText, Sense, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{scene::Location, zip::Archive, zip_write};
+use torqsmith_formats::{scene::Location, zip::Archive, zip_write};
 use std::path::{Path, PathBuf};
 
 /// A tool of the menu.
@@ -224,7 +224,7 @@ impl Source {
         match self {
             Source::New(name) => name.clone(),
             Source::File(path) => file_name(path),
-            Source::Zip(_, entry) => forzacreator_formats::scene::file_name(entry).to_owned(),
+            Source::Zip(_, entry) => torqsmith_formats::scene::file_name(entry).to_owned(),
         }
     }
     /// Name with the archive in front, for lists of open files.
@@ -526,12 +526,12 @@ pub fn bit(ui: &mut Ui, value: &mut u32, mask: u32, text: &str) -> bool {
 }
 
 /// Colour as button and as numbers from 0 to 1.
-pub fn color(ui: &mut Ui, value: &mut forzacreator_formats::glam::Vec3) -> bool {
+pub fn color(ui: &mut Ui, value: &mut torqsmith_formats::glam::Vec3) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         let mut bytes = value.to_array().map(|v| (v * 255.0).clamp(0.0, 255.0) as u8);
         if ui.color_edit_button_srgb(&mut bytes).changed() {
-            *value = forzacreator_formats::glam::Vec3::from_array(bytes.map(|b| b as f32 / 255.0));
+            *value = torqsmith_formats::glam::Vec3::from_array(bytes.map(|b| b as f32 / 255.0));
             changed = true;
         }
         for (name, component) in [("R", &mut value.x), ("G", &mut value.y), ("B", &mut value.z)] {
@@ -617,7 +617,7 @@ mod tests {
 
     #[test]
     fn a_watch_waits_until_a_file_is_complete() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-watch-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-watch-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("inside")).unwrap();
         let path = folder.join("inside/a.txt");
         std::fs::write(&path, "1").unwrap();

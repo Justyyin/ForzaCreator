@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::fxb::{self, Bank, Property, Value, f32_at, i32_at, set};
+use torqsmith_formats::fxb::{self, Bank, Property, Value, f32_at, i32_at, set};
 use std::path::PathBuf;
 
 struct Open {

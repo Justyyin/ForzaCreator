@@ -3,7 +3,7 @@
 use crate::{data::Page, store};
 use std::path::{Path, PathBuf};
 
-pub const ADDON: &str = include_str!("../../../tools/blender/forzacreator.py");
+pub const ADDON: &str = include_str!("../../../tools/blender/torqsmith.py");
 
 fn folder() -> PathBuf {
     store::folder().join("Blender")

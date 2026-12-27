@@ -225,7 +225,7 @@ impl State {
         self.tracks.iter().find(|t| t.0 == id).map_or(0, |t| t.1.iter().map(|t| i64::from(t.1)).sum::<i64>()) == i64::from(self.points_of(id))
     }
     fn problem(&self, series: Option<&Series>, id: u32) -> Option<&'static str> {
-        let Some(series) = series else { return Some("This series is newer than the list of ForzaCreator") };
+        let Some(series) = series else { return Some("This series is newer than the list of Torqsmith") };
         let Some(most) = self.maxima.iter().find(|m| m.0 == id) else { return Some("Open the Festival Playlist in the game once, so that it creates this series") };
         if !most.3.iter().all(|t| if t.0 == TRACK { t.1 == most.2 } else { t.1 == 0 }) || !most.3.iter().any(|t| t.0 == TRACK) {
             return Some("This series counts its points in an unknown way");

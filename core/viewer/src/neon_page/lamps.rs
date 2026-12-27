@@ -1,7 +1,7 @@
 //! Lamps: working lights for a headlight or taillight model that was added to the car.
 
 use super::*;
-use forzacreator_formats::{
+use torqsmith_formats::{
     lamps::{Donor, FRONT, REAR, Set, placed},
     scene::file_name,
 };
@@ -44,9 +44,9 @@ fn receivers(view: &View) -> Vec<(String, u16)> {
 fn space(view: &View, path: &str) -> Option<(Vec3, Vec3)> {
     let scene = &view.loaded.scene;
     let wanted = file_name(path);
-    let here = |i: &forzacreator_formats::scene::Instance| file_name(&scene.models[i.model].path).eq_ignore_ascii_case(wanted);
+    let here = |i: &torqsmith_formats::scene::Instance| file_name(&scene.models[i.model].path).eq_ignore_ascii_case(wanted);
     let ids = scene.instances.iter().enumerate().filter(|(_, i)| here(i)).flat_map(|(n, i)| (0..scene.models[i.model].model.meshes.len()).map(move |m| (n, m)));
-    forzacreator_formats::scene::placed_bounds(ids.map(|id| (view.mesh(id), view.transform(id))))
+    torqsmith_formats::scene::placed_bounds(ids.map(|id| (view.mesh(id), view.transform(id))))
 }
 
 fn end(view: &View, path: &str, rear: bool) -> Option<Vec3> {
@@ -312,7 +312,7 @@ impl NeonPage {
                 let [r, g, b] = (set.color.unwrap_or(crate::view::lamp_color(kind)) * 255.0).to_array().map(|c| c as u8);
                 let color = Color32::from_rgb(r, g, b);
                 let at = place.position.truncate();
-                let forward = forzacreator_formats::glam::Quat::from_vec4(place.rotation) * Vec3::Z;
+                let forward = torqsmith_formats::glam::Quat::from_vec4(place.rotation) * Vec3::Z;
                 line(at, at + forward * if set.rear { 0.3 } else { 0.8 }, color);
                 if let Some(p) = screen(view, rect, at) {
                     painter.circle(p, if selected { 5.0 } else { 3.5 }, color, Stroke::new(1.0, Color32::BLACK));

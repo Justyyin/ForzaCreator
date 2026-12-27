@@ -107,7 +107,7 @@ pub fn export(objects: &[Geometry], surfaces: &[Surface], bones: &[Bone], pictur
     }
     data.resize(data.len().next_multiple_of(4), 0);
     let mut root = json!({
-        "asset": {"version": "2.0", "generator": "ForzaCreator"},
+        "asset": {"version": "2.0", "generator": "Torqsmith"},
         "scene": 0,
         "scenes": [{"nodes": roots}],
         "nodes": nodes, "meshes": meshes, "bufferViews": views, "accessors": accessors,

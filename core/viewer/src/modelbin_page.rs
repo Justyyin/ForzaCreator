@@ -10,7 +10,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::{OwnedBundle, tag},
     carbin::LODS,
     glam::Mat4,
@@ -82,7 +82,7 @@ impl ToolPage for ModelbinPage {
                 self.message = format!("Bundle v{}.{}", bundle.version.0, bundle.version.1);
                 let history = History::new(&bundle);
                 // For pictures
-                let layouts = std::env::var("FORZACREATOR_DEMO").is_ok_and(|d| d == "uv");
+                let layouts = std::env::var("TORQSMITH_DEMO").is_ok_and(|d| d == "uv");
                 let view = if layouts { View::Layouts } else { View::Meshes };
                 self.files.push(Open { source, bundle, history, view, selected: 0 });
                 self.active = self.files.len() - 1;

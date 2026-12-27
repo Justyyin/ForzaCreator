@@ -10,7 +10,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea, Sense, Stroke, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::OwnedBundle,
     glam::Vec3,
     lamp_glass::{self, Change, LAMPS, Lamp, Piece, linear, opacity, shown},
@@ -312,13 +312,13 @@ impl ToolPage for GlassPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let Ok(car) = std::env::var("FORZACREATOR_CAR") else { return };
+        let Ok(car) = std::env::var("TORQSMITH_CAR") else { return };
         let loaded = self.car.wait(None, car.into());
         self.show_car(loaded);
         for (i, p) in self.pieces.iter().enumerate() {
             println!("{i} model {} mesh {} {:?} glass {} {:.2} {:.2} {:.2?}", p.model, p.mesh, p.lamp, p.glass, p.min, p.max, p.color);
         }
-        let front = std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("front");
+        let front = std::env::var("TORQSMITH_DEMO").as_deref() == Ok("front");
         self.selected = self.of_lamp(if front { Lamp::Headlight } else { Lamp::Tail }, true);
         self.set(Some(if front { Vec3::new(1.0, 0.8, 0.1) } else { Vec3::splat(0.2) }), "");
         let boxes = self.selected.iter().map(|i| (self.pieces[*i].min, self.pieces[*i].max));
@@ -326,9 +326,9 @@ impl ToolPage for GlassPage {
         self.car.look_at(min, max);
         for (source, bytes) in self.files().unwrap() {
             let before = source.read().unwrap().len();
-            let after = forzacreator_formats::model::parse(&bytes).unwrap();
+            let after = torqsmith_formats::model::parse(&bytes).unwrap();
             println!("{} {before} -> {} bytes, {} meshes, {} materials, {:?}", source.name(), bytes.len(), after.meshes.len(), after.materials.len(), after.warnings);
-            if let Ok(folder) = std::env::var("FORZACREATOR_OUT") {
+            if let Ok(folder) = std::env::var("TORQSMITH_OUT") {
                 std::fs::write(std::path::Path::new(&folder).join(kit::file_name(std::path::Path::new(&source.name()))), bytes).unwrap();
             }
         }

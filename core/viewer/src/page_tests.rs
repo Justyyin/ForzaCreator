@@ -1,4 +1,4 @@
-//! Draws every tool page with a sample file, without a window. With FORZACREATOR_PICTURES=folder the pages are
+//! Draws every tool page with a sample file, without a window. With TORQSMITH_PICTURES=folder the pages are
 //! also written as PNG files, to look at them.
 
 use crate::{
@@ -32,7 +32,7 @@ impl Bench {
         theme::apply(&ctx, "Dark", "Grey");
         let platform = Platform { reveal_label: "Show", reveal: |_| {}, open: |_| {} };
         let shared = Shared::new(&ctx, platform, Settings::default(), String::new());
-        let folder = std::env::var_os("FORZACREATOR_PICTURES").map(PathBuf::from);
+        let folder = std::env::var_os("TORQSMITH_PICTURES").map(PathBuf::from);
         let gpu = folder.as_ref().map(|_| {
             let (device, queue) = headless_device().unwrap();
             let renderer = egui_wgpu::Renderer::new(&device, wgpu::TextureFormat::Rgba8Unorm, Default::default());
@@ -141,10 +141,10 @@ fn paint(
 }
 
 /// Pictures of the whole window with the user's own files, for looking and for the documentation:
-/// FORZACREATOR_SHOW="Viewer=/path/car.zip;Neon=/path/car.zip+layout" FORZACREATOR_PICTURES=folder
+/// TORQSMITH_SHOW="Viewer=/path/car.zip;Neon=/path/car.zip+layout" TORQSMITH_PICTURES=folder
 #[test]
 fn whole_window() {
-    let (Some(list), Some(folder)) = (std::env::var_os("FORZACREATOR_SHOW"), std::env::var_os("FORZACREATOR_PICTURES")) else { return };
+    let (Some(list), Some(folder)) = (std::env::var_os("TORQSMITH_SHOW"), std::env::var_os("TORQSMITH_PICTURES")) else { return };
     let size = egui::vec2(1440.0, 900.0);
     let scale = 2.0;
     let (instance, adapter, device, queue) = crate::render::headless().unwrap();

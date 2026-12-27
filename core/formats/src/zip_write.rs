@@ -76,6 +76,12 @@ pub fn rebuild(source: &Path, output: &Path, files: &[(String, Vec<u8>)]) -> Res
     write_all(output, kept.len() + added.len(), old.chain(added.iter().map(|f| Ok((f.0.clone(), f.1.clone(), now, Packing::Deflate)))))
 }
 
+/// Writes a ZIP from files in memory.
+pub fn create_from(output: &Path, files: Vec<(String, Vec<u8>)>) -> Result<()> {
+    let now = dos_time(SystemTime::now());
+    write_all(output, files.len(), files.into_iter().map(|f| Ok((f.0, f.1, now, Packing::Deflate))))
+}
+
 fn write_all(output: &Path, count: usize, files: impl Iterator<Item = Result<(String, Vec<u8>, (u16, u16), Packing)>>) -> Result<()> {
     if count >= u16::MAX as usize {
         return err("Too many files for one ZIP archive");
@@ -364,7 +370,7 @@ mod tests {
 
     #[test]
     fn archives_like_those_of_the_games_are_written_and_changed() {
-        let base = std::env::temp_dir().join(format!("forzacreator-lzx-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("torqsmith-lzx-{}", std::process::id()));
         std::fs::create_dir_all(&base).unwrap();
         let text = b"Game:\\Media\\cars ".repeat(5000);
         std::fs::write(base.join("a"), &text).unwrap();

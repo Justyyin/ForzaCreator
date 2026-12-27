@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::OwnedBundle,
     colors::{Colors, Entry, Group},
 };
@@ -64,7 +64,7 @@ impl ToolPage for ColorsPage {
             Ok(bundle) => bundle,
             Err(e) => return shared.error(format!("{}: {e}", source.name())),
         };
-        let Some(blob) = bundle.first(forzacreator_formats::bundle::tag::MANUFACTURER_COLORS) else {
+        let Some(blob) = bundle.first(torqsmith_formats::bundle::tag::MANUFACTURER_COLORS) else {
             return shared.error("File does not contain Manufacturer Colors data.");
         };
         match Colors::parse(blob) {
@@ -181,7 +181,7 @@ impl ColorsPage {
                     for secondary in [false, true] {
                         for i in 0..entries(group, secondary).len() {
                             let path = &entries(group, secondary)[i].path;
-                            let name = forzacreator_formats::carbin::file_name(path);
+                            let name = torqsmith_formats::carbin::file_name(path);
                             let title = match (secondary, name.is_empty()) {
                                 (false, true) => "[New Entry]".to_owned(),
                                 (false, false) => name.to_owned(),

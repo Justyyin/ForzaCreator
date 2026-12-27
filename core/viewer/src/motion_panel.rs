@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     animation::{self, Clip, Rig, Skeleton},
     glam::Mat4,
 };
@@ -314,7 +314,7 @@ impl MotionPanel {
 
     /// Opens every part of the car that has the wanted word in its name, for pictures.
     #[cfg(test)]
-    pub fn demo(&mut self, view: &mut View, clip: Clip, bones: Vec<forzacreator_formats::model::Bone>, time: f32) {
+    pub fn demo(&mut self, view: &mut View, clip: Clip, bones: Vec<torqsmith_formats::model::Bone>, time: f32) {
         view.loaded.scene.models[0].model.bones = bones;
         self.clips.push(clip);
         self.connect(view);
@@ -326,7 +326,7 @@ impl MotionPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_formats::{
+    use torqsmith_formats::{
         animation::{Curve, Track},
         geometry::Geometry,
         glam::Vec3,

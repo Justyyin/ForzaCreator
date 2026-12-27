@@ -1,12 +1,12 @@
 [package]
-name = "forzacreator-formats"
+name = "torqsmith-formats"
 description = "Readers for ForzaTech file formats: car ZIPs, modelbin, carbin, swatchbin"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-forzacreator-acl = { workspace = true, features = ["encode"] }
+torqsmith-acl = { workspace = true, features = ["encode"] }
 flate2 = "1"
 glam = "0.30"
 lzxd = "0.2.7"

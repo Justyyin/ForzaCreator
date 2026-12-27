@@ -25,6 +25,14 @@ pub fn load(path: &Path) -> Result<Vec<Geometry>> {
     Ok(objects)
 }
 
+/// Objects of a glTF file in memory. `folder` is where files it names lie.
+pub fn load_gltf(data: &[u8], folder: &Path) -> Result<Vec<Geometry>> {
+    let mut objects = gltf(data, folder)?;
+    objects.retain(|o| o.indices.len() >= 3);
+    objects.iter_mut().for_each(Geometry::complete);
+    Ok(objects)
+}
+
 fn unique_names(objects: &mut [Geometry]) {
     let mut used: HashMap<String, usize> = HashMap::new();
     for object in objects {

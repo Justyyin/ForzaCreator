@@ -11,5 +11,5 @@ fn main() {
         // Reading needs nothing from the C++ library, so the program does not depend on one.
         build.flag_if_supported("-fno-exceptions").flag_if_supported("-fno-rtti").cpp_link_stdlib(None);
     }
-    build.compile("forzacreator_acl");
+    build.compile("torqsmith_acl");
 }

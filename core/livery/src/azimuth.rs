@@ -86,7 +86,7 @@ pub(crate) fn add(player: &Path, car: u32, digits: u64, mut files: Vec<(&str, Ve
     let slot = player.parent().unwrap_or(player);
     let folder = (0..).map(|i| slot.join(format!("Livery_{car:04}_{}", digits + i))).find(|p| !p.exists()).expect("endless");
     // The game only sees the folder when everything is in it.
-    let part = slot.join(format!(".forzacreator-{digits}-{}", std::process::id()));
+    let part = slot.join(format!(".torqsmith-{digits}-{}", std::process::id()));
     let revision = part.join("revisions").join(format!("{:016x}", 1));
     let write = || -> std::io::Result<()> {
         std::fs::create_dir(&part)?;

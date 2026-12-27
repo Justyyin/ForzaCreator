@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, Align2, FontId, Key, Modifiers, Rect, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{Error, minizip::MiniZip, zip::Archive, zip_write};
+use torqsmith_formats::{Error, minizip::MiniZip, zip::Archive, zip_write};
 use std::{
     collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},

@@ -3,7 +3,7 @@
 
 use crate::kit::Job;
 use eframe::egui;
-use forzacreator_formats::{
+use torqsmith_formats::{
     model,
     rim::{
         self, fit,

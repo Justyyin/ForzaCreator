@@ -8,8 +8,8 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::merge::Merge;
-use forzacreator_gamedb::{
+use torqsmith_formats::merge::Merge;
+use torqsmith_gamedb::{
     kits::KitOffer,
     merge::{Report, merge},
     names,
@@ -303,7 +303,7 @@ impl ToolPage for MergePage {
     }
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        let Ok(folder) = std::env::var("FORZACREATOR_MERGE") else { return };
+        let Ok(folder) = std::env::var("TORQSMITH_MERGE") else { return };
         let file = |n: &str| Some(PathBuf::from(format!("{folder}/{n}")));
         self.view = View::File;
         self.assets = [file("new.str"), file("mod.str"), file("old.str")];

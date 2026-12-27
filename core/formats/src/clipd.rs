@@ -2,7 +2,7 @@
 //! Everything that is not changed keeps its bytes. After the Forza Mod Tool by JXRDN and Draff.
 
 use crate::{Error, Result, err};
-use forzacreator_acl::{Samples, Transform};
+use torqsmith_acl::{Samples, Transform};
 use glam::{EulerRot, Quat, Vec3};
 
 const MAGIC: [u8; 4] = [0xCC, 0x14, 0xA4, 0xB1];
@@ -248,11 +248,11 @@ impl Clips {
             row.translation = place.to_array();
             row.rotation = (from.slerp(to, part) * Quat::from_array(row.rotation)).normalize().to_array();
         }
-        let packed = forzacreator_acl::write(samples.tracks, last / motion.duration, &rows);
+        let packed = torqsmith_acl::write(samples.tracks, last / motion.duration, &rows);
         if packed.is_empty() {
             return err("The animation cannot be packed");
         }
-        let again = forzacreator_acl::read(&packed).map_err(Error)?;
+        let again = torqsmith_acl::read(&packed).map_err(Error)?;
         let near = |a: &Transform, b: &Transform| {
             let turned = Quat::from_array(a.rotation).normalize().dot(Quat::from_array(b.rotation).normalize()).abs();
             Vec3::from(a.translation).distance(b.translation.into()) < 0.005 && turned > 0.999
@@ -320,7 +320,7 @@ impl Motion {
         let middle = object(&outer[0], ANIMATION).filter(|m| !m.is_empty()).ok_or_else(unknown)?;
         let inner = object(&middle[0], DATA).filter(|i| i.len() >= 13).ok_or_else(unknown)?;
         let packed = inner[0].get(4..).filter(|p| u32_at(&inner[0], 0) == Some(p.len() as u32)).ok_or_else(unknown)?;
-        let samples = forzacreator_acl::read(packed).map_err(Error)?;
+        let samples = torqsmith_acl::read(packed).map_err(Error)?;
         let bones: Vec<u64> = inner[6].get(4..).unwrap_or_default().as_chunks().0.iter().map(|b| u64::from_le_bytes(*b)).collect();
         let duration = u32_at(&inner[10], 0).map_or(0.0, f32::from_bits);
         if bones.len() != samples.tracks || !duration.is_finite() || duration <= 0.0 {
@@ -344,7 +344,7 @@ mod tests {
     fn channel(name: &str, height: f32) -> Channel {
         let row = |i: usize, t: usize| Transform { translation: [t as f32, height * i as f32, 0.0], rotation: [0.0, 0.0, 0.0, 1.0], scale: [1.0; 3] };
         let rows: Vec<Transform> = (0..11).flat_map(|i| (0..2).map(move |t| row(i, t))).collect();
-        let packed = forzacreator_acl::write(2, 10.0, &rows);
+        let packed = torqsmith_acl::write(2, 10.0, &rows);
         let bones = [&2u32.to_le_bytes()[..], &7u64.to_le_bytes(), &9u64.to_le_bytes()].concat();
         let mut inner = vec![Vec::new(); 13];
         inner[0] = [&(packed.len() as u32).to_le_bytes()[..], &packed].concat();

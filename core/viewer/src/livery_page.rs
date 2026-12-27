@@ -9,8 +9,8 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Pos2, Rect, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::codec::Guid;
-use forzacreator_livery::{
+use torqsmith_formats::codec::Guid;
+use torqsmith_livery::{
     Kind, Layer, Project, Transform, car, game, image as trace,
     own::{self, Built, Own},
     project,
@@ -295,7 +295,7 @@ impl LiveryPage {
         let result = own::for_game(&self.project).and_then(|p| Ok((game::write(&p)?, p.root.count()))).map_err(|e| e.0).and_then(|(data, count)| {
             kit::write_file(&folder.join("C_group"), &data)?;
             let header = self.project.header.clone().unwrap_or_else(|| {
-                let (year, month, ..) = forzacreator_formats::zip_write::civil_time(std::time::SystemTime::now());
+                let (year, month, ..) = torqsmith_formats::zip_write::civil_time(std::time::SystemTime::now());
                 game::draft_header(&self.project.name, count, (year as u16, month as u8), Guid::random().0)
             });
             kit::write_file(&folder.join("header"), &header)
@@ -863,7 +863,7 @@ impl LiveryPage {
                         let mut id = *shape;
                         kit::row(ui, 90.0, "Shape", |ui| ui.add(egui::DragValue::new(&mut id).speed(0.1).range(101..=3840)))
                             .on_hover_text("Number of the shape. Place and color stay");
-                        if id != *shape && forzacreator_livery::shapes::known(id) {
+                        if id != *shape && torqsmith_livery::shapes::known(id) {
                             *shape = id;
                         }
                     }
@@ -1231,12 +1231,12 @@ impl ToolPage for LiveryPage {
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
         self.demo_drawing();
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("new") {
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("new") {
             self.ask_new();
             return;
         }
-        if std::env::var("FORZACREATOR_DEMO").as_deref() == Ok("logos") {
-            let library = Library::load(Path::new(&std::env::var("FORZACREATOR_SHAPES").unwrap())).unwrap();
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("logos") {
+            let library = Library::load(Path::new(&std::env::var("TORQSMITH_SHAPES").unwrap())).unwrap();
             self.library = Arc::new(library);
             self.project.set_paint(0, [Some([30, 60, 140]), None], 3);
             for (i, id) in self.library.logos.ids("FH6").into_iter().skip(5).take(6).enumerate() {
@@ -1250,19 +1250,19 @@ impl ToolPage for LiveryPage {
             self.fit = true;
             return;
         }
-        let picture = std::env::var("FORZACREATOR_PICTURE").ok();
-        if std::env::var("FORZACREATOR_DEMO").as_deref() != Ok("car") {
+        let picture = std::env::var("TORQSMITH_PICTURE").ok();
+        if std::env::var("TORQSMITH_DEMO").as_deref() != Ok("car") {
             return;
         }
         let ctx = egui::Context::default();
         if let Some(path) = &picture {
-            use forzacreator_livery::create;
+            use torqsmith_livery::create;
             self.project = create::livery(&create::GAMES[0], 1, [0; 8]).unwrap();
             self.side = 3;
             let own = Own::new(image::open(path).unwrap()).unwrap();
             self.demo_picture = Some(own);
         }
-        self.preview.open(&ctx, std::env::var("FORZACREATOR_CAR").unwrap().into());
+        self.preview.open(&ctx, std::env::var("TORQSMITH_CAR").unwrap().into());
         self.side = 3;
         self.revision = 0;
         self.fit = true;
@@ -1280,13 +1280,13 @@ impl ToolPage for LiveryPage {
             println!("{} layers in the game", game.root.count());
             let built = own.build().unwrap();
             self.built = Some((own, built));
-            self.as_game = std::env::var("FORZACREATOR_AS_GAME").is_ok();
+            self.as_game = std::env::var("TORQSMITH_AS_GAME").is_ok();
             self.own_pictures();
             self.revision += 1;
             let mut preview = std::mem::take(&mut self.preview);
             for side in [3, 2, 4] {
                 let seen = (0..40).flat_map(|x| (0..40).map(move |y| (x, y))).filter_map(|(x, y)| {
-                    preview.under(forzacreator_formats::glam::Vec2::new(x as f32 / 20.0 - 1.0, y as f32 / 20.0 - 1.0), 1.5)
+                    preview.under(torqsmith_formats::glam::Vec2::new(x as f32 / 20.0 - 1.0, y as f32 / 20.0 - 1.0), 1.5)
                 });
                 println!("side {side} seen at {} points", seen.filter(|s| s.0 == side).count());
             }

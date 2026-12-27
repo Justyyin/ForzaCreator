@@ -2,8 +2,8 @@
 //! This file is under the GNU Affero General Public License 3.0, see core/livery/LICENSE.
 
 use super::*;
-use forzacreator_formats::texture::Image;
-use forzacreator_livery::{
+use torqsmith_formats::texture::Image;
+use torqsmith_livery::{
     create,
     fill,
     paint::{FINISHES, PARTS},
@@ -36,7 +36,7 @@ pub(super) struct NewLivery {
 
 pub(super) struct SaveDialog {
     save: Save,
-    assets: Vec<forzacreator_livery::save::Asset>,
+    assets: Vec<torqsmith_livery::save::Asset>,
     chosen: Option<usize>,
 }
 
@@ -351,14 +351,14 @@ impl LiveryPage {
             None => (game::write(&project).map_err(|e| e.0)?, 0),
         };
         let now = SystemTime::now();
-        let (year, month, day, hour, minute, second) = forzacreator_formats::zip_write::civil_time(now);
+        let (year, month, day, hour, minute, second) = torqsmith_formats::zip_write::civil_time(now);
         let new = New {
             name: &self.project.name,
             livery: self.is_car(),
             artwork: &artwork,
             layers: project.root.count() as u32,
             car,
-            thumbnail: &|size| self.thumbnail(size).map_err(forzacreator_livery::Error),
+            thumbnail: &|size| self.thumbnail(size).map_err(torqsmith_livery::Error),
             date: [year as u16, month as u16, day as u16, hour as u16, minute as u16, second as u16],
             seconds: now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
             random: &mut || Guid::random().0,

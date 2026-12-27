@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/pictures/banner.png" alt="ForzaCreator" width="100%"></p>
+<p align="center"><img src="docs/pictures/banner.png" alt="Torqsmith" width="100%"></p>
 
 <p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <b>Deutsch</b></p>
 
@@ -10,9 +10,9 @@
 <a href="#credits-und-lizenzen"><img src="https://img.shields.io/badge/license-MIT%20%2B%20AGPL--3.0-48484c?style=flat-square" alt="license MIT %2B AGPL--3.0"></a>
 </p>
 
-<p align="center"><b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/ForzaCreator-macos.zip">Für Mac laden</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/ForzaCreator/releases">Alle Versionen</a></p>
+<p align="center"><b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/Torqsmith-macos.zip">Für Mac laden</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-x86_64.tar.gz">Linux x86_64</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-aarch64.tar.gz">Linux ARM64</a></b> &nbsp;·&nbsp; <a href="https://github.com/Justyyin/ForzaCreator/releases">Alle Versionen</a></p>
 
-ForzaCreator öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Datenbanken der Forza-Spiele, zeigt sie in 3D, ändert sie und schreibt sie zurück. Eine App, mehr als 30 Werkzeuge, ohne weitere Installation. Es ist der Neubau von ForzaTech Studio EXT in Rust. Die Oberfläche der App ist Englisch.
+Torqsmith öffnet Autos, Modelle, Texturen, Lichter, Lackierungen und Auto-Datenbanken der Forza-Spiele, zeigt sie in 3D, ändert sie und schreibt sie zurück. Eine App, mehr als 30 Werkzeuge, ohne weitere Installation. Es ist der Neubau von ForzaTech Studio EXT in Rust. Die Oberfläche der App ist Englisch.
 
 > [!IMPORTANT]
 > Dies ist ein inoffizielles Fanprojekt ohne Verbindung zu Playground Games, Turn 10 Studios, Xbox Game Studios oder Microsoft. Es enthält keine Spieldateien und keine Schlüssel und entschlüsselt nichts. Du brauchst dein eigenes Spiel. Mods können gegen die Nutzungsbedingungen verstoßen; du verwendest sie auf eigenes Risiko.
@@ -50,22 +50,22 @@ Die ganze Liste steht im [Änderungsprotokoll](core/viewer/assets/docs/changelog
 
 **Mac** · ab macOS 12, Apple und Intel
 
-1. Lade [ForzaCreator-macos.zip](https://github.com/Justyyin/ForzaCreator/releases/latest/download/ForzaCreator-macos.zip) und öffne es.
+1. Lade [Torqsmith-macos.zip](https://github.com/Justyyin/ForzaCreator/releases/latest/download/Torqsmith-macos.zip) und öffne es.
 2. Lege die App in den Ordner *Programme*.
 3. Öffne sie einmal und erlaube sie unter *Systemeinstellungen > Datenschutz & Sicherheit > Dennoch öffnen*. Die App hat kein kostenpflichtiges Apple-Zertifikat.
 
-[Mehr zur Mac-Version](MacOS%20ForzaCreator)
+[Mehr zur Mac-Version](MacOS%20Torqsmith)
 
 </td>
 <td width="50%" valign="top">
 
 **Linux** · ab glibc 2.28, Vulkan oder OpenGL
 
-1. Lade das Paket für [x86_64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-x86_64.tar.gz) oder [ARM64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/forzacreator-linux-aarch64.tar.gz).
+1. Lade das Paket für [x86_64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-x86_64.tar.gz) oder [ARM64](https://github.com/Justyyin/ForzaCreator/releases/latest/download/torqsmith-linux-aarch64.tar.gz).
 2. Entpacke es.
 3. Starte im Ordner `./install.sh`. Root ist nicht nötig.
 
-[Mehr zur Linux-Version](Linux%20ForzaCreator)
+[Mehr zur Linux-Version](Linux%20Torqsmith)
 
 </td>
 </tr>
@@ -213,7 +213,7 @@ Die Liste nennt alle 527 Felgen von Forza Horizon 6. Sind die Spielordner einges
 
 ![Assistant](docs/pictures/assistant.png)
 
-Chatte mit Claude, Codex oder Gemini oder gib ihnen eine Liste von Aufgaben für deinen Mod. Die Seite startet das Kommandozeilenprogramm des Anbieters mit deinem eigenen Konto; ForzaCreator speichert keine Schlüssel. Verbindest du einen Obsidian-Vault, landen Chats, Aufgaben und gespeicherte Dateien dort als Notizen. Das Bild zeigt ein Beispiel.
+Chatte mit Claude, Codex oder Gemini oder gib ihnen eine Liste von Aufgaben für deinen Mod. Die Seite startet das Kommandozeilenprogramm des Anbieters mit deinem eigenen Konto; Torqsmith speichert keine Schlüssel. Verbindest du einen Obsidian-Vault, landen Chats, Aufgaben und gespeicherte Dateien dort als Notizen. Das Bild zeigt ein Beispiel.
 
 > [!NOTE]
 > Was du schreibst und die Dateien, die der Assistent liest, gehen an diesen Anbieter. Dateien ändert er nur, wenn du es erlaubst.
@@ -295,14 +295,14 @@ Die Modellformate sind für Forza Motorsport 5, 6, 7 und 2023 sowie Forza Horizo
 Cmd+K (Strg+K unter Linux) sucht Werkzeuge und Dateien, F1 zeigt alle Tastenkürzel.
 
 ```text
-forzacreator [DATEI]                          Fenster öffnen
-forzacreator --info DATEI                     Modelle, Meshes und Texturen auflisten
-forzacreator --export-obj ZIEL.obj DATEI      sichtbares Modell exportieren
-forzacreator --render ZIEL.png DATEI [SZENE]  Bild der 3D-Ansicht speichern
-forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
+torqsmith [DATEI]                          Fenster öffnen
+torqsmith --info DATEI                     Modelle, Meshes und Texturen auflisten
+torqsmith --export-obj ZIEL.obj DATEI      sichtbares Modell exportieren
+torqsmith --render ZIEL.png DATEI [SZENE]  Bild der 3D-Ansicht speichern
+torqsmith --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 ```
 
-`FORZACREATOR_CAMERA=yaw,pitch,distance,x,y,z` und `FORZACREATOR_SIZE=width,height` bestimmen die Ansicht von `--render`. So sind die Nahaufnahmen auf dieser Seite entstanden.
+`TORQSMITH_CAMERA=yaw,pitch,distance,x,y,z` und `TORQSMITH_SIZE=width,height` bestimmen die Ansicht von `--render`. So sind die Nahaufnahmen auf dieser Seite entstanden.
 
 ## Bekannte Grenzen
 
@@ -313,7 +313,7 @@ forzacreator --extract ORDNER DATEI.zip       Auto-Archiv entpacken
 - Der 3D Viewer führt die Shader des Spiels nicht aus. Er zeichnet Oberflächen aus ihren Texturen und Werten; das Bild kommt dem Spiel nahe, ist aber nicht identisch.
 - Verschlüsselte Dateien direkt aus dem Spielordner lassen sich nicht lesen.
 - Verschlüsselte Spielstände und Datenbanken müssen zuerst mit dem originalen Forza Mod Tool unter Windows entschlüsselt und dort wieder verschlüsselt werden.
-- ZIPs mit Methode 22 sind mit Schlüsseln des Spiels verschlüsselt. ForzaCreator enthält keine Schlüssel und kann sie deshalb nicht öffnen.
+- ZIPs mit Methode 22 sind mit Schlüsseln des Spiels verschlüsselt. Torqsmith enthält keine Schlüssel und kann sie deshalb nicht öffnen.
 - Xbox-Texturen: Ein neues Bild braucht eine vorhandene Xbox-Textur, deren Größe und Format es übernimmt.
 - Autolackierungen, Schäden und die Lichter eigener Lampenmodelle sind nur mit selbst gebauten Dateien getestet, nicht mit Dateien aus dem Spiel oder im Spiel.
 - Lackierungen lassen sich direkt in Spielstände der Microsoft-Store-Version und von Azimuth speichern. Die Spielstände von FH6 und der Steam-Versionen sind nicht öffentlich beschrieben; nimm dort *Export for the game*.
@@ -338,7 +338,7 @@ git clone https://github.com/Justyyin/ForzaCreator.git
 ```
 
 ```bash
-cd ForzaCreator
+cd Torqsmith
 ```
 
 Mac:
@@ -353,7 +353,7 @@ Linux:
 ./linux/build.sh
 ```
 
-Das Ergebnis liegt in `dist`. Tests: `cargo test`. Ohne Fenster: `forzacreator --help`.
+Das Ergebnis liegt in `dist`. Tests: `cargo test`. Ohne Fenster: `torqsmith --help`.
 
 ### Wie es zusammenhängt
 
@@ -432,7 +432,7 @@ flowchart LR
 
 1. Schreibe einen Typ, der `ToolPage` aus `kit.rs` umsetzt: `show` zeichnet die Seite, `open` nimmt eine Datei an.
 2. Trage ihn in `tool` in `app.rs` und in `TOOLS` in `data.rs` ein.
-3. `page_tests.rs` zeichnet sie dann ohne Fenster. Mit `FORZACREATOR_PICTURES=ordner` bekommst du ein Bild jeder Seite.
+3. `page_tests.rs` zeichnet sie dann ohne Fenster. Mit `TORQSMITH_PICTURES=ordner` bekommst du ein Bild jeder Seite.
 
 </details>
 
@@ -452,7 +452,7 @@ Mehr als 170 Tests laufen ohne das Spiel. Die Beispieldateien in `core/formats/t
 <details>
 <summary><b>Wird es eine Windows-Version geben?</b></summary>
 
-Nein. ForzaCreator gibt es nur für Mac und Linux, eine Windows-Version ist nicht geplant.
+Nein. Torqsmith gibt es nur für Mac und Linux, eine Windows-Version ist nicht geplant.
 
 </details>
 
@@ -466,7 +466,7 @@ Nein. ForzaCreator gibt es nur für Mac und Linux, eine Windows-Version ist nich
 <details>
 <summary><b>Eine Datei wird als verschlüsselt gemeldet.</b></summary>
 
-Dateien direkt aus dem Spielordner sind das oft. ForzaCreator entschlüsselt nichts.
+Dateien direkt aus dem Spielordner sind das oft. Torqsmith entschlüsselt nichts.
 
 </details>
 
@@ -493,7 +493,7 @@ Prüfe es mit dem *Mod Validator* und behalte den Namen der Originaldatei.
 
 ## Credits und Lizenzen
 
-ForzaCreator wird von [Justyn](https://github.com/Justyyin) entwickelt · [justyin-dev.de](https://justyin-dev.de/)
+Torqsmith wird von [Justyn](https://github.com/Justyyin) entwickelt · [justyin-dev.de](https://justyin-dev.de/)
 
 Es baut auf der Arbeit anderer auf: ForzaTech Studio von D3FEKT, ForzaTools von Nenkai, Forschung von Doliman100, Tests von DYXiCZ, das [Forza Mod Tool](https://github.com/HTTPJXRDN/Forza-Mod-Tool) von JXRDN und Draff (mit Erlaubnis) und [Forza Livery Studio](https://github.com/Arstz/ForzaLiveryStudio) von Arstz. Einzelheiten stehen in [third-party.txt](core/viewer/assets/third-party.txt).
 

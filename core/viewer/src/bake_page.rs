@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     bake::{self, Baked, Settings},
     codec::Guid,
     geometry::Geometry,
@@ -65,9 +65,9 @@ fn parts(path: &Path) -> Result<Vec<Geometry>, String> {
     let mut out = Vec::new();
     for instance in scene.instances.iter().filter(|i| !i.helper && i.wheel.is_none()) {
         let model = &scene.models[instance.model];
-        let normals = forzacreator_formats::glam::Mat3::from_mat4(instance.transform).inverse().transpose();
+        let normals = torqsmith_formats::glam::Mat3::from_mat4(instance.transform).inverse().transpose();
         for mesh in model.model.meshes.iter().filter(|m| !m.shadow && m.lod_flags & 1 != 0) {
-            let file = forzacreator_formats::scene::file_name(&model.path).trim_end_matches(".modelbin");
+            let file = torqsmith_formats::scene::file_name(&model.path).trim_end_matches(".modelbin");
             out.push(Geometry {
                 name: format!("{file} / {}", mesh.name),
                 material: mesh.material_name.clone(),

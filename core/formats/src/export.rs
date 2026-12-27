@@ -49,7 +49,7 @@ fn skeleton(scene: &Scene, items: &[Item], base: Mat4) -> Vec<Bone> {
         }
     }
     order.sort_by_key(|i| std::cmp::Reverse(scene.models[i.model].model.bones.len()));
-    let mut all = vec![Bone { name: "ForzaCreator".into(), parent: -1, world: base }];
+    let mut all = vec![Bone { name: "Torqsmith".into(), parent: -1, world: base }];
     for item in order {
         let own = &scene.models[item.model].model.bones;
         for bone in own {

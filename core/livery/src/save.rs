@@ -322,7 +322,7 @@ mod tests {
     fn liveries_and_groups_are_added_to_a_save() {
         for code in ["FH5", "FH4", "FH3", "FM7"] {
             let title = TITLES.iter().find(|t| t.0 == code).unwrap().1;
-            let base = std::env::temp_dir().join(format!("forzacreator-save-{code}-{}", std::process::id()));
+            let base = std::env::temp_dir().join(format!("torqsmith-save-{code}-{}", std::process::id()));
             let folder = base.join(format!("0009000012345678_{title}"));
             std::fs::create_dir_all(&folder).unwrap();
             let mut index = 14u32.to_le_bytes().to_vec();
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn liveries_are_added_to_saves_of_azimuth() {
         for (code, title) in [("FH2", "1A96545B"), ("FH3", "4CE1DFAB"), ("FM5", "7B35D917"), ("FM6", "64F9397E")] {
-            let base = std::env::temp_dir().join(format!("forzacreator-azimuth-{code}-{}", std::process::id()));
+            let base = std::env::temp_dir().join(format!("torqsmith-azimuth-{code}-{}", std::process::id()));
             let slot = base.join("titles").join(title).join("saves").join("player-1");
             let player = slot.join("User_9000012345678");
             std::fs::create_dir_all(player.join("revisions")).unwrap();

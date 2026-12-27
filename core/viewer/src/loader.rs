@@ -1,6 +1,6 @@
 //! Loading outside the window thread: the scene and all textures its surfaces need.
 
-use forzacreator_formats::{
+use torqsmith_formats::{
     Result,
     material::Look,
     scene::Scene,
@@ -38,6 +38,15 @@ pub fn load(path: &Path, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
 
 /// `game` is the folder of the game, for models and textures all cars share.
 pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + Sync)) -> Result<Loaded> {
+    if ["glb", "gltf"].iter().any(|e| crate::kit::has_extension(path, e)) {
+        return crate::gta6::load_gltf(path).map_err(torqsmith_formats::Error);
+    }
+    if ["dff", "col"].iter().any(|e| crate::kit::has_extension(path, e)) {
+        return crate::studio::sa::load(path).map_err(torqsmith_formats::Error);
+    }
+    if ["yft", "ydr", "ydd"].iter().any(|e| crate::kit::has_extension(path, e)) {
+        return crate::studio::v::load(path).map_err(torqsmith_formats::Error);
+    }
     let mut scene = Scene::open(path, &|text| progress(text.to_owned()))?;
     scene.add_tires(game);
     scene.use_game(game);
@@ -90,7 +99,7 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
         for _ in 0..threads {
             scope.spawn(|| {
                 while let Some(path) = wanted.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    progress(format!("Texture {}", forzacreator_formats::scene::file_name(path)));
+                    progress(format!("Texture {}", torqsmith_formats::scene::file_name(path)));
                     let image = scene.load_texture(path).and_then(|t| t.decode()).map(|image| {
                         // Relief and gloss need less detail than colors.
                         limited(image, if colors.contains(path) { MAX_TEXTURE } else { MAX_TEXTURE / 2 })
@@ -114,8 +123,8 @@ pub fn load_with(path: &Path, game: Option<&Path>, progress: &(dyn Fn(String) + 
 }
 
 /// Converted models often have a third layout with all corners in one place, which shows nothing.
-fn spread_out(mesh: &forzacreator_formats::model::Mesh) -> bool {
-    use forzacreator_formats::glam::Vec2;
+fn spread_out(mesh: &torqsmith_formats::model::Mesh) -> bool {
+    use torqsmith_formats::glam::Vec2;
     let Some(layout) = mesh.uvs.get(2).filter(|uv| uv.len() == mesh.positions.len()) else { return false };
     let area: f32 = mesh.indices.as_chunks::<3>().0.iter().map(|t| {
         let [a, b, c] = t.map(|i| layout.get(i as usize).copied().unwrap_or(Vec2::ZERO));
@@ -169,7 +178,7 @@ pub fn read_logo(file: &Path, mask: bool) -> std::result::Result<Image, String> 
     let is = |e: &str| file.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
     let mut image = if is("swatchbin") || is("dds") {
         let data = std::fs::read(file).map_err(|e| e.to_string())?;
-        forzacreator_formats::texture::Texture::parse(&data).and_then(|t| t.decode()).map_err(|e| e.to_string())?
+        torqsmith_formats::texture::Texture::parse(&data).and_then(|t| t.decode()).map_err(|e| e.to_string())?
     } else {
         let picture = image::open(file).map_err(|e| format!("{}: {e}", file.display()))?.into_rgba8();
         Image { width: picture.width(), height: picture.height(), rgba: picture.into_raw() }
@@ -190,7 +199,7 @@ pub fn mip_chain(image: Image) -> Vec<Image> {
     limited(image, MAX_TEXTURE)
 }
 
-fn limited(mut image: Image, side: u32) -> Vec<Image> {
+pub fn limited(mut image: Image, side: u32) -> Vec<Image> {
     while image.width > side || image.height > side {
         image = half_size(&image);
     }

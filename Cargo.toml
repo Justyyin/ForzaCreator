@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["core/acl", "core/formats", "core/gamedb", "core/livery", "core/viewer", "mac", "linux"]
-default-members = ["core/acl", "core/formats", "core/gamedb", "core/livery", "core/viewer"]
+members = ["core/acl", "core/formats", "core/gamedb", "core/gta6", "core/livery", "core/viewer", "mac", "linux"]
+default-members = ["core/acl", "core/formats", "core/gamedb", "core/gta6", "core/livery", "core/viewer"]
 
 [workspace.package]
 version = "0.7.0"
@@ -9,12 +9,19 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-forzacreator-acl = { path = "core/acl" }
-forzacreator-formats = { path = "core/formats" }
-forzacreator-gamedb = { path = "core/gamedb" }
-forzacreator-livery = { path = "core/livery" }
-forzacreator-viewer = { path = "core/viewer" }
+torqsmith-acl = { path = "core/acl" }
+torqsmith-formats = { path = "core/formats" }
+torqsmith-gamedb = { path = "core/gamedb" }
+torqsmith-gta6 = { path = "core/gta6" }
+torqsmith-livery = { path = "core/livery" }
+torqsmith-viewer = { path = "core/viewer" }
 
 [profile.release]
 lto = "thin"
 strip = true
+
+# SixNG relies on wrapping arithmetic in places.
+[profile.dev.package.sixng-core]
+overflow-checks = false
+[profile.release.package.sixng-core]
+overflow-checks = false

@@ -5,7 +5,7 @@ use eframe::{
     egui::{self, Color32, Rect, RichText, ScrollArea, Ui, pos2},
     egui_wgpu, wgpu,
 };
-use forzacreator_formats::{model::Mesh, scene::Scene};
+use torqsmith_formats::{model::Mesh, scene::Scene};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -76,7 +76,7 @@ pub fn rows(a: &Scene, b: &Scene) -> Vec<Row> {
     let mut found: BTreeMap<(String, String, usize), [Option<Facts>; 2]> = BTreeMap::new();
     for (side, scene) in [a, b].into_iter().enumerate() {
         for model in own(scene).into_iter().map(|m| &scene.models[m]) {
-            let file = forzacreator_formats::scene::file_name(&model.path);
+            let file = torqsmith_formats::scene::file_name(&model.path);
             let name = if single { String::new() } else { file.to_lowercase() };
             let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
             for mesh in &model.model.meshes {

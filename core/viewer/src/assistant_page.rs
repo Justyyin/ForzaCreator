@@ -439,7 +439,7 @@ impl AssistantPage {
                     ui.label("Ask a question or describe a task. The assistant sees the files in the working folder.");
                     caption(
                         ui,
-                        format!("What you write, and the files it reads, are sent to {} by its own program. ForzaCreator stores no keys or passwords.", provider.company()),
+                        format!("What you write, and the files it reads, are sent to {} by its own program. Torqsmith stores no keys or passwords.", provider.company()),
                         12.0,
                     );
                 }
@@ -570,7 +570,7 @@ impl AssistantPage {
     }
 
     fn obsidian(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        ui.label("Chats, tasks and saved files are written as notes into the folder ForzaCreator of your vault. Nothing else there is changed.");
+        ui.label("Chats, tasks and saved files are written as notes into the folder Torqsmith of your vault. Nothing else there is changed.");
         ui.add_space(6.0);
         let mut chosen = None;
         if shared.settings.vault.is_empty() {
@@ -601,10 +601,10 @@ impl AssistantPage {
                 chosen = rfd::FileDialog::new().set_title("Folder of the Obsidian vault").pick_folder();
             }
             if !shared.settings.vault.is_empty() {
-                let index = "ForzaCreator/ForzaCreator.md";
-                let there = Path::new(&shared.settings.vault).join(index).is_file();
+                let index = vault::Vault::open(&shared.settings.vault).map(|v| v.index_note()).unwrap_or_default();
+                let there = Path::new(&shared.settings.vault).join(&index).is_file();
                 if kit::command(ui, icon::ARROW_SQUARE_OUT, "Open in Obsidian", "Shows the overview note", there) {
-                    shared.open_url(&vault::link(&shared.settings.vault, index));
+                    shared.open_url(&vault::link(&shared.settings.vault, &index));
                 }
                 if theme::button(ui, icon::X, "Disconnect", Kind::Ghost).on_hover_text("The notes stay").clicked() {
                     shared.settings.vault.clear();
@@ -618,7 +618,7 @@ impl AssistantPage {
                 shared.save();
                 self.note_tasks(shared);
                 if let Some(vault) = Vault::open(&shared.settings.vault)
-                    && let Err(e) = vault.log(store::now(), "Connected with ForzaCreator")
+                    && let Err(e) = vault.log(store::now(), "Connected with Torqsmith")
                 {
                     shared.error(e);
                 }
@@ -723,7 +723,7 @@ impl ToolPage for AssistantPage {
         let question = Message { own: true, text: "Check the carbin of my car for missing models".into(), time: 1_798_000_000, ..Message::default() };
         self.data.chat(id).unwrap().messages = vec![question, answer];
         self.data.tasks = vec![Task { id: 7, text: "Rename all textures".into(), ..Task::default() }, Task { id: 8, text: "Write a description".into(), done: true, chat: Some(id) }];
-        match std::env::var("FORZACREATOR_DEMO").as_deref() {
+        match std::env::var("TORQSMITH_DEMO").as_deref() {
             Ok("tasks") => self.view = View::Tasks,
             Ok("obsidian") => self.view = View::Obsidian,
             Ok("new") => {}

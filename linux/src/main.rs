@@ -1,10 +1,10 @@
-//! ForzaCreator for Linux.
+//! Torqsmith for Linux.
 
-use forzacreator_viewer::Platform;
+use torqsmith_viewer::Platform;
 use std::{ffi::OsStr, path::Path, process::Command};
 
 fn main() -> std::process::ExitCode {
-    forzacreator_viewer::run(Platform {
+    torqsmith_viewer::run(Platform {
         reveal_label: "Open folder",
         reveal,
         open,

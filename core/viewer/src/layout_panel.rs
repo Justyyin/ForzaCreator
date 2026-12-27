@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::mesh::{Element, Layout};
+use torqsmith_formats::mesh::{Element, Layout};
 use serde::{Deserialize, Serialize};
 
 /// Number of the format, its name and its size in bytes
@@ -218,7 +218,7 @@ fn add(layout: &mut Layout, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_formats::bundle::{OwnedBundle, tag};
+    use torqsmith_formats::bundle::{OwnedBundle, tag};
 
     #[test]
     fn layouts_of_the_games_are_understood() {

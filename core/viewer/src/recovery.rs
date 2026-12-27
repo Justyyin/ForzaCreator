@@ -149,12 +149,12 @@ mod tests {
     #[test]
     fn work_survives_a_crash_and_backups_come_back() {
         // The data folder counts for the whole process, so this test gets one of its own.
-        const MARK: &str = "FORZACREATOR_RECOVERY_TEST";
+        const MARK: &str = "TORQSMITH_RECOVERY_TEST";
         let Some(folder) = std::env::var_os(MARK).map(PathBuf::from) else {
-            let folder = std::env::temp_dir().join(format!("forzacreator-recovery-{}", std::process::id()));
+            let folder = std::env::temp_dir().join(format!("torqsmith-recovery-{}", std::process::id()));
             let name = "recovery::tests::work_survives_a_crash_and_backups_come_back";
             let mut run = std::process::Command::new(std::env::current_exe().unwrap());
-            let run = run.args(["--exact", name]).env(MARK, &folder).env("FORZACREATOR_DATA_DIR", &folder).output().unwrap();
+            let run = run.args(["--exact", name]).env(MARK, &folder).env("TORQSMITH_DATA_DIR", &folder).output().unwrap();
             let text = String::from_utf8_lossy(&run.stdout);
             assert!(run.status.success() && text.contains("1 passed"), "{text}{}", String::from_utf8_lossy(&run.stderr));
             return;

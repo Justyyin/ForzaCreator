@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::render::LineVertex;
-use forzacreator_formats::{
+use torqsmith_formats::{
     geometry::Geometry,
     import, obj,
     stardots::{self, Dots, PATTERNS, Pattern, Picture, SIDES, STYLES, Settings, Side, Style},
@@ -62,7 +62,7 @@ fn marks(dots: &Dots) -> Vec<LineVertex> {
     let mut lines = Vec::with_capacity(dots.list.len() * 6);
     for dot in &dots.list {
         let color = dots.materials[dot.material].1.extend(1.0).to_array();
-        let x = forzacreator_formats::geometry::any_perpendicular(dot.normal);
+        let x = torqsmith_formats::geometry::any_perpendicular(dot.normal);
         let y = dot.normal.cross(x);
         let at = dot.at + dot.normal * 0.002;
         for i in 0..3 {
@@ -168,7 +168,7 @@ impl NeonPage {
             let mut chosen = None;
             if let Some(view) = &self.stage.view {
                 let scene = &view.loaded.scene;
-                let name = |i: usize| forzacreator_formats::scene::file_name(&scene.models[scene.instances[i].model].path);
+                let name = |i: usize| torqsmith_formats::scene::file_name(&scene.models[scene.instances[i].model].path);
                 let shown = match &self.stars.surface {
                     Some(Surface::File(name, ..)) => name.as_str(),
                     Some(Surface::Part(i)) => name(*i),

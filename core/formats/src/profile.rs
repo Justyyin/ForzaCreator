@@ -287,7 +287,7 @@ impl Profile {
 
     pub fn parse(data: &[u8]) -> Result<Self> {
         if !Self::is_profile(data) {
-            return err("This is not a decrypted save. Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first; ForzaCreator does not decrypt anything");
+            return err("This is not a decrypted save. Decrypt a copy of C_ProfileData with the original Forza Mod Tool on Windows first; Torqsmith does not decrypt anything");
         }
         let mut r = Reader::new(data);
         let mut sections: [Vec<u8>; 4] = Default::default();
@@ -494,7 +494,7 @@ pub(crate) mod tests {
         let main = Property { children: vec![leaf("Credits", 3, &[1, 0, 0, 0])], ..leaf("Main", 15, &[]) };
         let mut settings = 1u32.to_le_bytes().to_vec();
         main.write(&mut settings, true);
-        let base = std::env::temp_dir().join(format!("forzacreator-fh2-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("torqsmith-fh2-{}", std::process::id()));
         let folder = base.join("revisions").join("0000000000000012");
         revision::tests::sample(&folder, &settings);
         // The newest revision is found from above, from a file and from the folder itself.
@@ -527,7 +527,7 @@ pub(crate) mod tests {
         // The markers are the names of the sections.
         assert_eq!(["profile", "savestate", "binary", "database"].map(name_hash), MARKERS);
         let data = sample();
-        if let Some(file) = std::env::var_os("FORZACREATOR_SAMPLE_SAVE") {
+        if let Some(file) = std::env::var_os("TORQSMITH_SAMPLE_SAVE") {
             std::fs::write(file, &data).unwrap();
         }
         let mut save = Profile::parse(&data).unwrap();

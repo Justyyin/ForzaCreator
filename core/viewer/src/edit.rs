@@ -5,7 +5,7 @@ use crate::{
     view::{MeshId, View},
 };
 use eframe::egui::{self, Color32, FontId, Rect, Stroke, Ui, vec2};
-use forzacreator_formats::{
+use torqsmith_formats::{
     bundle::OwnedBundle,
     carbin,
     glam::{Mat4, Quat, Vec2, Vec3},
@@ -417,7 +417,7 @@ impl View {
             let result = if light {
                 Lights::parse(&data).and_then(|mut file| {
                     for (number, i) in &list {
-                        let Some(own) = file.lights.get_mut(*number) else { return Err(forzacreator_formats::Error("The file was changed by another program".into())) };
+                        let Some(own) = file.lights.get_mut(*number) else { return Err(torqsmith_formats::Error("The file was changed by another program".into())) };
                         own.placement = self.moved_light(*i, own.placement);
                         let id = own.id;
                         for other in file.lod_overrides.iter_mut().filter(|o| o.light as usize == *number || o.light == id) {
@@ -454,13 +454,13 @@ mod tests {
 
     #[test]
     fn lights_and_locators_are_saved_where_they_were_put() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-marks-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-marks-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data");
         std::fs::copy(format!("{data}/ref_fh6.modelbin"), folder.join("body.modelbin")).unwrap();
         let place = Placement { position: Vec3::new(0.5, 0.6, 2.0).extend(1.0), ..Placement::default() };
-        let light = |id| forzacreator_formats::lights::Light { id, placement: place, ..Default::default() };
-        let lod = forzacreator_formats::lights::LodOverride { lod: 1, light: 1, placement: place };
+        let light = |id| torqsmith_formats::lights::Light { id, placement: place, ..Default::default() };
+        let lod = torqsmith_formats::lights::LodOverride { lod: 1, light: 1, placement: place };
         let lights = Lights { version: 3, lights: vec![light(700), light(800)], lod_overrides: vec![lod], ..Default::default() };
         std::fs::write(folder.join("lights.bin"), lights.write().unwrap()).unwrap();
         let cells: Vec<String> = Mat4::IDENTITY.to_cols_array().iter().enumerate().map(|(i, v)| format!("value._{}{}=\"{v:.6}\"", i / 4 + 1, i % 4 + 1)).collect();
@@ -497,7 +497,7 @@ mod tests {
     /// A car of two parts with the reference car file, as an unpacked folder.
     #[test]
     fn parts_of_a_car_are_saved_where_they_were_put() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-edit-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-edit-{}", std::process::id()));
         let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data");
         std::fs::create_dir_all(folder.join("scene/exterior")).unwrap();
         std::fs::copy(format!("{data}/scene_fh6.carbin"), folder.join("car.carbin")).unwrap();

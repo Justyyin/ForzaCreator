@@ -1,6 +1,6 @@
 # Errors FAQ
 
-Every error, warning and failure ForzaCreator can show, why it happens and how to fix it. Use the search of your viewer (Ctrl+F) with the code or the first words of the message.
+Every error, warning and failure Torqsmith can show, why it happens and how to fix it. Use the search of your viewer (Ctrl+F) with the code or the first words of the message.
 
 - [App errors](#app-errors)
 - [Start and window problems](#start-and-window-problems)

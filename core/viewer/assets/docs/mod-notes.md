@@ -1,6 +1,6 @@
 # Notes for every mod
 
-ForzaCreator writes two files next to each mod by itself. They lie beside the ZIP or the car folder, not inside, so they never get into the game.
+Torqsmith writes two files next to each mod by itself. They lie beside the ZIP or the car folder, not inside, so they never get into the game.
 
 ## Update.md
 

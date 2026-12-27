@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     clipd::{Clips, Motion, SUSPENSION, Shift, id_of, label},
     glam::Vec3,
     skeld,
@@ -289,7 +289,7 @@ impl ToolPage for AnimationPage {
         let Some((car, history)) = &self.car else { return Vec::new() };
         // The recovered copy holds the animations, not the whole ZIP.
         let source = match &car.source {
-            Source::Zip(_, entry) => Source::New(forzacreator_formats::scene::file_name(entry).into()),
+            Source::Zip(_, entry) => Source::New(torqsmith_formats::scene::file_name(entry).into()),
             other => other.clone(),
         };
         kit::unsaved([(&source, history, &(|| Ok(car.clips.write())) as _)])

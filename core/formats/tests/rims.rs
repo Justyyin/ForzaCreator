@@ -1,6 +1,6 @@
 //! A made-up wheel goes through the whole Wheel Maker.
 
-use forzacreator_formats::{
+use torqsmith_formats::{
     builder::{self, Game, Object, Options, Wheel},
     bundle::{OwnedBundle, tag},
     codec::Guid,
@@ -75,7 +75,7 @@ fn stock(folder: &std::path::Path, name: &str) -> library::Info {
 
 #[test]
 fn wheels_of_any_direction_and_size_fit() {
-    for (turn, scale) in [(Quat::IDENTITY, 1.0), (Quat::from_euler(forzacreator_formats::glam::EulerRot::XYZ, 0.3, 1.2, -0.4), 100.0)] {
+    for (turn, scale) in [(Quat::IDENTITY, 1.0), (Quat::from_euler(torqsmith_formats::glam::EulerRot::XYZ, 0.3, 1.2, -0.4), 100.0)] {
         let mut model = wheel();
         for g in &mut model {
             g.positions.iter_mut().for_each(|p| *p = turn * *p * scale + Vec3::new(3.0, -2.0, 5.0));
@@ -110,7 +110,7 @@ fn one_mesh_is_split_into_its_pieces() {
 
 #[test]
 fn a_rim_is_converted_installed_and_taken_back() {
-    let folder: PathBuf = std::env::temp_dir().join(format!("forzacreator-rims-{}", std::process::id()));
+    let folder: PathBuf = std::env::temp_dir().join(format!("torqsmith-rims-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let info = stock(&folder, "BBS_Test");
     let target = library::Stock::load(&info).unwrap();

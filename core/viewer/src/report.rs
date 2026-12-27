@@ -2,7 +2,7 @@
 
 use crate::{app::Shared, store};
 use eframe::egui::{self, ColorImage};
-use forzacreator_formats::zip_write;
+use torqsmith_formats::zip_write;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -47,7 +47,7 @@ pub fn remember_crashes() {
 fn system(shared: &Shared) -> String {
     let games: Vec<&str> = shared.settings.game_paths.iter().filter(|g| !g.1.is_empty()).map(|g| g.0.as_str()).collect();
     format!(
-        "ForzaCreator {}\nSystem: {} {}\nGraphics: {}\nProcessor cores: {}\nGames set up: {}\nCreated: {} UTC\n",
+        "Torqsmith {}\nSystem: {} {}\nGraphics: {}\nProcessor cores: {}\nGames set up: {}\nCreated: {} UTC\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -59,7 +59,7 @@ fn system(shared: &Shared) -> String {
 }
 
 pub fn create(shared: &Shared, folder: &Path, picture: Option<&ColorImage>) -> Result<PathBuf, String> {
-    let parts = std::env::temp_dir().join(format!("forzacreator-report-{}", std::process::id()));
+    let parts = std::env::temp_dir().join(format!("torqsmith-report-{}", std::process::id()));
     std::fs::create_dir_all(&parts).map_err(|e| e.to_string())?;
     let mut list = Vec::new();
     let result = (|| {
@@ -81,7 +81,7 @@ pub fn create(shared: &Shared, folder: &Path, picture: Option<&ColorImage>) -> R
             image.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
             add("window.png", png.get_ref())?;
         }
-        let output = folder.join(format!("ForzaCreator bug report {}.zip", time_text()));
+        let output = folder.join(format!("Torqsmith bug report {}.zip", time_text()));
         zip_write::create(&output, &list).map_err(|e| e.to_string())?;
         Ok(output)
     })();

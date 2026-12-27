@@ -1,5 +1,5 @@
 [package]
-name = "forzacreator-livery"
+name = "torqsmith-livery"
 description = "Vinyl groups of Forza games, ported from Forza Livery Studio"
 version.workspace = true
 edition.workspace = true

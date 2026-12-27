@@ -13,7 +13,7 @@ use crate::{
 };
 use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     glam::{Vec2, Vec3},
     lamps::Set,
     neon::{self, COLORS, Colors, Neon, Shape},
@@ -1054,7 +1054,7 @@ impl NeonPage {
         let mut parts: BTreeMap<String, Vec<_>> = BTreeMap::new();
         for id in view.listed() {
             let model = &view.loaded.scene.models[view.loaded.scene.instances[id.0].model];
-            parts.entry(forzacreator_formats::scene::file_name(&model.path).to_owned()).or_default().push(id);
+            parts.entry(torqsmith_formats::scene::file_name(&model.path).to_owned()).or_default().push(id);
         }
         let mut changed = false;
         ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
@@ -1191,18 +1191,18 @@ impl ToolPage for NeonPage {
 
     #[cfg(test)]
     fn demo(&mut self, _what: &str) {
-        match std::env::var("FORZACREATOR_DEMO").as_deref() {
+        match std::env::var("TORQSMITH_DEMO").as_deref() {
             Ok("stars") => {
                 let file = |name: &str| self.path.as_ref().unwrap().with_file_name(name);
                 let (surface, logo) = (file("roof.obj"), image::open(file("logo.png")).unwrap().into_rgba8());
-                let logo = forzacreator_formats::stardots::Picture { width: logo.width() as usize, height: logo.height() as usize, rgba: logo.into_raw() };
+                let logo = torqsmith_formats::stardots::Picture { width: logo.width() as usize, height: logo.height() as usize, rgba: logo.into_raw() };
                 self.enter(Mode::Stars);
                 self.import_surface(&surface).unwrap();
                 self.stars_demo(None, Some(logo));
             }
             Ok("lamps") => {
                 self.enter(Mode::Lamps);
-                tests::with_lights(self, &std::env::temp_dir().join("forzacreator_lamps_demo"));
+                tests::with_lights(self, &std::env::temp_dir().join("torqsmith_lamps_demo"));
                 self.lamps_demo("scene/new_headlightL_a.modelbin", Vec3::new(-0.6, 0.62, 2.0));
                 self.lamps_demo("scene/new_headlightR_a.modelbin", Vec3::new(0.6, 0.62, 2.0));
             }
@@ -1223,7 +1223,7 @@ impl ToolPage for NeonPage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forzacreator_formats::{geometry::Geometry, scene::Scene};
+    use torqsmith_formats::{geometry::Geometry, scene::Scene};
     use std::path::Path;
 
     /// A box of 2 x 1 x 4 m
@@ -1247,7 +1247,7 @@ mod tests {
 
     /// Gives the car two headlights with their files in a folder.
     pub fn with_lights(page: &mut NeonPage, folder: &Path) {
-        use forzacreator_formats::{glam::Vec4, lamps, lights::*, scene::Location};
+        use torqsmith_formats::{glam::Vec4, lamps, lights::*, scene::Location};
         let preset = |id: u32, range: f32| {
             let color = [1f32; 3].iter().flat_map(|v| v.to_le_bytes()).collect();
             let number = |v: f32| v.to_le_bytes().to_vec();
@@ -1283,17 +1283,17 @@ mod tests {
         assert_eq!(page.stars_demo(Some(0), None), 600);
         let view = page.stage.view.as_ref().unwrap();
         assert!(view.quiet && view.marks.len() == 600 * 6 && view.visible().count() == 1);
-        let file = std::env::temp_dir().join("forzacreator_star_dots.obj");
+        let file = std::env::temp_dir().join("torqsmith_star_dots.obj");
         page.stars_export(&file, true).unwrap();
-        let objects = forzacreator_formats::import::load(&file).unwrap();
+        let objects = torqsmith_formats::import::load(&file).unwrap();
         assert_eq!((objects.len(), objects[1].material.as_str()), (2, "StarDots_Stars_1"));
         // An imported surface keeps its units.
         let small: Vec<Geometry> = objects[..1].iter().cloned().map(|mut g| { g.positions.iter_mut().for_each(|p| *p *= 100.0); g }).collect();
-        forzacreator_formats::obj::write_objects(&file, &small, |_| [1.0; 3]).unwrap();
+        torqsmith_formats::obj::write_objects(&file, &small, |_| [1.0; 3]).unwrap();
         page.import_surface(&file).unwrap();
         page.stars_demo(None, None);
         page.stars_export(&file, false).unwrap();
-        let top = forzacreator_formats::import::load(&file).unwrap()[0].bounds();
+        let top = torqsmith_formats::import::load(&file).unwrap()[0].bounds();
         // The box is inside out: its bottom looks up.
         assert!(top.0.y > 0.0 && top.1.y < 1.0 && top.1.x > 80.0, "{top:?}");
         page.enter(Mode::Lights);
@@ -1305,7 +1305,7 @@ mod tests {
     #[test]
     fn lamp_sets_are_written_with_the_lights() {
         let mut page = page();
-        let folder = std::env::temp_dir().join("forzacreator_lamps_test");
+        let folder = std::env::temp_dir().join("torqsmith_lamps_test");
         with_lights(&mut page, &folder);
         page.sample();
         let neon: usize = page.stage.view.as_ref().unwrap().neon.iter().map(|n| n.points().len()).sum();
@@ -1313,7 +1313,7 @@ mod tests {
         let (files, bytes, count) = written(page.stage.view.as_ref().unwrap(), 0).unwrap();
         assert_eq!(count, neon + 2);
         files.iter().zip(&bytes).for_each(|(f, b)| f.write(b).unwrap());
-        let again = forzacreator_formats::lights::Lights::parse(&std::fs::read(folder.join("Lights.bin")).unwrap()).unwrap();
+        let again = torqsmith_formats::lights::Lights::parse(&std::fs::read(folder.join("Lights.bin")).unwrap()).unwrap();
         assert_eq!((again.lights.len(), again.attachments[2].path.as_str()), (4 + neon + 2, "scene/newL.modelbin"));
         assert!(again.lights[4 + neon..].iter().all(|l| l.placement.position.x < 0.0 && l.attachment == 2));
         page.restore(false);

@@ -9,7 +9,7 @@ use crate::{
 };
 use eframe::egui::{self, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     builder::{self, Game, Object, Options, shared_radius},
     carbin::Effects,
     convert::TARGETS,
@@ -157,7 +157,7 @@ fn prepare(mut g: Geometry, s: &Settings) -> Geometry {
     let imported = g.uvs.len();
     while g.uvs.len() < 5 {
         let slot = g.uvs.len();
-        let from = forzacreator_formats::geometry::source_channel(slot, imported).unwrap_or(0);
+        let from = torqsmith_formats::geometry::source_channel(slot, imported).unwrap_or(0);
         g.uvs.push(g.uvs[from].clone());
     }
     g.uvs.truncate(5);
@@ -277,7 +277,7 @@ fn build(mut objects: Vec<Object>, s: &Settings, path: &Path) -> Result<(), Stri
     options.shared_radius = shared_radius(objects.iter().flat_map(|o| &o.geometry.positions));
     let data = builder::build(&objects, &options).and_then(|b| b.write()).map_err(|e| e.to_string())?;
     // Read back what was written before anything is replaced.
-    forzacreator_formats::model::parse(&data).map_err(|e| format!("The result cannot be read back: {e}"))?;
+    torqsmith_formats::model::parse(&data).map_err(|e| format!("The result cannot be read back: {e}"))?;
     kit::write_file(path, &data)?;
     write_effects(path, &s.effects).map_err(|e| e.to_string())
 }
@@ -652,15 +652,15 @@ mod tests {
         let page = CreatorPage::default();
         let mut settings = page.settings.clone();
         settings.flip[0] = true;
-        let folder = std::env::temp_dir().join(format!("forzacreator-creator-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-creator-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join("hood.modelbin");
         build(vec![Object::new(parts.remove(0))], &settings, &path).unwrap();
-        let model = forzacreator_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
+        let model = torqsmith_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
         let mesh = model.meshes.iter().find(|m| !m.shadow).unwrap();
         assert!((mesh.min.x + 1.0).abs() < 1e-3 && mesh.max.x.abs() < 1e-3, "{:?}", mesh.min);
         assert_eq!(mesh.uvs.len(), 5);
-        assert_eq!(forzacreator_formats::weather::check(mesh), Default::default());
+        assert_eq!(torqsmith_formats::weather::check(mesh), Default::default());
         assert_eq!(read_effects(&path), Some(settings.effects));
         assert_eq!((lod_of("hood_LOD2"), lod_of("hood")), (Some(2), None));
 
@@ -671,7 +671,7 @@ mod tests {
         let source = folder.join("grid.obj");
         std::fs::write(&source, cells).unwrap();
         quick(&source, Game::Fh5, &Recipe::default(), &path).unwrap();
-        let model = forzacreator_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
+        let model = torqsmith_formats::model::parse(&std::fs::read(&path).unwrap()).unwrap();
         let mut sizes: Vec<_> = model.meshes.iter().filter(|m| !m.shadow).map(|m| (m.lod_flags, m.indices.len() / 3)).collect();
         sizes.sort_by_key(|s| std::cmp::Reverse(s.1));
         assert_eq!((sizes.len(), sizes[0].1), (6, 1800), "{sizes:?}");

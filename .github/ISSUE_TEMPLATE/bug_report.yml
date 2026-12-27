@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping to make ForzaCreator better. One problem per report, please.
+        Thanks for helping to make Torqsmith better. One problem per report, please.
 
         **Do not attach game files.** The name of the file and the text of the error are enough.
   - type: checkboxes
@@ -111,7 +111,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: ForzaCreator version
+      label: Torqsmith version
       description: It stands at the bottom left, next to Settings.
       placeholder: 0.7.0
     validations:
@@ -143,7 +143,7 @@ body:
     attributes:
       label: Where do you see the problem?
       options:
-        - In ForzaCreator
+        - In Torqsmith
         - In the game
         - In both
         - In another program, such as Blender

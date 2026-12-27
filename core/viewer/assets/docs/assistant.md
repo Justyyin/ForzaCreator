@@ -4,7 +4,7 @@ Chat with Claude, Codex or Gemini and let them work on your mod.
 
 ## Setting up
 
-The page uses the command line program of the provider, with your own account. ForzaCreator asks for no keys and stores none.
+The page uses the command line program of the provider, with your own account. Torqsmith asks for no keys and stores none.
 
 | Provider | Install | Sign in |
 |---|---|---|
@@ -26,7 +26,7 @@ Write down what has to be done. **Run all open** works through the list, one tas
 
 ## Obsidian
 
-Choose your vault, and everything is written down as notes in its folder **ForzaCreator**: each chat with question, answer, steps and changed files, the list of tasks, and a diary of saved files. Notes are only added to, and other notes and the settings of Obsidian are never touched.
+Choose your vault, and everything is written down as notes in its folder **Torqsmith**: each chat with question, answer, steps and changed files, the list of tasks, and a diary of saved files. Notes are only added to, and other notes and the settings of Obsidian are never touched.
 
 ## Good to know
 

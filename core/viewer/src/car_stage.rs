@@ -11,7 +11,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Ui, vec2};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::glam::{Vec2, Vec3};
+use torqsmith_formats::glam::{Vec2, Vec3};
 use std::path::PathBuf;
 
 pub struct CarStage {
@@ -98,7 +98,7 @@ impl CarStage {
         let Some(view) = &mut self.stage.view else { return };
         let scene = &view.loaded.scene;
         let boxes = scene.instances.iter().filter(|i| Some(i.model) == steering).filter_map(|i| {
-            forzacreator_formats::scene::placed_bounds(scene.models[i.model].model.meshes.iter().filter(|m| !m.shadow).map(|m| (m, i.transform)))
+            torqsmith_formats::scene::placed_bounds(scene.models[i.model].model.meshes.iter().filter(|m| !m.shadow).map(|m| (m, i.transform)))
         });
         let wheel = boxes.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).map(|b| (b.0 + b.1) / 2.0);
         let whole = view.bounds().map(|b| (b.0 + b.1) / 2.0 + Vec3::Y * (b.1.y - b.0.y) * 0.15);

@@ -5,7 +5,7 @@ use crate::{
     view::{MeshId, View},
 };
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
-use forzacreator_formats::{glam::Vec2, model::Mesh};
+use torqsmith_formats::{glam::Vec2, model::Mesh};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]

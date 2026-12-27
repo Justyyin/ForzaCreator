@@ -91,4 +91,4 @@ The page tells you what needs a second look before you convert: no target rim ye
 
 ## Rims of both games
 
-The list shows all rims of Forza Horizon 6 by name. With the game folder in the settings they come with pictures, open in 3D and can be replaced or edited. **Forza Horizon 5** lists the rims in the folder of that game. The pencil turns one into a new wheel for Forza Horizon 6; choose the rim it should replace if there is none of the same name. ForzaCreator contains no rim models itself.
+The list shows all rims of Forza Horizon 6 by name. With the game folder in the settings they come with pictures, open in 3D and can be replaced or edited. **Forza Horizon 5** lists the rims in the folder of that game. The pencil turns one into a new wheel for Forza Horizon 6; choose the rim it should replace if there is none of the same name. Torqsmith contains no rim models itself.

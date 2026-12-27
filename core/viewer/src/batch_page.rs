@@ -11,7 +11,7 @@ use crate::{
 };
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{builder::Game, codec::Guid, convert::TARGETS, export, import, texture::Texture, zip_write};
+use torqsmith_formats::{builder::Game, codec::Guid, convert::TARGETS, export, import, texture::Texture, zip_write};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -293,7 +293,7 @@ impl BatchPage {
                 if ui.radio(o.format.is_none(), "By the name: normal maps BC5, others BC7").clicked() {
                     o.format = None;
                 }
-                for (plain, _, name, use_for) in forzacreator_formats::texture_write::FORMATS {
+                for (plain, _, name, use_for) in torqsmith_formats::texture_write::FORMATS {
                     if ui.radio(o.format == Some(plain), format!("{name}: {use_for}")).clicked() {
                         o.format = Some(plain);
                     }
@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn many_files_are_converted_and_broken_ones_reported() {
-        let folder = std::env::temp_dir().join(format!("forzacreator-batch-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("torqsmith-batch-{}", std::process::id()));
         let (input, output) = (folder.join("in"), folder.join("out"));
         std::fs::create_dir_all(input.join("sub")).unwrap();
         let picture = image::RgbImage::from_fn(16, 16, |x, y| image::Rgb([(x * 16) as u8, (y * 16) as u8, 90]));

@@ -23,7 +23,7 @@ use eframe::{
     egui_wgpu, wgpu,
 };
 use egui_phosphor::regular as icon;
-use forzacreator_formats::{
+use torqsmith_formats::{
     export,
     glam::{Mat4, Vec2, Vec3},
     obj,
@@ -59,6 +59,7 @@ struct Tab {
 }
 
 pub struct ViewerPage {
+    page: Page,
     gpu: egui_wgpu::RenderState,
     renderer: Renderer,
     pictures: Vec<egui::TextureId>,
@@ -184,8 +185,10 @@ enum Closing {
 }
 
 impl ViewerPage {
-    pub fn new(gpu: egui_wgpu::RenderState) -> Self {
+    /// `page` is the page of the menu it belongs to.
+    pub fn new(gpu: egui_wgpu::RenderState, page: Page) -> Self {
         Self {
+            page,
             renderer: Renderer::new(&gpu.device, &gpu.queue),
             gpu,
             pictures: Vec::new(),
@@ -457,16 +460,16 @@ impl ViewerPage {
     }
 
     fn pick_file(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        let dialog = rfd::FileDialog::new().add_filter("Forza", &["zip", "modelbin", "fbx", "obj", "glb", "gltf", "clipd", "skeld", "gr2", "gsf"]).add_filter("All files", &["*"]);
+        let dialog = rfd::FileDialog::new().add_filter(self.page.tool().title, crate::data::viewer_files(self.page)).add_filter("All files", &["*"]);
         if let Some(file) = dialog.pick_file() {
-            shared.remember(&file, Page::Viewer);
+            shared.remember(&file, self.page);
             self.open(ctx, file);
         }
     }
 
     fn pick_folder(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-            shared.remember(&folder, Page::Viewer);
+            shared.remember(&folder, self.page);
             self.open(ctx, folder);
         }
     }
@@ -941,20 +944,20 @@ impl ViewerPage {
         }
     }
 
-    /// For pictures: a crash or an animation, as FORZACREATOR_DEMO asks for.
+    /// For pictures: a crash or an animation, as TORQSMITH_DEMO asks for.
     #[cfg(test)]
     pub fn demo(&mut self) {
-        use forzacreator_formats::{
+        use torqsmith_formats::{
             animation::{Clip, Curve, Track},
             glam::{Mat4, Quat},
             model::Bone,
         };
-        let what = std::env::var("FORZACREATOR_DEMO").unwrap_or_default();
+        let what = std::env::var("TORQSMITH_DEMO").unwrap_or_default();
         if what == "split" {
             (self.split, self.redraw) = (Split::Sides, true);
         }
         if what == "files" {
-            let other = PathBuf::from(std::env::var("FORZACREATOR_OTHER").unwrap());
+            let other = PathBuf::from(std::env::var("TORQSMITH_OTHER").unwrap());
             let view = View::new(loader::load(&other, &|_| {}).unwrap(), self.options.clone());
             self.tabs.push(Tab { watch: Watch::new(&other), path: other, view, tree: Node::default(), open_nodes: HashSet::new(), motion: MotionPanel::default() });
             (self.split, self.redraw, self.compare.open) = (Split::Files, true, true);
@@ -963,11 +966,11 @@ impl ViewerPage {
             (self.options.lights, self.options.locators, self.tool) = (true, true, Some(Tool::Move));
             self.tabs[self.active].view.mark = Some(crate::edit::Target::Locator(0));
         }
-        if let Ok(scene) = std::env::var("FORZACREATOR_SCENE") {
+        if let Ok(scene) = std::env::var("TORQSMITH_SCENE") {
             self.options.choose_scene(SCENES.iter().position(|s| s.0 == scene).unwrap());
         }
         let Some(tab) = self.tabs.get_mut(self.active) else { return };
-        let camera = std::env::var("FORZACREATOR_CAMERA").unwrap_or_default();
+        let camera = std::env::var("TORQSMITH_CAMERA").unwrap_or_default();
         if let [yaw, pitch, distance, x, y, z] = camera.split(',').filter_map(|v| v.parse::<f32>().ok()).collect::<Vec<_>>()[..] {
             let c = &mut tab.view.camera;
             (c.yaw, c.pitch, c.distance, c.target) = (yaw.to_radians(), pitch.to_radians(), distance, Vec3::new(x, y, z));
@@ -999,7 +1002,7 @@ impl ViewerPage {
         } else if what == "clip" {
             let (_, clip) = tab.view.loaded.scene.animations().into_iter().find(|a| a.0.ends_with("clipd")).unwrap();
             tab.motion.open_own(&mut tab.view, &crate::kit::Source::from(&clip)).unwrap();
-            let pick = std::env::var("FORZACREATOR_CLIP").unwrap_or_default();
+            let pick = std::env::var("TORQSMITH_CLIP").unwrap_or_default();
             let (clip, time) = pick.split_once(',').map_or((4, 0.9), |(c, t)| (c.parse().unwrap(), t.parse().unwrap()));
             tab.motion.show_at(&mut tab.view, clip, time);
             (self.settings_tab, self.options.skeleton) = (SettingsTab::Animation, true);
@@ -1891,7 +1894,7 @@ const SHADINGS: [(Shading, &str); 4] = [
 ];
 
 /// Position, scale and rotation with a button that takes them back
-fn edit_fields(ui: &mut Ui, edit: &mut forzacreator_formats::transform::Edit, size: bool) {
+fn edit_fields(ui: &mut Ui, edit: &mut torqsmith_formats::transform::Edit, size: bool) {
     let secondary = palette(ui).secondary;
     for (label, value, speed) in
         [("Position", &mut edit.position, 0.002), ("Scale", &mut edit.scale, 0.005), ("Rotation (Degrees)", &mut edit.rotation, 0.5)]
@@ -1913,7 +1916,7 @@ fn edit_fields(ui: &mut Ui, edit: &mut forzacreator_formats::transform::Edit, si
     }
     ui.add_enabled_ui(!edit.is_empty(), |ui| {
         if theme::button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Reset Transformations", Kind::Standard).clicked() {
-            *edit = forzacreator_formats::transform::Edit::at(edit.pivot);
+            *edit = torqsmith_formats::transform::Edit::at(edit.pivot);
         }
     });
 }
@@ -2185,12 +2188,12 @@ fn inside(points: &[egui::Pos2], p: egui::Pos2) -> bool {
 }
 
 /// Every texture of a surface, with a note where the game's own file is missing.
-fn texture_list(view: &View, look: &forzacreator_formats::material::Look) -> String {
+fn texture_list(view: &View, look: &torqsmith_formats::material::Look) -> String {
     let [normal, surface, alpha, glow] = look.maps.textures();
     let all = [("Color", look.diffuse_texture.as_ref()), ("Relief", normal), ("Roughness", surface), ("Alpha", alpha), ("Glow", glow)];
     let line = |(kind, path): (&str, &String)| {
         let there = view.loaded.textures.contains_key(&path.to_lowercase());
-        format!("{kind}: {}{}", forzacreator_formats::scene::file_name(&path.replace('\\', "/")), if there { "" } else { " (only in the game)" })
+        format!("{kind}: {}{}", torqsmith_formats::scene::file_name(&path.replace('\\', "/")), if there { "" } else { " (only in the game)" })
     };
     all.into_iter().filter_map(|(kind, path)| Some(line((kind, path?)))).collect::<Vec<_>>().join("\n")
 }
