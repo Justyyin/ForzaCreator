@@ -3,7 +3,7 @@
 <p align="center"><b>English</b> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a></p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/version-0.9.0-0a84ff?style=flat-square" alt="version 0.9.0">
+<img src="https://img.shields.io/badge/version-0.10.0-0a84ff?style=flat-square" alt="version 0.10.0">
 <img src="https://img.shields.io/badge/macOS-12%2B-48484c?style=flat-square&logo=apple&logoColor=white" alt="macOS 12%2B">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-48484c?style=flat-square" alt="Windows 10 and 11">
 <img src="https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-48484c?style=flat-square&logo=linux&logoColor=white" alt="Linux x86__64 %7C ARM64">
@@ -26,10 +26,10 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 
 | Start | Other games | Forza | Details |
 | :-- | :-- | :-- | :-- |
-| [Supported games](#supported-games) | [Overview](#mods-for-other-games) | [Forza Mods](#forza-mods) · [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
-| [New in 0.9.0](#new-in-090) | [Car studios](#car-studios) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
+| [Supported games](#supported-games) | [Overview](#mods-for-other-games) | [Forza Mods](#forza-mods) · [Game Tuner](#game-tuner) · [Projects and notes](#projects-and-notes) | [Games and files](#games-and-files) |
+| [New in 0.10.0](#new-in-0100) | [Car studios](#car-studios) | [3D Viewer](#3d-viewer) | [Your files are safe](#your-files-are-safe) |
 | [Install](#install) | [From Forza to other games](#from-forza-to-other-games) | [Light Editor](#light-editor) · [Lamps and paints](#lamps-displays-and-paints) | [Shortcuts and command line](#shortcuts-and-command-line) |
-| [Your first mod](#your-first-mod) | [Mods pages](#mods-pages) | [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Known limits](#known-limits) |
+| [Your first mod](#your-first-mod) | [Mods pages](#mods-pages) · [New tools](#new-tools-for-all-games) | [Livery](#livery) · [Wheel Maker](#wheel-maker) | [Known limits](#known-limits) |
 | [Questions](#questions) | [Every game in detail](#every-game-in-detail) | [Assistant](#assistant) · [Car database](#car-database-and-saves) · [All tools](#all-tools) | [For developers](#for-developers) · [Credits](#credits-and-licenses) |
 
 ## Supported games
@@ -37,10 +37,10 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 | Game | 3D viewer | Car studio | Car from Forza | Also |
 | :-- | :-- | :-- | :-- | :-- |
 | **Forza Horizon** 2 to 6, **Forza Motorsport** 5, 6, 7, 2023 | yes | yes | yes | all Forza tools below |
-| **GTA 6** | yes | yes | yes | archives, vehicles, characters, scripts, mod manager |
+| **GTA 6** | yes | yes | yes | archives, vehicles, characters, clothes, movements, sounds, scripts, mod manager |
 | **GTA 5 and FiveM** | yes | yes | yes | textures, handling, finished FiveM resources |
 | **GTA 4** (PC) | yes | yes | yes | archives, textures, handling |
-| **GTA San Andreas and MTA** | yes | yes | yes | characters, archives, textures, handling, MTA resources, mod manager |
+| **GTA San Andreas and MTA** | yes | yes | yes | characters, animations, maps, archives, textures, handling, MTA resources, mod manager |
 | **Assetto Corsa** | yes | yes | yes | cars, skins, tracks, suits, apps, weathers |
 | **Assetto Corsa Rally** | no | liveries only | no | the game takes no new cars yet |
 | **Assetto Corsa EVO** | yes | yes | needs the SDK | packages open, change and pack |
@@ -52,17 +52,23 @@ It shows cars in 3D, paints them, puts your own pictures, rims, headlights and n
 | **DayZ** | yes | yes | standing object | looks, clothes, objects, scripts |
 | **Cyberpunk 2077** | yes | yes | prepared | tweaks, scripts, console mods, clothes |
 
-## New in 0.9.0
+## New in 0.10.0
 
 | | |
 | :-- | :-- |
-| **Windows** | The same app with the same look for Windows 10 and 11. |
-| **Forza Mods** | A page for every kind of Forza mod with steps and tools, and a comparison of a finished mod with the original. |
-| **GTA 6 Car Studio** | Paint any car, give it a livery and build the mod from it. |
-| **San Andreas** | Neon and an engine sound that follows the turns for the plain game, a character browser with new skins, and a mod manager for the game and for MTA servers. |
-| **Clearer menu** | Sections for Forza, Grand Theft Auto, more games and tools for all, with fewer entries on the first level. |
+| **Game Tuner** | Effects, cameras, lamps, menus and sounds of your own game files with sliders, before and after in 3D. |
+| **Mod Maker** | More than 50 kinds of mods from a form, for twelve games. |
+| **Map Maker** | Place objects from above and save the map for seven games. |
+| **Characters and motion** | Own persons for Forza Horizon 6, animations for San Andreas, and clothes, movements and sounds for GTA 6. |
+| **Menu Creator** | Own start menus, menus while playing and loading screens. |
+| **Plate Designer** | Own license plates with pressed letters, on one car or many. |
+| **Telemetry & Setup** | Live data, recordings with advice and a setup calculator. |
+| **Graphics Files** | Versions of the libraries for upscaling and frame generation, change and put back. |
+| **Upgrade IDs made easy** | Names such as Stock and Level 3 to tick instead of numbers to type. |
 
-New to Torqsmith? Version 0.8.0 brought fifteen more games, car studios, the car converter and the 3D viewer for all of them. **Coming from ForzaCreator 0.7.0 or older:** download this version once by hand, the old app does not find it under the new name. Settings and backups are taken over.
+The pages for all games are in [New tools for all games](#new-tools-for-all-games), those for Forza in [Game Tuner](#game-tuner).
+
+**Coming from ForzaCreator 0.7.0 or older:** download this version once by hand, the old app does not find it under the new name. Settings and backups are taken over.
 
 The full list is in the [change log](core/viewer/assets/docs/changelogs.md).
 
@@ -197,6 +203,27 @@ One page for each game: templates, a converted car, models, characters, clothes 
 
 It opens `.kn5`, `.dae`, `.pim`, `.p3d`, `.smd`, Bedrock geometry, `.yft`, `.ydr`, `.ydd`, `.wft`, `.wdr`, `.wdd`, `.dff`, `.col`, `.glb`, `.fbx` and `.obj`.
 
+### New tools for all games
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/mod-maker.png" alt="Mod Maker"><br><b>Mod Maker</b><br>Choose a game and a kind of mod, fill in the form, and save a finished mod with its files and the steps to install it</td>
+<td width="50%" valign="top"><img src="docs/pictures/map-maker.png" alt="Map Maker"><br><b>Map Maker</b><br>Place, turn and copy objects, in rows, curves and rings</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/menu-creator.png" alt="Menu Creator"><br><b>Menu Creator</b><br>Colors, letters, entries and order of your own menu, shown while you change it</td>
+<td width="50%" valign="top"><img src="docs/pictures/sa-animations.png" alt="San Andreas Animations"><br><b>San Andreas Animations</b><br>Cut and change animations, or make them from .glb and .fbx, for the game and MTA</td>
+</tr>
+</table>
+
+| Page | Games |
+| :-- | :-- |
+| **Mod Maker** | FiveM, MTA, San Andreas, GTA 4, Assetto Corsa, BeamNG.drive, ETS 2 and ATS, Minecraft, Garry's Mod, Arma 3, DayZ, Cyberpunk 2077. Weapons, clothes, tattoos, people, emotes, sirens, radio, freight, servers, loot, enchantments, missions, game modes and more |
+| **Map Maker** | Saves for seven games and opens maps of MTA, San Andreas, GTA 5 and DayZ |
+| **GTA 6 Clothes, Motion & Sounds** | Other clothes and colors for the people of the game, own movements from .glb and .fbx, and own or louder and quieter recordings, all in one mod |
+| **Game Tuner** | Weather, view, physics, sounds and other values from the files of each game |
+| **Graphics Files** | Any game that carries these libraries. Torqsmith contains none of them; you choose the file |
+
 ### Every game in detail
 
 <details>
@@ -283,6 +310,31 @@ Tweaks, scripts, console mods, clothes, versions of weapons, and the parts and r
 The start for everything around Forza: 21 kinds of mods, each with its steps and the tools for it. A finished mod can be opened here too. Next to the original car you see which files are new, changed or missing, the check names problems with a solution, and both go into `Update.md` and `Error.md`.
 
 ![Files of a mod compared with the original](docs/pictures/forza-mods-files.png)
+
+## Game Tuner
+
+![Game Tuner with rain before and after](docs/pictures/game-tuner.png)
+
+Finds Forza Horizon 6 on your computer, opens the files that can be changed, and gives every effect a slider with an explanation. Both pictures move while you change something: on the left as the game has it, on the right with your values. They are a sketch of the change, not the picture of the game. A car of your own game can stand in them.
+
+- **Effects:** rain, snow, smoke, dirt, water, fire, fog, and how long water stays on the car
+- **Cameras, lamps, sky, menus and start videos**, blinkers with an own rhythm and an emergency brake light
+- **Sounds:** turbo, whine, misfires, gearbox and others louder, quieter or silent
+- **Into the game:** the changes go into the folder `mediapc`. If it is missing, it is made. One press takes them out again
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/game-tuner-lamps.png" alt="Lamps"><br><b>Lamps</b><br>Emergency brake light and warning lights, for all cars at once</td>
+<td width="50%" valign="top"><img src="docs/pictures/plate-designer.png" alt="Plate Designer"><br><b>Plate Designer</b><br>Own plates with pressed letters. Tick the cars that get them</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/pictures/forza-characters.png" alt="Forza Characters"><br><b>Forza Characters</b><br>Your own person from a .glb as a driver or an outfit, here with a simple test figure</td>
+<td width="50%" valign="top"><img src="docs/pictures/telemetry.png" alt="Telemetry & Setup"><br><b>Telemetry & Setup</b><br>Live data of the game, recordings with advice, and a setup calculator</td>
+</tr>
+</table>
+
+> [!WARNING]
+> Forza does not allow changed game files: its [code of conduct](https://support.forza.net/hc/en-us/articles/360035563914-Forza-Code-of-Conduct) names them, and its protection warns and suspends accounts. Use this at your own risk and not online. Torqsmith only changes files. It does not reach into the running game.
 
 ## Projects and notes
 
@@ -497,6 +549,8 @@ torqsmith --extract FOLDER FILE.zip      unpack a car archive
 > This is a beta. What has not been tested is written here openly.
 
 - **Other games:** nothing has been tried inside GTA, Assetto Corsa, BeamNG.drive, ETS 2, ATS, Minecraft, Garry's Mod, Arma 3, DayZ or Cyberpunk 2077 yet. Values for driving are converted by experience and need tuning.
+- **New in 0.10.0:** the Game Tuner, Forza Characters, the Mod Maker, the Map Maker, the animations and the GTA 6 page for clothes, movements and sounds have not been tried inside the games. The GTA 6 page has not been run with a copy of the game at all. Forza Characters has not been checked against a character file of the game.
+- Maps of GTA 5 open and save as text (`.ymap.xml`), not as binary `.ymap`. Animations for GTA 5 (`.ycd`), maps for GTA 4 and archives for Cyberpunk 2077 cannot be written yet.
 - Engine sounds are simple loops made by the app, not recordings.
 
 - Tested with one complete car mod of Forza Horizon 6 and with files the original C# program made for nine games, not yet with a wide range of real game files.

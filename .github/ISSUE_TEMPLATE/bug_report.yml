@@ -191,7 +191,7 @@ body:
     attributes:
       label: Torqsmith version
       description: It stands at the bottom left, next to Settings.
-      placeholder: 0.9.0
+      placeholder: 0.10.0
     validations:
       required: true
   - type: dropdown

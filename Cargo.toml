@@ -4,7 +4,7 @@ members = ["core/acl", "core/formats", "core/gamedb", "core/gta6", "core/livery"
 default-members = ["core/acl", "core/formats", "core/gamedb", "core/gta6", "core/livery", "core/viewer"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 

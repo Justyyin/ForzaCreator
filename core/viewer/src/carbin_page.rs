@@ -19,6 +19,7 @@ use torqsmith_formats::{
     codec::Guid,
 };
 use std::{collections::BTreeMap, path::PathBuf};
+use torqsmith_gamedb::upgrades::UpgradeId;
 
 /// Which list a part is in.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -72,6 +73,29 @@ pub struct CarbinPage {
     auto: Option<Auto>,
     /// Folder chosen for all remaining models of one selection
     folder: Option<String>,
+    /// Upgrades of the chosen part in the game's database: car, type and state they were read for
+    known: Option<((u32, u32, u64), Vec<UpgradeId>)>,
+}
+
+/// What an upgrade is called, for people
+fn upgrade_label(part: &UpgradablePart, i: usize) -> String {
+    let u = &part.upgrades[i];
+    let same = |o: &Upgrade| o.is_stock == u.is_stock && o.level == u.level && o.car_body_id == u.car_body_id;
+    let name = if u.is_stock { "Stock".to_owned() } else { format!("Level {}", u.level) };
+    let bodies = part.upgrades.iter().any(|o| o.car_body_id != u.car_body_id) && u.car_body_id != 0;
+    let body = if bodies { format!("  ·  body {}", u.car_body_id) } else { String::new() };
+    let twins = part.upgrades.iter().filter(|o| same(o)).count();
+    let number = if twins > 1 { format!(" ({})", part.upgrades[..=i].iter().filter(|o| same(o)).count()) } else { String::new() };
+    format!("{name}{number}{body}")
+}
+
+/// Names of all upgrades a model is shown with
+fn used_by(part: &UpgradablePart, ids: &[i32]) -> String {
+    if ids.is_empty() {
+        return "Never shown: belongs to no upgrade".into();
+    }
+    let names: Vec<String> = ids.iter().map(|id| part.upgrades.iter().position(|u| u.id == *id).map_or(format!("unknown ID {id}"), |i| upgrade_label(part, i))).collect();
+    format!("Shown with: {}", names.join(", "))
 }
 
 // ---------------------------------------------------------------- one view on both lists
@@ -260,6 +284,12 @@ impl ToolPage for CarbinPage {
         {
             file.view = View::Parts(List::Standard);
         }
+        if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("ids")
+            && let Some(file) = self.files.first_mut()
+        {
+            file.view = View::Parts(List::Upgrades);
+            file.part[1] = file.scene.upgradable.iter().position(|p| part_name(p.kind) == "FrontBumper").unwrap_or(0);
+        }
         if std::env::var("TORQSMITH_DEMO").as_deref() == Ok("auto") {
             self.auto = Some(Auto::demo(std::env::var("TORQSMITH_AUTO").unwrap().into()));
         }
@@ -388,7 +418,7 @@ fn bounds(ui: &mut Ui, title: &str, b: &mut Bounds) -> bool {
 
 fn type_combo(ui: &mut Ui, kind: &mut u32) -> bool {
     let before = *kind;
-    egui::ComboBox::from_id_salt("part-type").width(200.0).selected_text(part_name(*kind)).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt("part-type").width(ui.available_width().clamp(90.0, 200.0)).selected_text(part_name(*kind)).show_ui(ui, |ui| {
         for (i, name) in PART_TYPES.iter().enumerate() {
             ui.selectable_value(kind, i as u32, *name);
         }
@@ -551,7 +581,7 @@ impl CarbinPage {
 
     fn parts(&mut self, ui: &mut Ui, shared: &mut Shared, list: List) {
         kit::columns(ui, &[1.0, 1.4, 2.0], |ui, i| match i {
-            0 => self.part_list(ui, list),
+            0 => self.part_list(ui, shared, list),
             1 => self.model_list(ui, shared, list),
             _ => {
                 let Some(file) = self.files.get_mut(self.active) else { return };
@@ -577,7 +607,7 @@ impl CarbinPage {
         });
     }
 
-    fn part_list(&mut self, ui: &mut Ui, list: List) {
+    fn part_list(&mut self, ui: &mut Ui, shared: &mut Shared, list: List) {
         let Some(file) = self.files.get_mut(self.active) else { return };
         let l = list as usize;
         let s = &mut file.scene;
@@ -664,7 +694,15 @@ impl CarbinPage {
                     change = Some(format!("bounds{p}"));
                 }
             } else {
-                upgrades(ui, &mut s.upgradable[p], &mut file.upgrade, &mut change);
+                let (car, kind) = (s.ordinal, s.upgradable[p].kind);
+                let key = (car, kind, shared.shop.version());
+                if self.known.as_ref().is_none_or(|k| k.0 != key) {
+                    let ids = shared.shop.database.as_ref().and_then(|d| d.upgrade_ids(i64::from(car), part_name(kind)).ok());
+                    self.known = Some((key, ids.unwrap_or_default()));
+                }
+                let known = self.known.as_ref().map_or(&[][..], |k| &k.1);
+                from_game(ui, shared, car, &mut s.upgradable[p], known, &mut change);
+                upgrades(ui, car, &mut s.upgradable[p], &mut file.upgrade, &mut change);
             }
         });
         if let Some(key) = change {
@@ -727,10 +765,14 @@ impl CarbinPage {
         let term = file.search[l].trim().to_lowercase();
         let all = models(&file.scene, list, part);
         let shown: Vec<usize> = (0..all.len()).filter(|&i| all[i].path.to_lowercase().contains(&term)).collect();
-        let height = if list == List::Upgrades { ui.available_height() - 190.0 } else { ui.available_height() };
+        let height = if list == List::Upgrades { ui.available_height() * 0.5 } else { ui.available_height() };
         ScrollArea::vertical().id_salt("models").max_height(height.max(80.0)).auto_shrink(false).show_rows(ui, 42.0, shown.len(), |ui, rows| {
             for &i in &shown[rows] {
-                if kit::list_row(ui, selected == i, all[i].file_name(), &all[i].path).on_hover_text(&all[i].path).clicked() {
+                let detail = match file.scene.upgradable.get(part).and_then(|p| p.models.get(i).map(|m| used_by(p, &m.upgrade_ids))) {
+                    Some(text) if list == List::Upgrades => text,
+                    _ => all[i].path.clone(),
+                };
+                if kit::list_row(ui, selected == i, all[i].file_name(), &detail).on_hover_text(&all[i].path).clicked() {
                     file.model[l] = i;
                 }
             }
@@ -739,35 +781,52 @@ impl CarbinPage {
             theme::line(ui);
             let mut key = None;
             ui.horizontal_wrapped(|ui| {
-                ui.label(strong("Upgrade IDs", 14.0));
+                ui.label(strong("Shown with these upgrades", 14.0));
                 let button = |ui: &mut Ui, symbol: &str, hint: &str| {
                     theme::button(ui, symbol, "", Kind::Ghost).on_hover_text(hint).clicked()
                 };
-                if button(ui, icon::PLUS, "Add Upgrade ID")
+                if button(ui, icon::PLUS, "Add an ID that is not in the list")
                     && let Some(ids) = ids_mut(&mut file.scene, part, selected)
                 {
                     ids.push(0);
                     change = true;
                 }
-                if button(ui, icon::LIST_PLUS, "Add ID to All Models") {
+                if button(ui, icon::LIST_PLUS, "Show all models of this part with an upgrade") {
                     question = Some(Question::UpgradeId { id: 0, remove: false });
                 }
-                if button(ui, icon::LIST_DASHES, "Remove ID from All Models") {
+                if button(ui, icon::LIST_DASHES, "Take an upgrade away from all models of this part") {
                     question = Some(Question::UpgradeId { id: 0, remove: true });
                 }
             });
             ScrollArea::vertical().id_salt("ids").auto_shrink(false).show(ui, |ui| {
+                let entries: Vec<(i32, String)> = file.scene.upgradable.get(part).map(|p| (0..p.upgrades.len()).map(|i| (p.upgrades[i].id, upgrade_label(p, i))).collect()).unwrap_or_default();
                 let Some(ids) = ids_mut(&mut file.scene, part, selected) else {
-                    kit::label(ui, "This file version stores the model inside one upgrade.");
+                    kit::label(ui, if exists { "This file version stores the model inside one upgrade." } else { "Choose a model above." });
                     return;
                 };
+                theme::caption(ui, "Tick every upgrade of the shop with which the game shows this model.", 11.0);
+                for (id, name) in &entries {
+                    let mut on = ids.contains(id);
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut on, name).changed() {
+                            if on { ids.push(*id) } else { ids.retain(|i| i != id) }
+                            change = true;
+                        }
+                        copy_id(ui, *id);
+                    });
+                }
+                if entries.is_empty() {
+                    theme::caption(ui, "This part has no upgrades yet. Add one on the left, or read them from the game's database there.", 12.0);
+                }
                 let mut gone = None;
-                for (i, id) in ids.iter_mut().enumerate() {
+                // Only IDs without an upgrade are left as numbers.
+                for (i, id) in ids.iter_mut().enumerate().filter(|(_, id)| !entries.iter().any(|e| e.0 == **id)) {
                     ui.push_id(i, |ui| {
                         ui.horizontal(|ui| {
                             if kit::integer(ui, id, 140.0) {
                                 key = Some(format!("id{part}.{selected}.{i}"));
                             }
+                            ui.colored_label(egui::Color32::from_rgb(232, 100, 88), "No such upgrade").on_hover_text("The part on the left has no upgrade with this ID, so the game never shows the model with it");
                             if theme::button(ui, icon::TRASH, "", Kind::Ghost).on_hover_text("Remove Selected").clicked() {
                                 gone = Some(i);
                             }
@@ -980,13 +1039,20 @@ impl CarbinPage {
             }
             Question::UpgradeId { id, remove } => {
                 let (title, button) = if *remove {
-                    ("Remove Upgrade ID from All Models", "Remove")
+                    ("Take an Upgrade away from All Models", "Remove")
                 } else {
-                    ("Add Upgrade ID to All Models", "Add")
+                    ("Show All Models with an Upgrade", "Add")
                 };
                 kit::dialog(&ctx, title, button, true, |ui| {
                     let verb = if *remove { "remove from" } else { "add to" };
-                    ui.label(format!("Enter an upgrade ID to {verb} all models of this part."));
+                    ui.label(format!("Choose the upgrade to {verb} all models of this part."));
+                    if let Some(part) = file.and_then(|f| f.scene.upgradable.get(f.part[1])) {
+                        for (i, u) in part.upgrades.iter().enumerate() {
+                            if kit::list_row(ui, *id == u.id, &upgrade_label(part, i), &format!("ID {}", u.id)).clicked() {
+                                *id = u.id;
+                            }
+                        }
+                    }
                     kit::row(ui, 100.0, "Upgrade ID", |ui| kit::integer(ui, id, 160.0));
                 })
             }
@@ -1042,7 +1108,7 @@ impl CarbinPage {
                     let before = model.upgrade_ids.len();
                     if remove {
                         model.upgrade_ids.retain(|i| *i != id);
-                    } else {
+                    } else if !model.upgrade_ids.contains(&id) {
                         model.upgrade_ids.push(id);
                     }
                     count += usize::from(model.upgrade_ids.len() != before);
@@ -1070,13 +1136,74 @@ impl CarbinPage {
     }
 }
 
-fn upgrades(ui: &mut Ui, part: &mut UpgradablePart, selected: &mut usize, change: &mut Option<String>) {
+/// An ID that is copied with a click
+fn copy_id(ui: &mut Ui, id: i32) {
+    if ui.small_button(format!("ID {id}")).on_hover_text("Copy this upgrade ID").clicked() {
+        ui.ctx().copy_text(id.to_string());
+    }
+}
+
+/// Adds upgrades of the game's database that the part does not have yet, and gives the others their level and body.
+fn take_from_game(part: &mut UpgradablePart, known: &[UpgradeId]) -> usize {
+    let mut count = 0;
+    let version = if part.version >= 3 { 3 } else { 2 };
+    for k in known {
+        let (Ok(id), Ok(level)) = (i32::try_from(k.id), u8::try_from(k.level)) else { continue };
+        if part.upgrades.iter().any(|u| u.id == id) {
+            continue;
+        }
+        let bounds = part.upgrades.iter().find(|u| u.is_stock).map(|u| u.bounds.clone()).unwrap_or_default();
+        part.upgrades.push(Upgrade { version, level, is_stock: k.stock, id, car_body_id: k.body as i32, parent_is_stock: true, bounds, ..Upgrade::default() });
+        count += 1;
+    }
+    count
+}
+
+/// The upgrades the game itself has for this part, with their IDs
+fn from_game(ui: &mut Ui, shared: &mut Shared, car: u32, part: &mut UpgradablePart, known: &[UpgradeId], change: &mut Option<String>) {
+    ui.label(strong("Upgrade IDs of the game", 14.0));
+    if shared.shop.database.is_none() {
+        theme::caption(ui, "Open the decrypted database of the game once, and every ID of this car is listed here.", 11.0);
+        if theme::button(ui, icon::DATABASE, "Open database", Kind::Standard).clicked()
+            && let Some(path) = kit::pick("Database of the game", &["sqlite", "slt", "db"])
+        {
+            match torqsmith_gamedb::Database::open(&path) {
+                Ok(db) => shared.shop.replace(db),
+                Err(e) => shared.error(e.to_string()),
+            }
+        }
+        theme::caption(ui, format!("Without it: IDs of this car start with {car}. Stock is mostly {}, then it counts up.", i64::from(car) * 1000), 11.0);
+        return;
+    }
+    if known.is_empty() {
+        theme::caption(ui, format!("The database has no upgrades of this type for car {car}. Add a place on the page Car Editor under Body parts."), 11.0);
+        return;
+    }
+    for k in known {
+        let here = part.upgrades.iter().any(|u| i64::from(u.id) == k.id);
+        let name = if k.stock { "Stock".to_owned() } else { format!("Level {}", k.level) };
+        ui.horizontal(|ui| {
+            ui.label(if here { icon::CHECK } else { icon::CIRCLE_DASHED }).on_hover_text(if here { "In this carbin" } else { "Not in this carbin yet" });
+            let more = if k.body > 0 && k.body != i64::from(car) * 1000 { "  ·  widebody" } else { "" };
+            ui.label(format!("{name}{more}")).on_hover_text(k.price.map_or(String::new(), |p| format!("{p} credits, body {}", k.body)));
+            copy_id(ui, k.id as i32);
+        });
+    }
+    let missing = known.iter().filter(|k| !part.upgrades.iter().any(|u| i64::from(u.id) == k.id)).count();
+    if missing > 0 && theme::button(ui, icon::DOWNLOAD_SIMPLE, &format!("Add the {missing} missing"), Kind::Standard).clicked() {
+        take_from_game(part, known);
+        *change = Some(String::new());
+    }
+}
+
+fn upgrades(ui: &mut Ui, car: u32, part: &mut UpgradablePart, selected: &mut usize, change: &mut Option<String>) {
     ui.horizontal(|ui| {
         ui.label(strong("Upgrade Levels", 14.0));
         if theme::button(ui, icon::PLUS, "", Kind::Ghost).on_hover_text("Add a new upgrade entry").clicked() {
             let n = part.upgrades.len();
             let version = if part.version >= 3 { 3 } else { 2 };
-            let id = part.upgrades.iter().map(|u| u.id).max().map_or(0, |i| i.saturating_add(1));
+            // The game counts the upgrades of a car from its number on.
+            let id = part.upgrades.iter().map(|u| u.id).max().map_or(i32::try_from(i64::from(car) * 1000).unwrap_or(0), |i| i.saturating_add(1));
             part.upgrades.push(Upgrade { version, level: n as u8, is_stock: n == 0, id, parent_is_stock: true, ..Upgrade::default() });
             *selected = n;
             *change = Some(String::new());
@@ -1090,8 +1217,9 @@ fn upgrades(ui: &mut Ui, part: &mut UpgradablePart, selected: &mut usize, change
         });
     });
     for (i, u) in part.upgrades.iter().enumerate() {
-        let detail = format!("ID: {} | Body: {}", u.id, u.car_body_id);
-        if kit::list_row(ui, *selected == i, &format!("Level {}", u.level), &detail).clicked() {
+        let count = part.models.iter().filter(|m| m.upgrade_ids.contains(&u.id)).count() + u.models.len();
+        let detail = format!("ID {}  ·  {count} models", u.id);
+        if kit::list_row(ui, *selected == i, &upgrade_label(part, i), &detail).clicked() {
             *selected = i;
         }
     }
@@ -1422,5 +1550,18 @@ mod tests {
         assert_eq!(assembly_name("hood_race.modelbin"), "hood_race");
         assert_eq!(folder_of("Game:/Media/cars/x.modelbin").as_deref(), Some("Game:\\Media\\cars\\"));
         assert_eq!(game_path("/x/Media/cars/a.modelbin".as_ref()).as_deref(), Some("game:\\Media\\cars\\a.modelbin"));
+    }
+
+    #[test]
+    fn upgrades_have_names_and_come_from_the_game() {
+        let mut part = UpgradablePart { version: 3, kind: 34, ..UpgradablePart::default() };
+        let id = |id, level, stock, body| UpgradeId { id, level, stock, body, price: Some(5000) };
+        let known = [id(368000, 0, true, 368000), id(368001, 3, false, 368000), id(368002, 3, false, 368000), id(368003, 0, true, 368001)];
+        assert_eq!((take_from_game(&mut part, &known), take_from_game(&mut part, &known)), (4, 0));
+        let names: Vec<String> = (0..4).map(|i| upgrade_label(&part, i)).collect();
+        assert_eq!(names, ["Stock  ·  body 368000", "Level 3 (1)  ·  body 368000", "Level 3 (2)  ·  body 368000", "Stock  ·  body 368001"]);
+        part.upgrades.truncate(2);
+        assert_eq!(used_by(&part, &[368001, 7]), "Shown with: Level 3, unknown ID 7");
+        assert!(used_by(&part, &[]).contains("Never"));
     }
 }

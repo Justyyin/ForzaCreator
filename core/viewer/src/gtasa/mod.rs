@@ -6,6 +6,7 @@ mod convert_page;
 mod handling_page;
 mod mods;
 mod mods_page;
+mod motion_page;
 mod mta_page;
 mod textures_page;
 
@@ -14,6 +15,7 @@ pub use characters_page::CharactersPage;
 pub use convert_page::ConvertPage;
 pub use handling_page::HandlingPage;
 pub use mods_page::ModsPage;
+pub use motion_page::MotionPage;
 pub use mta_page::MtaPage;
 pub use textures_page::TexturesPage;
 

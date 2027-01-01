@@ -32,6 +32,20 @@ Starting from the carbin of the original car is safer than a new one: a new carb
 - **Levels of detail** and **draw groups** decide when a model is drawn.
 - **Weather and damage** switches snow, dirt, wetness, damage and scratches. **Set all like FH6** uses the values of original cars.
 
+## Upgrade IDs, the easy way
+
+An upgrade ID is the number of one entry in the upgrade shop, for example the second front bumper. The game shows a model only with the upgrades whose IDs it has.
+
+1. Open **Upgrades** and choose the part, such as FrontBumper.
+2. Choose your model. Below it, **Shown with these upgrades** lists every entry of the shop: Stock, Level 3 and so on, each with its ID.
+3. Tick the ones your model belongs to. That is all; no number has to be typed.
+
+A click on an ID copies it. The list of models says for each one what it is shown with. **Never shown** or **No such upgrade** in red means a mistake.
+
+**Where do the IDs come from?** Open the decrypted database of the game once, here or in the Car Editor. Then **Upgrade IDs of the game** lists all entries this car has in the game, and **Add the missing** puts them into the carbin. Without a database: the numbers start with the number of the car, and stock is mostly that number followed by 000.
+
+**A new part besides those of the game** needs a place in the shop: in the Car Editor, open Body parts and press +. The new ID is shown there at once.
+
 ## Saving for another game
 
 Choose the game under **Configuration**. The carbin is converted when it is saved; the models inside need the **Conversion Tool**.

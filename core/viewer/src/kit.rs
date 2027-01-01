@@ -573,12 +573,18 @@ pub fn list_row(ui: &mut Ui, selected: bool, title: &str, detail: &str) -> Respo
         crate::pages::indicator(ui, rect);
     }
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-    let x = rect.left() + 12.0;
+    // what is too long ends with three dots
+    let line = |y: f32, text: &str, size: f32, color: egui::Color32| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(size), color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - 20.0);
+        let galley = painter.layout_job(job);
+        painter.galley(pos2(rect.left() + 12.0, y - galley.size().y / 2.0), galley, color);
+    };
     if detail.is_empty() {
-        painter.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, title, FontId::proportional(13.0), p.text);
+        line(rect.center().y, title, 13.0, p.text);
     } else {
-        painter.text(pos2(x, rect.top() + 14.0), Align2::LEFT_CENTER, title, FontId::proportional(13.0), p.text);
-        painter.text(pos2(x, rect.top() + 30.0), Align2::LEFT_CENTER, detail, FontId::proportional(11.0), p.secondary);
+        line(rect.top() + 14.0, title, 13.0, p.text);
+        line(rect.top() + 30.0, detail, 11.0, p.secondary);
     }
     response
 }

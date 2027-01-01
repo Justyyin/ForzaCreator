@@ -217,6 +217,8 @@ pub struct App {
     shared: Shared,
     page: Page,
     history: Vec<Page>,
+    /// The entry of the page has to be scrolled into view
+    show_in_menu: bool,
     closed_groups: HashSet<&'static str>,
     pane_open: bool,
     search: String,
@@ -267,6 +269,7 @@ impl App {
             shared,
             page: Page::Home,
             history: Vec::new(),
+            show_in_menu: true,
             closed_groups: NAVIGATION
                 .iter()
                 .filter_map(|n| match n {
@@ -291,7 +294,12 @@ impl App {
     /// Starts with a page instead of the welcome window; for pictures.
     #[cfg(test)]
     pub fn show_page(&mut self, page: Page, file: Option<PathBuf>) {
-        self.shared.dialog = None;
+        self.shared.dialog = match std::env::var("TORQSMITH_DIALOG").as_deref() {
+            Ok("welcome") => Some(Dialog::Welcome { hide: false }),
+            Ok("about") => Some(Dialog::About),
+            Ok("changelog") => Some(Dialog::Changelog),
+            _ => None,
+        };
         self.shared.next = Some((page, file));
     }
 
@@ -320,6 +328,7 @@ impl App {
             self.history.push(self.page);
             self.page = page;
         }
+        self.show_in_menu = true;
         // The menu shows where the page belongs.
         for entry in NAVIGATION {
             if let Nav::Group { title, pages, .. } = entry
@@ -598,6 +607,9 @@ impl App {
     fn page_item(&mut self, ui: &mut Ui, page: Page, title: &str, level: usize, compact: bool) {
         let tool = page.tool();
         let response = nav_item(ui, tool.icon, title, level, compact, self.page == page, None);
+        if self.page == page && std::mem::take(&mut self.show_in_menu) && !ui.clip_rect().contains_rect(response.rect) {
+            response.scroll_to_me(Some(egui::Align::Center));
+        }
         if response.clicked() {
             self.shared.go(page);
         }
@@ -879,6 +891,24 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::DbSave => Box::<SavePage>::default(),
             Page::AnimationSwap => Box::<AnimationPage>::default(),
             Page::Assistant => Box::<AssistantPage>::default(),
+            Page::ForzaTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Forza)),
+            Page::GtaTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::GtaVi)),
+            Page::VTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::GtaV)),
+            Page::IvTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::GtaIv)),
+            Page::SaTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::San)),
+            Page::AcTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Corsa)),
+            Page::BeamTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Beam)),
+            Page::TruckTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Truck)),
+            Page::MinecraftTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Minecraft)),
+            Page::GmodTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Gmod)),
+            Page::ArmaTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Arma)),
+            Page::DayzTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::DayZ)),
+            Page::CyberTuner => Box::new(crate::games::GameTuner::new(torqsmith_formats::tuner::Title::Cyber)),
+            Page::Telemetry => Box::<crate::telemetry_page::TelemetryPage>::default(),
+            Page::MenuCreator => Box::<crate::games::MenuPage>::default(),
+            Page::ModMaker => Box::<crate::games::MakerPage>::default(),
+            Page::MapMaker => Box::<crate::games::MapPage>::default(),
+            Page::SaMotion => Box::<crate::gtasa::MotionPage>::default(),
             Page::ForzaMods => Box::<crate::forza_mods::ForzaMods>::default(),
             Page::Project => Box::<ProjectPage>::default(),
             Page::Bake => Box::<BakePage>::default(),
@@ -886,6 +916,9 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::Backups => Box::<BackupPage>::default(),
             Page::Neon => Box::<NeonPage>::default(),
             Page::LampGlass => Box::<crate::glass_page::GlassPage>::default(),
+            Page::PersonConverter => Box::<crate::person_page::PersonPage>::default(),
+            Page::PlateDesigner => Box::<crate::plate_design::PlateDesign>::default(),
+            Page::GraphicsFiles => Box::<crate::graphics_page::GraphicsPage>::default(),
             Page::LicensePlate => Box::<crate::plate_page::PlatePage>::default(),
             Page::DisplayLights => Box::<crate::display_page::DisplayPage>::default(),
             Page::InteriorPaint => Box::<crate::interior_page::InteriorPage>::default(),
@@ -901,6 +934,7 @@ pub fn tool(tools: &mut HashMap<Page, Box<dyn ToolPage>>, page: Page) -> Option<
             Page::GtaParts => Box::<crate::gta6::PartsPage>::default(),
             Page::GtaArchives => Box::<crate::gta6::ArchivePage>::default(),
             Page::GtaVehicles => Box::<crate::gta6::VehiclePage>::default(),
+            Page::GtaMaker => Box::<crate::gta6::MakerPage>::default(),
             Page::GtaCharacters => Box::<crate::gta6::CharacterPage>::default(),
             Page::GtaFiles => Box::<crate::gta6::FilesPage>::default(),
             Page::GtaScripts => Box::<crate::gta6::ScriptsPage>::default(),
@@ -1153,9 +1187,17 @@ fn about(ui: &mut Ui, shared: &mut Shared) -> bool {
     close
 }
 
+/// What changed in this version, from the change logs
+fn news() -> &'static str {
+    let all = data::CHANGELOG;
+    let start = all.find("\n- ").map_or(0, |at| at + 1);
+    let end = all[start..].find("\n## ").map_or(all.len(), |at| start + at);
+    all[start..end].trim()
+}
+
 fn welcome(ui: &mut Ui, shared: &mut Shared, hide: &mut bool) -> bool {
-    let mut close = false;
-    split_dialog(ui, shared, 280.0, vec2(800.0, 440.0), "Multi Forza asset tools", |ui, shared| {
+    let (mut close, mut all) = (false, false);
+    split_dialog(ui, shared, 260.0, vec2(860.0, 600.0), "Make mods for your games", |ui, shared| {
         let p = palette(ui);
         ui.horizontal(|ui| {
             let galley = ui.painter().layout_no_wrap(format!("v{}", env!("CARGO_PKG_VERSION")), FontId::new(13.0, theme::semibold()), Color32::WHITE);
@@ -1164,33 +1206,31 @@ fn welcome(ui: &mut Ui, shared: &mut Shared, hide: &mut bool) -> bool {
             ui.painter().galley(rect.min + vec2(10.0, 5.0), galley, Color32::WHITE);
             ui.label(strong("What's New", 28.0));
         });
-        ui.add_space(20.0);
-        let ready: Vec<&str> =
-            pages::all_pages().filter(|p| p.tool().ready && !matches!(p, Page::Home | Page::Support)).map(|p| p.tool().title).collect();
-        let bullets = [
-            "New: Update.md and Error.md for every mod, Auto Carbin, an Assistant with Claude, Codex and Gemini, notes in Obsidian, and the Light Editor. Bugs may still be present.".to_owned(),
-            format!("Tools: {}.", ready.join(", ")),
-            "Check out the Paris Club Discord for support and suggestions.".to_owned(),
-        ];
-        for text in bullets {
-            ui.horizontal_top(|ui| {
-                let (rect, _) = ui.allocate_exact_size(vec2(14.0, 18.0), Sense::hover());
-                ui.painter().circle_filled(rect.center(), 4.0, p.accent);
-                ui.add(egui::Label::new(RichText::new(text).color(p.secondary)).wrap());
-            });
-            ui.add_space(4.0);
-        }
-        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-            let size = vec2(ui.available_width(), 32.0);
-            close = theme::sized_button(ui, "", "OK", Kind::Accent, size).clicked() || ui.input(|i| i.key_pressed(Key::Enter));
-            ui.checkbox(hide, "Don't show this again");
+        ui.add_space(14.0);
+        // The checkbox and the button keep their place, however long the list is.
+        let height = (ui.available_height() - 92.0).max(60.0);
+        ScrollArea::vertical().max_height(height).auto_shrink(false).show(ui, |ui| {
+            ui.set_width(ui.available_width() - 14.0);
+            crate::markdown::show(ui, news());
         });
+        ui.add_space(8.0);
+        theme::line(ui);
+        ui.horizontal(|ui| {
+            ui.checkbox(hide, "Don't show this again");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| all = ui.link("All change logs").clicked());
+        });
+        ui.add_space(4.0);
+        let size = vec2(ui.available_width(), 32.0);
+        close = theme::sized_button(ui, "", "OK", Kind::Accent, size).clicked() || ui.input(|i| i.key_pressed(Key::Enter));
         if close && *hide {
             shared.settings.welcome_hidden_for = env!("CARGO_PKG_VERSION").into();
             shared.save();
         }
     });
-    close
+    if all {
+        shared.dialog = Some(Dialog::Changelog);
+    }
+    close || all
 }
 
 fn shortcuts(ui: &mut Ui, filter: &mut String) {

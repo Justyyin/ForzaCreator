@@ -148,8 +148,10 @@ fn engines_wheels_and_restoring() {
     db.set_stock_engine(11, 101).unwrap();
     assert!(!db.cars().unwrap()[1].electric && db.fitted(11, true).unwrap().is_empty());
     assert!(db.convert_to_electric(12, 200).is_err(), "there is no electric car left to copy from");
+    // The opened file is enough to go back, without an untouched one.
+    assert!(db.restore(11).unwrap() >= 3 && db.restore(11) == Ok(0));
     db.set_reference(&file).unwrap();
-    assert!(db.restore(11).unwrap() >= 3);
+    assert_eq!(db.restore(11), Ok(0));
     assert!(db.cars().unwrap()[1].electric && db.fitted(11, true).unwrap() == [(200, true)]);
     db.convert_to_electric(12, 200).unwrap();
     assert!(db.cars().unwrap()[2].electric);
@@ -348,6 +350,8 @@ fn everything_else_about_cars() {
 
     assert_eq!(db.reset_fitment(10, 10000), Ok(2));
     assert_eq!(db.fitment(10, 10000).unwrap().rims_front, [19.0]);
+    // Names by car work without a reference, and naming twice changes nothing.
+    assert_eq!((db.name_stock_engines(false), db.name_stock_engines(false), db.name_stock_engines(true)), (Ok(2), Ok(0), Ok(2)));
     db.set_reference(&file).unwrap();
     assert_eq!(db.name_stock_engines(false), Ok(2));
     assert!(db.engines().unwrap()[0].name.starts_with("2020 AAA Fast - 4.0"));
@@ -428,6 +432,20 @@ fn files_scripts_and_steps_back() {
 fn kits_and_drift_with_real_databases() {
     let folder = folder("kits");
     if let Some(file) = std::env::var_os("TORQSMITH_TEST_DB").map(PathBuf::from) {
+        // Without an untouched database as well: a kit comes, gets its wheels and goes, and the car is as before.
+        let mut alone = Database::open(&file).unwrap();
+        let cars: Vec<i64> = alone.cars().unwrap().iter().map(|c| c.id).collect();
+        let made: Vec<(i64, i64)> = cars.iter().filter_map(|c| alone.add_widebody(*c).ok().map(|b| (*c, b))).take(5).collect();
+        assert_eq!(made.len(), 5);
+        for (car, body) in &made {
+            let ids = alone.upgrade_ids(*car, "FrontBumper").unwrap();
+            assert!(ids.iter().any(|i| i.stock && i.body == *body) && ids.iter().any(|i| i.stock && i.id == car * 1000), "{car}: {ids:?}");
+            assert!(alone.upgrade_ids(*car, "RearWing").unwrap().iter().filter(|i| i.stock).count() <= 1 && !alone.upgrade_ids(*car, "Exhaust").unwrap().is_empty());
+            assert!(alone.upgrade_ids(*car, "CarBody").unwrap().len() >= 2 && alone.upgrade_ids(*car, "Nonsense").unwrap().is_empty());
+            assert!(alone.geometry(*car, *body).unwrap().is_some_and(|g| g.track.is_some()), "{car}");
+            alone.remove_widebody(*car, *body).unwrap();
+            assert_eq!(alone.restore(*car), Ok(0), "{car}");
+        }
         let mut donor = Database::open(&file).unwrap();
         donor.set_reference(&file).unwrap();
         let car = donor.cars().unwrap()[20].id;

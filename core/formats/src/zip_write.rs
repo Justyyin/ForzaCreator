@@ -129,6 +129,46 @@ fn write_all(output: &Path, count: usize, files: impl Iterator<Item = Result<(St
     })
 }
 
+/// An archive as the game has for its characters: every file starts at a multiple of 4096, and the directory tells where.
+pub fn aligned(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
+    const MARK: u16 = 0x1123;
+    let (mut out, mut directory) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let name = name.replace('\\', "/");
+        let (start, packed) = (out.len(), deflate(data)?);
+        let space = (start + 30 + name.len() + 4).wrapping_neg() % 4096;
+        let mut common = Vec::new();
+        for v in [10u16, 0, 8, 0, 0] {
+            common.extend(v.to_le_bytes());
+        }
+        for v in [crc(data), size32(packed.len())?, size32(data.len())?] {
+            common.extend(v.to_le_bytes());
+        }
+        common.extend((name.len() as u16).to_le_bytes());
+        out.extend(b"PK\x03\x04");
+        out.extend(&common);
+        out.extend((space as u16 + 4).to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(MARK.to_le_bytes());
+        out.extend((space as u16).to_le_bytes());
+        out.resize(out.len() + space, 0);
+        directory.extend(b"PK\x01\x02\x0A\0");
+        directory.extend(&common);
+        directory.extend(8u16.to_le_bytes());
+        directory.extend([0; 10]);
+        directory.extend(size32(start)?.to_le_bytes());
+        directory.extend(name.as_bytes());
+        directory.extend(MARK.to_le_bytes());
+        directory.extend(4u16.to_le_bytes());
+        directory.extend(size32(out.len())?.to_le_bytes());
+        out.extend(packed);
+    }
+    let start = size32(out.len())?;
+    out.extend(&directory);
+    write_end(&mut out, files.len() as u16, size32(directory.len())?, start, &[])?;
+    Ok(out)
+}
+
 /// Exchanges one file of an archive in place. All other files keep their bytes.
 pub fn replace(archive_path: &Path, name: &str, data: &[u8]) -> Result<()> {
     let archive = Archive::open(archive_path)?;
@@ -367,6 +407,22 @@ fn dos_time(time: SystemTime) -> (u16, u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aligned_files_start_at_pages() {
+        let files = vec![("a.modelbin".to_owned(), vec![7; 9000]), ("textures/b.swatchbin".to_owned(), (0..255).collect())];
+        let data = aligned(&files).unwrap();
+        let path = std::env::temp_dir().join(format!("torqsmith-aligned-{}.zip", std::process::id()));
+        std::fs::write(&path, &data).unwrap();
+        let archive = Archive::open(&path).unwrap();
+        for (name, content) in &files {
+            assert_eq!(&archive.extract(archive.find(name).unwrap()).unwrap(), content);
+        }
+        std::fs::remove_file(path).unwrap();
+        // Where the data is, as the directory says
+        let marks: Vec<usize> = data.windows(4).enumerate().filter(|w| w.1 == [0x23, 0x11, 4, 0]).map(|w| u32::from_le_bytes([data[w.0 + 4], data[w.0 + 5], data[w.0 + 6], data[w.0 + 7]]) as usize).collect();
+        assert!(marks.len() == 2 && marks.iter().all(|m| m % 4096 == 0), "{marks:?}");
+    }
 
     #[test]
     fn archives_like_those_of_the_games_are_written_and_changed() {

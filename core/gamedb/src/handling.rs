@@ -655,11 +655,14 @@ impl Database {
     /// Adds a widebody kit made from the body of the factory. Returns the number of the new body.
     pub fn add_widebody(&mut self, car: i64) -> Result<i64> {
         let stock = car * 1000;
-        if !self.has_reference {
-            return err("Choose an untouched database of the same game version as reference first");
-        }
-        if self.one::<i64>("SELECT COUNT(*) FROM stockref.List_UpgradeCarBody WHERE Ordinal=? AND IsStock=0", &[&car])? != Some(0) {
-            return err("Cars with a widebody kit from the factory cannot get another one");
+        // A car that was added later is only in the changed database.
+        let origin = self.origin(car).unwrap_or("main");
+        if self.one::<i64>(&format!("SELECT COUNT(*) FROM {origin}.List_UpgradeCarBody WHERE Ordinal=? AND IsStock=0"), &[&car])? != Some(0) {
+            return err(if origin == "stockref" {
+                "Cars with a widebody kit from the factory cannot get another one"
+            } else {
+                "This car already has a widebody kit. If a mod added it, choose an untouched database with Reference, then another one can be added"
+            });
         }
         if self.count("List_UpgradeCarBody", "Ordinal=?1 AND IsStock=1 AND Id=?2 AND CarBodyID=?2", &[&car, &stock])? != 1
             || self.count("Data_CarBody", "Id=?", &[&stock])? != 1
@@ -720,14 +723,16 @@ impl Database {
 
     /// Removes a kit that was added. Those of the factory stay.
     pub fn remove_widebody(&mut self, car: i64, body: i64) -> Result<()> {
-        if !self.has_reference {
-            return err("Choose an untouched database of the same game version as reference first");
-        }
+        let origin = self.origin(car)?;
         let Some(kit) = self.one::<i64>("SELECT Id FROM main.List_UpgradeCarBody WHERE Ordinal=? AND CarBodyID=? AND IsStock=0", &[&car, &body])? else {
             return err("The body of the factory cannot be removed");
         };
-        if self.one::<i64>("SELECT COUNT(*) FROM stockref.List_UpgradeCarBody WHERE CarBodyID=? OR Id=?", &[&body, &kit])? != Some(0) {
-            return err("This kit belongs to the game and cannot be removed");
+        if self.one::<i64>(&format!("SELECT COUNT(*) FROM {origin}.List_UpgradeCarBody WHERE CarBodyID=? OR Id=?"), &[&body, &kit])? != Some(0) {
+            return err(if origin == "stockref" {
+                "This kit belongs to the game and cannot be removed"
+            } else {
+                "This kit was in the file when you opened it. To remove it, choose an untouched database with Reference, which shows that it is not one of the game"
+            });
         }
         if self.has("UpgradePresetPackages", "CarBody") {
             let mut used = self.count("UpgradePresetPackages", "CarBody=?", &[&kit])?;
@@ -743,8 +748,12 @@ impl Database {
                 db.exec(&format!("DELETE FROM main.{table} WHERE {column}=?"), &[&body])?;
             }
             db.exec("DELETE FROM main.List_UpgradeCarBody WHERE Id=?", &[&kit])?;
-            for table in ["Data_CarBody", "Data_CarBody_DummyAxle", "CarPartPositions"].into_iter().filter(|t| db.has(t, "Id")) {
+            for table in ["Data_CarBody", "Data_CarBody_DummyAxle"].into_iter().filter(|t| db.has(t, "Id")) {
                 db.exec(&format!("DELETE FROM main.{table} WHERE Id=?"), &[&body])?;
+            }
+            // In FH6 these numbers are not those of bodies, so what was there before the kit stays.
+            if db.has("CarPartPositions", "Id") {
+                db.exec(&format!("DELETE FROM main.CarPartPositions WHERE Id=?1 AND NOT EXISTS (SELECT 1 FROM {origin}.CarPartPositions s WHERE s.Id=?1)"), &[&body])?;
             }
             Ok(())
         })

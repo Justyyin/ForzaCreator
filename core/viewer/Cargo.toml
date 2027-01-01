@@ -32,3 +32,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+torqsmith-gta6 = { path = "../gta6", features = ["samples"] }

@@ -12,6 +12,7 @@ pub mod kits;
 pub mod merge;
 pub mod names;
 pub mod share;
+pub mod upgrades;
 
 use fallible_iterator::FallibleIterator;
 pub use rusqlite::types::Value;

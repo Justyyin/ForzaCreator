@@ -221,6 +221,52 @@ pub fn check_game(id: &str, path: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Steam, with all of its libraries
+fn steam() -> Vec<PathBuf> {
+    let home = crate::system::home();
+    let mut roots: Vec<PathBuf> = [".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam", "Library/Application Support/Steam"]
+        .iter()
+        .map(|p| home.join(p))
+        .chain(cfg!(windows).then(|| PathBuf::from(r"C:\Program Files (x86)\Steam")))
+        .collect();
+    // Further Steam libraries, for example on other drives
+    for root in roots.clone() {
+        let text = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+        roots.extend(text.lines().filter_map(|l| {
+            let mut parts = l.split('"').skip(1).step_by(2);
+            (parts.next()? == "path").then(|| parts.next().map(|p| PathBuf::from(p.replace(r"\\", r"\")))).flatten()
+        }));
+    }
+    roots
+}
+
+/// Places where a game with one of these folder names can be: Steam, Heroic, Epic, the Xbox app and other launchers.
+pub fn places(names: &[&str]) -> Vec<PathBuf> {
+    let home = crate::system::home();
+    let mut out: Vec<PathBuf> = steam().into_iter().map(|r| r.join("steamapps/common")).chain([home.join("Games"), home.join("Games/Heroic"), home.join("XboxGames"), home.join("Library/Application Support"), home.clone()]).collect();
+    if cfg!(windows) {
+        out.extend(std::env::var_os("APPDATA").map(PathBuf::from));
+        out.extend([r"C:\Program Files\Rockstar Games", r"C:\Program Files (x86)\Rockstar Games", r"C:\Program Files\Epic Games", r"C:\Program Files (x86)\GOG Galaxy\Games", r"C:\GOG Games"].map(PathBuf::from));
+        out.extend(('C'..='Z').flat_map(|d| [format!(r"{d}:\Games"), format!(r"{d}:\XboxGames"), format!(r"{d}:\Epic Games"), format!(r"{d}:\Rockstar Games"), format!(r"{d}:\SteamLibrary\steamapps\common")].map(PathBuf::from)));
+    }
+    // The Xbox app keeps the files of a game one folder deeper.
+    out.iter().flat_map(|f| names.iter().flat_map(move |n| [f.join(n), f.join(n).join("Content")])).collect()
+}
+
+/// Folders with settings of games: documents, application data, and the same inside of Steam's Windows layer
+pub fn user_places() -> Vec<PathBuf> {
+    let home = crate::system::home();
+    let of = |h: &Path| ["Documents", "Documents/My Games", "AppData/Local", "AppData/Roaming"].map(|p| h.join(p));
+    let mut out: Vec<PathBuf> = of(&home).to_vec();
+    out.push(home.join("Library/Application Support"));
+    for root in steam() {
+        for e in std::fs::read_dir(root.join("steamapps/compatdata")).into_iter().flatten().flatten() {
+            out.extend(of(&e.path().join("pfx/drive_c/users/steamuser")));
+        }
+    }
+    out
+}
+
 /// Folders where Steam, Heroic or Wine usually keep the games.
 pub fn detect_game(id: &str) -> Option<PathBuf> {
     let names: &[&str] = match id {
@@ -230,32 +276,7 @@ pub fn detect_game(id: &str) -> Option<PathBuf> {
         "FM2023" => &["ForzaMotorsport", "Forza Motorsport"],
         _ => return None,
     };
-    let home = crate::system::home();
-    let mut roots: Vec<PathBuf> = [
-        ".local/share/Steam",
-        ".steam/steam",
-        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
-        "Library/Application Support/Steam",
-    ]
-    .iter()
-    .map(|p| home.join(p))
-    .chain(cfg!(windows).then(|| PathBuf::from(r"C:\Program Files (x86)\Steam")))
-    .collect();
-    // Further Steam libraries, for example on other drives
-    for root in roots.clone() {
-        let text = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
-        roots.extend(text.lines().filter_map(|l| {
-            let mut parts = l.split('"').skip(1).step_by(2);
-            (parts.next()? == "path").then(|| parts.next().map(|p| PathBuf::from(p.replace(r"\\", r"\")))).flatten()
-        }));
-    }
-    let folders = roots.into_iter().map(|r| r.join("steamapps/common")).chain([home.join("Games"), home.join("XboxGames")]);
-    // The Xbox app has a folder of its own on every drive.
-    let drives = ('C'..='Z').filter(|_| cfg!(windows)).flat_map(|d| names.iter().map(move |n| PathBuf::from(format!(r"{d}:\XboxGames\{n}\Content"))));
-    folders
-        .flat_map(|f| names.iter().map(move |n| f.join(n)))
-        .chain(drives)
-        .find_map(|p| check_game(id, &p).ok())
+    places(names).into_iter().find_map(|p| check_game(id, &p).ok())
 }
 
 /// Copy of a file before it is changed for the first time in a session.

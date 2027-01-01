@@ -212,7 +212,7 @@ pub fn places_for(game: &Path, work: &Path, names: Option<PathBuf>, fit: &str) -
 // ---- bones ----
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum Joint {
+pub(crate) enum Joint {
     Hips,
     Spine,
     Neck,
@@ -229,10 +229,10 @@ enum Joint {
 use Joint::*;
 
 /// 0: the middle, 1: left, 2: right
-type Side = usize;
+pub(crate) type Side = usize;
 
 /// What a bone is, by its name (Forza's, Mixamo's, VRM's, Unreal's, Blender's and the game's own ways of naming).
-fn joint(name: &str) -> Option<(Joint, Side)> {
+pub(crate) fn joint(name: &str) -> Option<(Joint, Side)> {
     let name = name.rsplit([':', '|']).next()?;
     // words: at what isn't a letter, and where capitals begin
     let mut words: Vec<String> = vec![String::new()];
@@ -298,7 +298,7 @@ fn joint(name: &str) -> Option<(Joint, Side)> {
 
 /// The bone of the game's hand that a finger's bone is, by its name: `LeftHandIndex1`, `f_index.01.L`, `J_Bip_L_Thumb2`,
 /// `leftMiddleProximal`, `Bip01 L Finger11`.
-fn finger(name: &str) -> Option<String> {
+pub(crate) fn finger(name: &str) -> Option<String> {
     let name = name.rsplit([':', '|']).next()?;
     let mut words: Vec<String> = vec![String::new()];
     let mut before = ' ';

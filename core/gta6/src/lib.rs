@@ -95,6 +95,7 @@ mod hairdye;
 mod fitted;
 mod fivem;
 mod forza;
+pub mod forza_character;
 mod forza_parts;
 mod forza_sound;
 mod fsb5;
@@ -112,6 +113,7 @@ mod mesh_store;
 mod opus;
 mod parts;
 mod motion;
+pub mod sa_motion;
 mod navmesh;
 mod obj_glb;
 mod nfs;
@@ -1169,6 +1171,20 @@ fn car_options(args: &Args) -> Result<car_convert::Options> {
         yaw: args.opts.get("yaw").map(|s| s.parse()).transpose().context("--yaw (quarter turns, 0 to 3)")?,
         finishes: args.opts.get("finishes").map(|s| serde_json::from_str(s)).transpose().context("--finishes: a JSON object, material name to finish")?.unwrap_or_default(),
     })
+}
+
+/// For tests of programs that write plans: whether the commands would read them.
+#[cfg(any(test, feature = "samples"))]
+pub fn plans_read(all: &[(&str, String)]) -> Result<()> {
+    for (command, plan) in all {
+        match *command {
+            "outfit-build" => drop(serde_json::from_str::<wear::Plans>(plan).context("outfit-build")?),
+            "anim-build" => drop(serde_json::from_str::<anim::Plan>(plan).context("anim-build")?),
+            "sound-build" => drop(serde_json::from_str::<sounds::Plan>(plan).context("sound-build")?),
+            other => bail!("unknown plan {other}"),
+        }
+    }
+    Ok(())
 }
 
 /// The archive tool vicerpf, as its program was run. `arguments` are those after the program's name.

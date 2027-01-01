@@ -1,3 +1,29 @@
+## Torqsmith 0.10.0
+
+- **Game Tuner** for every game: finds your game, opens its files and changes effects, cameras, menus, pictures and sounds with sliders.
+- **Before and after:** rain, snow, smoke, dirt, water, fire, fog, lamps and cameras move in 3D next to each other, as the game has them and with your values. Menus, map, start and night sky as well.
+- Forza: the changes go into the folder `mediapc`. If it is missing, it is made. One press takes everything out again.
+- Forza: emergency brake light, warning lights, own rhythm of the blinkers, brighter instruments, deep snow, brake heat, own night sky, sharper map, colors of roads, traffic, menu sounds and short scenes.
+- Sounds: turbo, whine, misfires, gearbox and all others louder, quieter or silent.
+- **Menu Creator:** own start menus, menus while playing and loading screens.
+- **Plate Designer:** own license plates with pressed letters, for one car or all cars.
+- Plate Designer: in Forza Horizon 6 the plate goes onto as many cars as you tick, straight into `mediapc`, and comes out again with one press.
+- **Forza Characters (new):** your own person as a driver or an outfit of Forza Horizon 6, from a .glb of any program. See it standing, driving and with bent arms before you use it. Not tried in the game yet.
+- **Mod Maker (new):** more than 50 kinds of mods from a form for twelve games: weapons, clothes, tattoos, people, emotes, sirens, radio, freight, servers, loot, enchantments, dimensions, missions, game modes and more.
+- **Map Maker (new):** place objects from above, with rows, curves and rings, and save the map for seven games. Opens maps of MTA, San Andreas, GTA 5 and DayZ.
+- **San Andreas Animations (new):** open, cut and change animations, or make them from .glb and .fbx, for the game and MTA.
+- **GTA 6 Clothes, Motion & Sounds (new):** other clothes and colors for the people of the game, own movements and own recordings, built together into one mod. Not tried in the game yet.
+- The window What's New shows the changes of this version and keeps its buttons in place.
+- The sections "Good to know" are gone from the pages.
+- The app says it clearly where files go into the game: Forza does not allow changed game files.
+- **Upgrade IDs made easy:** the Carbin Editor shows names such as Stock and Level 3 with their IDs. Tick what a model belongs to instead of typing numbers. The IDs of the game are read from its database, and the Car Editor shows those of body parts.
+- Car Editor: widebody kits, names of engines and Restore work without a second, untouched database.
+- Fixed: removing a widebody kit also removed a position of the same car that did not belong to it.
+- Fixed: the menu on the left shows the open page, and the Carbin Editor has its right name there.
+- Before and after with a real car of your game: wheels, exhausts and lamps are found on every car by themselves.
+- **Telemetry & Setup:** live data, recordings with advice, power curves, times and a setup calculator.
+- **Graphics Files:** libraries for upscaling and frame generation with their versions, change and put back.
+
 ## Torqsmith 0.9.0
 
 - **Windows:** the app now also runs on Windows 10 and 11, with the same look.

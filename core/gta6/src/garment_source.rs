@@ -71,6 +71,11 @@ impl Picture {
         of(uv[1], self.h) * self.w + of(uv[0], self.w)
     }
 
+    /// As large as it was kept, at most 2048.
+    pub fn largest(&self) -> &Picture {
+        self.fine.as_deref().unwrap_or(self)
+    }
+
     pub fn has_holes(&self) -> bool {
         !self.clear.is_empty()
     }

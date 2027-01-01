@@ -2,7 +2,7 @@
 
 use crate::{
     app::{Dialog, Shared},
-    data::{self, DOCS, GAMES, IN_SETTINGS, NAVIGATION, Nav, Page, TILES},
+    data::{self, DOCS, GAMES, IN_SETTINGS, Page, TILES},
     kit::{self, Job},
     store,
     update::{self, State},
@@ -872,16 +872,6 @@ pub fn not_ready(ui: &mut Ui, page: Page) {
             "The Help page already describes what it does.",
         );
     });
-}
-
-/// Pages of a menu group, for the bar at the top.
-pub fn all_pages() -> impl Iterator<Item = Page> {
-    let menu = NAVIGATION.iter().flat_map(|n| match n {
-        Nav::Section(_) => [].iter().copied(),
-        Nav::Item(page) => std::slice::from_ref(page).iter().copied(),
-        Nav::Group { pages, .. } => pages.iter().copied(),
-    });
-    menu.chain(IN_SETTINGS.iter().copied())
 }
 
 /// Shortcut text with the Mac's key names where needed.

@@ -39,7 +39,7 @@ fn save_library(game: Game, materials: &Materials) -> Result<(), String> {
 
 pub fn game_combo(ui: &mut Ui, id: &str, game: &mut Game, games: &[Game]) -> bool {
     let before = *game;
-    egui::ComboBox::from_id_salt(id).width(230.0).selected_text(game.title()).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).width(ui.available_width().clamp(120.0, 230.0)).selected_text(game.title()).show_ui(ui, |ui| {
         for g in games {
             ui.selectable_value(game, *g, g.title());
         }

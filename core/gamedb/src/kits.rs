@@ -163,6 +163,12 @@ impl Database {
         const TABLE: &str = "CarPartPositions";
         let Some(columns) = self.same_columns("donor", TABLE)? else { return Ok(0) };
         let there = self.one::<i64>(&format!("SELECT COUNT(*) FROM donor.{TABLE} WHERE Ordinal=? AND ID=?"), &[&car, &body])?.unwrap_or(0) > 0;
+        let list = columns.as_str();
+        let side = |schema: &str| format!("SELECT {list} FROM {schema}.{TABLE} WHERE Ordinal={car} AND ID={body}");
+        let differs = self.one::<i64>(&format!("SELECT (SELECT COUNT(*) FROM ({0} EXCEPT {1})) + (SELECT COUNT(*) FROM ({1} EXCEPT {0}))", side("main"), side("donor")), &[])?;
+        if differs == Some(0) {
+            return Ok(0);
+        }
         if replace && there {
             self.exec(&format!("DELETE FROM main.{TABLE} WHERE Ordinal=? AND ID=?"), &[&car, &body])?;
         }

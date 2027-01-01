@@ -502,15 +502,10 @@ impl Database {
         })
     }
 
-    /// Puts everything that belongs to a car back to the reference. Returns the number of tables that changed.
+    /// Puts everything that belongs to a car back to the reference, or to the opened file without one. Returns the number of tables that changed.
     pub fn restore(&mut self, car: i64) -> Result<usize> {
-        if !self.has_reference {
-            return err("Choose an untouched database of the same game version as reference first");
-        }
-        if self.one::<i64>("SELECT COUNT(*) FROM stockref.Data_Car WHERE Id=?", &[&car])?.unwrap_or(0) == 0 {
-            return err("The reference does not have this car");
-        }
-        self.bring_back(car, "stockref", None)
+        let origin = self.origin(car)?;
+        self.bring_back(car, origin, None)
     }
 
     /// Copies the rows of a car from another attached database, for all of its tables or for some

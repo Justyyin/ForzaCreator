@@ -25,7 +25,7 @@ const fn make(group: &'static str, title: &'static str, about: &'static str, ste
     Make { group, title, about, steps, pages }
 }
 
-const MAKES: [Make; 21] = [
+const MAKES: [Make; 24] = [
     make("Car", "Body parts", "Bumpers, hoods, spoilers and whole body kits from a 3D program", &["Open the car ZIP in the 3D Viewer and export the part you want to change.", "Change it in your 3D program and export it as FBX or GLB at scale 1.00.", "Make a project with the car and drop the model on it.", "Build Mod turns it into a modelbin, enters it into the carbin and checks the result."], &[Page::Viewer, Page::Project, Page::ModelbinCreator, Page::Carbin]),
     make("Car", "Parts from another car", "Models of the same or another Forza game on your car", &["Convert the model to the game of your car. Missing materials can be copied along.", "Add it to the car in the Carbin Editor, or let Auto Carbin do it.", "Check the mod."], &[Page::Conversion, Page::Carbin, Page::ModValidator]),
     make("Car", "Rims", "Your own rim, or one of another Forza game, in the place of a stock rim", &["Open a model of a wheel or a rim of the game.", "Set zones, finishes, logos and the menu picture.", "Export it as the ZIP of the rim it replaces."], &[Page::WheelMaker]),
@@ -37,7 +37,10 @@ const MAKES: [Make; 21] = [
     make("Paint and livery", "Interior", "Leather, Alcantara, fabric, carbon, wood or the paint of the hood in the cabin", &["Open the car.", "Choose what each surface is made of.", "Save the car."], &[Page::InteriorPaint]),
     make("Lights", "Cockpit lights and strips", "Lights in the cabin and star skies", &["Open the car.", "Place lights and strips, choose colors and patterns.", "Save. You get a new ZIP."], &[Page::Neon]),
     make("Lights", "Headlights and taillights", "Color of glass and lamps, and beams for lamps you built", &["Open the car.", "Change the glass and the color, or the values of each lamp.", "Save the car."], &[Page::LampGlass, Page::Lights, Page::Neon]),
+    make("The whole game", "Own character", "Your own person as a driver or an outfit", &["Choose a person with a skeleton (.glb).", "Choose who of the game is replaced, and look at all poses.", "Put it into the game, or export the files."], &[Page::PersonConverter]),
+    make("Lights", "Own license plate", "Texts, colors and pressed letters on your plate", &["Choose a kind of plate and write your text.", "Put it on a copy of the car."], &[Page::PlateDesigner]),
     make("Lights", "License plate and displays", "Lights around the plate, shift lights and displays", &["Open the car.", "Set arrangement, colors and brightness.", "Save the car."], &[Page::LicensePlate, Page::DisplayLights]),
+    make("The whole game", "Effects, cameras and menus", "Rain, smoke, fire, lamps, views, sounds, map and start of the game", &["Let the app find the game.", "Move the sliders and look at before and after.", "Put it into the game."], &[Page::ForzaTuner]),
     make("Look", "Textures", "Pictures of the car: leather, badges, tires, decals", &["Open the car or a swatchbin and find the texture.", "Replace it with your picture. The format and the size are kept or can be chosen.", "Save, and look at the car in the 3D Viewer."], &[Page::Swatchbin, Page::Batch, Page::Viewer]),
     make("Look", "Normal maps from fine models", "Small details of a fine model as a texture for a light one", &["Choose the fine and the light model.", "Bake the maps and put them into the project."], &[Page::Bake, Page::Project]),
     make("Look", "Materials and effects", "Values of paint, glass and metal, and effect files", &["Open the modelbin and change its materials.", "Take materials of other cars with the extractor."], &[Page::ModelbinEditor, Page::MaterialExtractor, Page::MaterialsShaders, Page::Fxb]),

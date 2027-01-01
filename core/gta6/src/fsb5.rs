@@ -169,3 +169,69 @@ pub fn decode(s: &Sample, setup: &[u8]) -> Result<Vec<f32>> {
     out.truncate(s.length * s.channels);
     Ok(out)
 }
+
+#[cfg(test)]
+mod silence {
+    use symphonia::core::{audio::SampleBuffer, io::MediaSourceStream, probe::Hint};
+
+    fn loudest(data: Vec<u8>) -> (usize, f32) {
+        let stream = MediaSourceStream::new(Box::new(std::io::Cursor::new(data)), Default::default());
+        let mut format = symphonia::default::get_probe().format(&Hint::new(), stream, &Default::default(), &Default::default()).unwrap().format;
+        let mut decoder = symphonia::default::get_codecs().make(&format.default_track().unwrap().codec_params, &Default::default()).unwrap();
+        let (mut count, mut high) = (0, 0.0f32);
+        while let Ok(packet) = format.next_packet() {
+            let sound = decoder.decode(&packet).unwrap();
+            let mut all = SampleBuffer::<f32>::new(sound.capacity() as u64, *sound.spec());
+            all.copy_interleaved_ref(sound);
+            count += all.samples().len();
+            high = all.samples().iter().fold(high, |h, s| h.max(s.abs()));
+        }
+        (count, high)
+    }
+
+    /// A tone made silent still plays as long as before.
+    #[test]
+    fn a_silent_tone_keeps_its_length() {
+        let tone = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data/tone.ogg")).unwrap();
+        let (length, high) = loudest(tone.clone());
+        assert!(length > 20_000 && high > 0.3);
+        let silent = torqsmith_formats::soundbank::mute_file("tone.ogg", &tone).unwrap();
+        assert_eq!(silent.len(), tone.len());
+        assert_eq!(loudest(silent), (length, 0.0));
+    }
+
+    fn heard(data: Vec<u8>) -> Vec<f32> {
+        let stream = MediaSourceStream::new(Box::new(std::io::Cursor::new(data)), Default::default());
+        let mut format = symphonia::default::get_probe().format(&Hint::new(), stream, &Default::default(), &Default::default()).unwrap().format;
+        let mut decoder = symphonia::default::get_codecs().make(&format.default_track().unwrap().codec_params, &Default::default()).unwrap();
+        let mut out = Vec::new();
+        while let Ok(packet) = format.next_packet() {
+            let sound = decoder.decode(&packet).unwrap();
+            let mut all = SampleBuffer::<f32>::new(sound.capacity() as u64, *sound.spec());
+            all.copy_interleaved_ref(sound);
+            out.extend_from_slice(all.samples());
+        }
+        out
+    }
+
+    /// The same sound with another volume: a real decoder hears each sample louder or quieter by the same factor.
+    #[test]
+    fn a_tone_gets_another_volume() {
+        let tone = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../formats/tests/data/tone.ogg")).unwrap();
+        let before = heard(tone.clone());
+        for factor in [0.1f32, 0.25, 0.5, 0.8, 1.5, 2.0] {
+            let new = torqsmith_formats::soundbank::louder("tone.ogg", &tone, factor).unwrap();
+            assert_eq!(new.len(), tone.len());
+            let after = heard(new);
+            assert_eq!(after.len(), before.len());
+            // How much of the sound before is in the new one, and what is left over
+            let (own, both) = before.iter().zip(&after).fold((0.0f64, 0.0f64), |s, (b, a)| (s.0 + f64::from(b * b), s.1 + f64::from(a * b)));
+            let gain = both / own;
+            let rest = before.iter().zip(&after).map(|(b, a)| (f64::from(*a) - f64::from(*b) * gain).powi(2)).sum::<f64>().sqrt() / (own.sqrt() * gain);
+            println!("{factor}: {gain:.4}, left over {rest:.5}");
+            assert!((20.0 * (gain / f64::from(factor)).log10()).abs() < 1.2, "{factor}: {gain}");
+            // Twice as loud, this tone reaches the top of what the format can hold, and is flattened a little.
+            assert!(rest < if factor > 1.5 { 0.15 } else { 0.001 }, "{factor}: {rest}");
+        }
+    }
+}

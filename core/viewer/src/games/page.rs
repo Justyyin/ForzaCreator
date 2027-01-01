@@ -106,7 +106,7 @@ fn packed(ending: &str, p: &Image) -> Result<Vec<u8>, String> {
     }.map_err(|e| e.to_string())
 }
 
-fn jpeg(p: &Image) -> Option<Vec<u8>> {
+pub fn jpeg(p: &Image) -> Option<Vec<u8>> {
     let rgb = image::RgbaImage::from_raw(p.width, p.height, p.rgba.clone())?;
     let mut out = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(rgb).into_rgb8().write_to(&mut out, image::ImageFormat::Jpeg).ok()?;
@@ -455,8 +455,6 @@ impl GamePage {
                     }
                     kit::heading(ui, "Where it goes");
                     ui.label(RichText::new(about.place).size(12.0).color(palette(ui).secondary));
-                    kit::heading(ui, "Good to know");
-                    ui.label(RichText::new(about.limits).size(12.0).color(palette(ui).secondary));
                     kit::heading(ui, "More about it");
                     for (name, url) in about.links {
                         if theme::link(ui, name, 12.0).clicked() {

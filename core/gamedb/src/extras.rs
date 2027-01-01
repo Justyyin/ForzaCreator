@@ -84,7 +84,7 @@ impl Database {
     }
 
     /// The untouched database if it has this car, or else the file as it was opened
-    fn origin(&mut self, car: i64) -> Result<&'static str> {
+    pub(crate) fn origin(&mut self, car: i64) -> Result<&'static str> {
         if self.has_reference && self.one::<i64>("SELECT 1 FROM stockref.Data_Car WHERE Id=?", &[&car])?.is_some() {
             return Ok("stockref");
         }
@@ -251,21 +251,27 @@ impl Database {
 
     /// Puts the car an engine comes from in front of its name, or takes it away again. Nothing else changes.
     pub fn name_stock_engines(&mut self, original: bool) -> Result<usize> {
-        if !self.has_reference {
-            return err("Choose an untouched database of the same game version as reference first");
-        }
+        let origin = if self.has_reference {
+            "stockref"
+        } else {
+            self.baseline()?;
+            "loaded"
+        };
         let sql = "SELECT e.EngineID id, r.EngineName name, MIN(c.Id) car, c.MediaName media, c.Year year, COUNT(*) users
                    FROM stockref.Data_Engine r JOIN stockref.List_UpgradeEngine u ON u.EngineID=r.EngineID AND u.IsStock=1
                    JOIN stockref.Data_Car c ON c.Id=u.Ordinal JOIN main.Data_Engine e ON e.EngineID=r.EngineID AND e.MediaName=r.MediaName
-                   GROUP BY e.EngineID";
-        let rows = self.rows(sql, &[])?;
+                   GROUP BY e.EngineID".replace("stockref", origin);
+        let rows = self.rows(&sql, &[])?;
         self.atomic(|db| {
             let mut changed = 0;
             // An engine that several cars came with has no single origin.
             for row in rows.iter().filter(|r| whole(r, "users") == 1) {
                 let text = |name: &str| if let Some(Value::Text(t)) = get(row, name) { t.trim() } else { "" };
                 let year = names::year(whole(row, "car"), text("media"), whole(row, "year"));
-                let label = [&format!("{year} {}", names::friendly(text("media"))), text("name")].iter().filter(|t| !t.is_empty()).map(|t| t.to_string()).collect::<Vec<_>>();
+                let maker = format!("{year} {}", names::friendly(text("media")));
+                // The opened file can have such names already.
+                let bare = text("name").strip_prefix(maker.as_str()).map_or(text("name"), |t| t.trim_start_matches([' ', '-']));
+                let label = [maker.as_str(), bare].iter().filter(|t| !t.is_empty()).map(|t| t.to_string()).collect::<Vec<_>>();
                 let name = if original { get(row, "name").cloned().unwrap_or(Value::Null) } else { Value::Text(label.join(" - ")) };
                 changed += db.exec("UPDATE main.Data_Engine SET EngineName=?1 WHERE EngineID=?2 AND EngineName IS NOT ?1", &[&name, &whole(row, "id")])?;
             }
@@ -326,13 +332,14 @@ impl Database {
         self.atomic(|db| db.exec(&format!("DELETE FROM main.{table} WHERE Id=?"), &[&id]).map(|_| id))
     }
 
-    /// The kit was added by a mod, belongs to one car only and is not in the reference.
+    /// The kit was added by a mod, belongs to one car only and is not in the reference or the opened file.
     fn is_added_kit(&self, car: i64, body: i64) -> Result<bool> {
-        Ok(self.has_reference
+        let origin = if self.has_reference { "stockref" } else { "loaded" };
+        Ok((self.has_reference || self.has_baseline)
             && self.count("List_UpgradeCarBody", "CarBodyID=?", &[&body])? == 1
             && self.count("List_UpgradeCarBody", "CarBodyID=? AND Ordinal=? AND IsStock=0", &[&body, &car])? == 1
-            && self.one::<i64>("SELECT COUNT(*) FROM stockref.Data_CarBody WHERE Id=?", &[&body])? == Some(0)
-            && self.one::<i64>("SELECT COUNT(*) FROM stockref.List_UpgradeCarBody WHERE CarBodyID=?", &[&body])? == Some(0))
+            && self.one::<i64>(&format!("SELECT COUNT(*) FROM {origin}.Data_CarBody WHERE Id=?"), &[&body])? == Some(0)
+            && self.one::<i64>(&format!("SELECT COUNT(*) FROM {origin}.List_UpgradeCarBody WHERE CarBodyID=?"), &[&body])? == Some(0))
     }
 
     pub fn geometry(&self, car: i64, body: i64) -> Result<Option<Geometry>> {

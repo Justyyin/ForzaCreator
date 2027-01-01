@@ -96,7 +96,12 @@ impl OutlinePen for Lines {
 
 /// Lines of a text around its middle
 fn letters(text: &str, height: f32, middle: [f32; 2]) -> Option<Vec<[f32; 4]>> {
-    let font = FontRef::new(theme::FONT).ok()?;
+    letters_of(theme::FONT, text, height, middle)
+}
+
+/// The same with any font
+pub(crate) fn letters_of(font: &[u8], text: &str, height: f32, middle: [f32; 2]) -> Option<Vec<[f32; 4]>> {
+    let font = FontRef::new(font).ok()?;
     let place = font.axes().location([("wght", 700.0)]);
     let size = Size::new(height);
     let (metrics, glyphs, map) = (font.glyph_metrics(size, &place), font.outline_glyphs(), font.charmap());
@@ -114,7 +119,7 @@ fn letters(text: &str, height: f32, middle: [f32; 2]) -> Option<Vec<[f32; 4]>> {
 }
 
 /// How much of every pixel lies inside the lines
-fn cover(edges: &[[f32; 4]], width: usize, height: usize) -> Vec<f32> {
+pub(crate) fn cover(edges: &[[f32; 4]], width: usize, height: usize) -> Vec<f32> {
     const STEPS: usize = 4;
     let mut out = vec![0.0; width * height];
     for row in 0..height * STEPS {
@@ -167,7 +172,7 @@ fn grow(cover: &[f32], width: usize, height: usize, radius: f32) -> Vec<f32> {
     out
 }
 
-fn blend(pixel: &mut [u8], color: [u8; 3], share: f32) {
+pub(crate) fn blend(pixel: &mut [u8], color: [u8; 3], share: f32) {
     let old = f32::from(pixel[3]) / 255.0;
     let all = share + old * (1.0 - share);
     if all <= 0.0 {

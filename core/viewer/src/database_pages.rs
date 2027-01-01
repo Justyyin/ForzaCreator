@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
 use torqsmith_formats::strings::StringTable;
 use torqsmith_gamedb::{
+    upgrades::UpgradeId,
     Column, Database, PAGE_SIZE, Page, Request,
     cars::{Car, Engine, Fitment, Power},
     extras::{BODY_PARTS, Bucket, Drive, Geometry},
@@ -33,7 +34,10 @@ pub struct Shop {
 }
 
 impl Shop {
-    fn replace(&mut self, database: Database) {
+    pub(crate) fn version(&self) -> u64 {
+        self.version
+    }
+    pub(crate) fn replace(&mut self, database: Database) {
         self.database = Some(database);
         self.version += 1;
     }
@@ -156,6 +160,8 @@ pub struct CarsPage {
     bucket: Option<i64>,
     release: Option<String>,
     parts: [Option<i64>; 5],
+    /// Numbers of these parts, as the carbin names them
+    part_ids: [Vec<UpgradeId>; 5],
     geometry: Option<Geometry>,
     offsets: Option<[f64; 4]>,
     /// A file with cars that would change others, and what differs
@@ -242,6 +248,7 @@ impl CarsPage {
             let text = |l: &mut Vec<f64>| l.iter().map(f64::to_string).collect::<Vec<_>>().join("  ");
             self.fitment = fitment.lists().map(text);
             self.parts = db.body_parts(car, *body).unwrap_or_default();
+            self.part_ids = ["FrontBumper", "RearBumper", "SideSkirts", "Hood", "RearWing"].map(|k| db.upgrade_ids(car, k).unwrap_or_default().into_iter().filter(|i| i.body == *body || i.body == 0).collect());
             self.geometry = db.geometry(car, *body).unwrap_or_default();
         }
         self.bucket = db.bucket(car).unwrap_or_default();
@@ -399,15 +406,14 @@ impl CarsPage {
             }
         });
         ui.horizontal(|ui| {
-            let known = shared.shop.database.as_ref().is_some_and(Database::has_reference);
             if !motors {
-                let hint = "Writes the car an engine comes from in front of its name, so swaps are easy to tell apart in the game. Needs the reference";
-                if kit::command(ui, icon::TAG, "Name by car", hint, known)
+                let hint = "Writes the car an engine comes from in front of its name, so swaps are easy to tell apart in the game";
+                if kit::command(ui, icon::TAG, "Name by car", hint, true)
                     && let Some(count) = Shop::change(shared, "", |db| db.name_stock_engines(false))
                 {
                     shared.status = format!("{count} engines have the name of their car now.");
                 }
-                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Original names", "Takes the names of the cars away again", known)
+                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Original names", "Takes the names of the cars away again", true)
                     && let Some(count) = Shop::change(shared, "", |db| db.name_stock_engines(true))
                 {
                     shared.status = format!("{count} engines have their original name.");
@@ -529,7 +535,7 @@ impl CarsPage {
             }
             ui.horizontal_wrapped(|ui| {
                 let known = shared.shop.database.as_ref().is_some_and(Database::has_reference);
-                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Restore", "Puts everything of the chosen cars back to the reference", known) {
+                if kit::command(ui, icon::ARROW_COUNTER_CLOCKWISE, "Restore", if known { "Puts everything of the chosen cars back to the reference" } else { "Puts everything of the chosen cars back to how it was in the opened file. With Reference it goes back to the game" }, true) {
                     each(shared, &cars, "Restored.", |db, car| db.restore(car));
                 }
                 if theme::button(ui, icon::SHARE_NETWORK, "Share", Kind::Ghost).on_hover_text("A small file with the chosen cars and everything they need, for other people").clicked()
@@ -688,7 +694,7 @@ impl CarsPage {
             }
             if cars.len() == 1 && self.parts.iter().any(Option::is_some) {
                 ui.collapsing("Body parts", |ui| {
-                    caption(ui, "Places for more parts in the upgrade menu. The models have to be in the car's files.", 11.0);
+                    caption(ui, "Places for more parts in the upgrade menu. The models have to be in the car's files, with the upgrade ID shown here in the carbin. Click an ID to copy it.", 11.0);
                     for (kind, count) in self.parts.iter().enumerate() {
                         let Some(count) = count else { continue };
                         kit::row(ui, 150.0, BODY_PARTS[kind].2, |ui| {
@@ -698,6 +704,15 @@ impl CarsPage {
                             }
                             if theme::sized_button(ui, icon::MINUS, "", Kind::Ghost, vec2(24.0, 22.0)).on_hover_text("Remove the last one that was added").clicked() {
                                 Shop::change(shared, "The part was removed.", |db| db.remove_body_part(car.id, body, kind));
+                            }
+                        });
+                        ui.horizontal_wrapped(|ui| {
+                            for i in &self.part_ids[kind] {
+                                let name = if i.stock { "Stock".to_owned() } else { format!("Level {}", i.level) };
+                                if ui.small_button(format!("{name}  {}", i.id)).on_hover_text("Copy this upgrade ID").clicked() {
+                                    ui.ctx().copy_text(i.id.to_string());
+                                    shared.status = format!("Copied {}.", i.id);
+                                }
                             }
                         });
                     }
@@ -718,7 +733,7 @@ impl CarsPage {
             });
             theme::line(ui);
             ui.label(strong("Tires and stance", 15.0));
-            caption(ui, "Each button changes the chosen cars only. Restore puts everything back to the reference.", 11.0);
+            caption(ui, "Each button changes the chosen cars only. Restore puts everything back to the reference, or to the file as you opened it.", 11.0);
             ui.horizontal_wrapped(|ui| {
                 if theme::button(ui, icon::TIRE, "Whitewalls and vintage set", Kind::Standard).on_hover_text("Replaces the tires of this car").clicked() {
                     each(shared, &cars, "The vintage tires can be chosen now.", |db, car| db.add_whitewalls(car));
@@ -749,7 +764,7 @@ impl CarsPage {
             });
             ui.label("Widebody");
             ui.horizontal_wrapped(|ui| {
-                if theme::button(ui, icon::PLUS, "Add a widebody kit", Kind::Standard).on_hover_text("A second body with parts of its own, made from the one of the factory. Needs the reference").clicked()
+                if theme::button(ui, icon::PLUS, "Add a widebody kit", Kind::Standard).on_hover_text("A second body with parts of its own, made from the one of the factory").clicked()
                     && Shop::change(shared, "The kit was added. Choose it above to set its wheels.", |db| db.add_widebody(car.id)).is_some()
                 {
                     self.body = self.bodies.len();

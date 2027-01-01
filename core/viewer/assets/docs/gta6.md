@@ -17,6 +17,7 @@ The keys of the archives are read from the program of your own copy while the ap
 - **Part Editor**: moves, changes, removes and replaces parts and lamps of a vehicle.
 - **Archive Browser**: every file, archive by archive.
 - **Vehicle Browser** and **Character Browser**: everything in 3D, with paints and outfits.
+- **Clothes, Motion & Sounds**: other clothes and colors for the people, own movements from .glb and .fbx, and own, louder or quieter recordings. Note your changes first, then press Build: all of them go into the mod chosen at the top. Building always starts from the files of your game. Not tried in the game yet.
 - **File & Texture Editor**: data, text tables and textures.
 - **Model Swap**: puts another or an edited file in the place of one of the game.
 - **Scripts**: Lua scripts with examples.

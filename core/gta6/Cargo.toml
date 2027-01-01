@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license = "GPL-3.0-only"
 
+[features]
+# made-up files for the tests of the app
+samples = []
+
 [dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -23,6 +27,7 @@ unsafe-libopus = "0.2"
 symphonia = { version = "0.5.4", default-features = false, features = ["aac", "aiff", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tga", "bmp"] }
 crc32fast = "1"
+torqsmith-formats = { path = "../formats" }
 
 # The engine works on tables of numbers: counting loops and many values at once are its way.
 [lints.clippy]
@@ -37,3 +42,4 @@ single_match = "allow"
 some_filter = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
+
