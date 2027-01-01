@@ -19,7 +19,7 @@ if [[ "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
 else
     # Folders of this computer do not belong in the program.
     home="${CARGO_HOME:-$HOME/.cargo}"
-    export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home"$'\x1f'"--remap-path-prefix=$PWD=/torqsmith"$'\x1f'"--remap-path-prefix=$home=/cargo"
+    export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home"$'\x1f'"--remap-path-prefix=$PWD=/torqsmith"$'\x1f'"--remap-path-prefix=$home=/cargo"$'\x1f'"--remap-path-prefix=$out=/target"
     cargo zigbuild --release --locked -p torqsmith-windows --target x86_64-pc-windows-gnu
     binary="$out/x86_64-pc-windows-gnu/release/Torqsmith.exe"
 fi
